@@ -29,6 +29,9 @@ export const pages: Translation<typeof en> = {
   'page.noFeedOpen': "Aucun flux n'est ouvert.",
   'page.noServices': 'Aucun service dans les données GTFS.',
   'page.feedInfo': 'Informations du flux',
+  'page.compareInDiff': 'Comparer avec une autre version',
+  'page.compareInDiffTitle':
+    'Ouvre diff.gtfs.zone avec le flux téléchargé en A. Pour comparer vos modifications, exportez ce flux et importez-le en B.',
   'page.timetable': 'Horaires',
   'page.addTimetable': 'Ajouter des horaires pour le service :',
   'page.noServicesYet': "Aucun service pour l'instant : créez-en un d'abord",

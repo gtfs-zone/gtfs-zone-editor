@@ -31,6 +31,9 @@ export const pages: Translation<typeof en> = {
   'page.noFeedOpen': 'Kein Feed geöffnet.',
   'page.noServices': 'Keine Services in den GTFS-Daten gefunden.',
   'page.feedInfo': 'Feed-Informationen',
+  'page.compareInDiff': 'Mit einer anderen Version vergleichen',
+  'page.compareInDiffTitle':
+    'Öffnet diff.gtfs.zone mit dem heruntergeladenen Feed als A. Um Ihre Änderungen zu vergleichen, exportieren Sie diesen Feed und laden Sie ihn als B hoch.',
   'page.timetable': 'Fahrplan',
   'page.addTimetable': 'Fahrplan hinzufügen für Service:',
   'page.noServicesYet': 'Noch keine Services: Legen Sie zuerst einen an',

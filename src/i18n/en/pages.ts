@@ -25,6 +25,9 @@ export const pages = {
   'page.noFeedOpen': 'No feed is open.',
   'page.noServices': 'No services found in GTFS data.',
   'page.feedInfo': 'Feed Information',
+  'page.compareInDiff': 'Compare with another version',
+  'page.compareInDiffTitle':
+    'Opens diff.gtfs.zone with the downloaded feed as A. To compare your edits, export this feed and upload it as B.',
   'page.timetable': 'Timetable',
   'page.addTimetable': 'Add timetable for service:',
   'page.noServicesYet': 'No services yet: create one first',

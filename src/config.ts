@@ -127,4 +127,7 @@ export const CONFIG = {
   // unlike gtfs-zone-rt-viewer, this app has no local realtime stack to talk to in
   // dev.
   RT_BASE: 'https://rt.gtfs.zone',
+
+  // Where "Compare with another version" opens. Always the deployed app.
+  DIFF_BASE: 'https://diff.gtfs.zone',
 } as const;

@@ -150,6 +150,11 @@ export class EditorFeed {
     return this.feedState?.id ?? null;
   }
 
+  /** The schedule URL the open feed was imported from; null for a file. */
+  get sourceUrl(): string | null {
+    return this.feedState?.sourceUrl ?? null;
+  }
+
   get networksMode(): NetworksMode {
     return this.requireState().networksMode;
   }

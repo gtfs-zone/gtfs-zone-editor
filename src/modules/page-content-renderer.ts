@@ -813,9 +813,18 @@ export class PageContentRenderer {
       'feed_info'
     );
 
+    // Diff takes the download as side A; edits reach it only as an upload.
+    const sourceUrl = this.dependencies.feed.sourceUrl;
+    const compareHtml = sourceUrl
+      ? `<a class="btn btn-sm btn-outline" href="${escapeHtml(`${CONFIG.DIFF_BASE}/#a=${encodeURIComponent(sourceUrl)}`)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(t('page.compareInDiffTitle'))}">${t('page.compareInDiff')}</a>`
+      : '';
+
     return `
       <div class="space-y-4">
-        <h2 class="text-lg font-semibold">${t('page.feedInfo')}</h2>
+        <div class="flex items-center justify-between gap-4">
+          <h2 class="text-lg font-semibold">${t('page.feedInfo')}</h2>
+          ${compareHtml}
+        </div>
         <div class="card bg-base-100 shadow-lg">
           <div class="card-body p-4">
             <div class="max-w-md">
