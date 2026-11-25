@@ -28,8 +28,10 @@ import { renderTrashIcon } from 'gtfs-zone-web-common/ui/modal-utils';
 import {
   renderPathwayReference,
   renderStopReference,
+  STOP_REF_ROW,
 } from '../utils/entity-references';
 import { collectDescendantStops } from '../utils/stop-hierarchy';
+import type { ListBoxSlots } from './list-box-slots';
 import { renderStopAreasField } from '../utils/stop-areas-field';
 import {
   renderEditableTable,
@@ -81,6 +83,7 @@ export interface StopViewDependencies {
   onDeleteStop: (stop_id: string) => Promise<void>;
   /** A transfer was added or removed: re-render the page. */
   onTransfersChanged?: () => void;
+  listBoxes: ListBoxSlots;
 }
 
 export class StopViewController {
@@ -159,7 +162,7 @@ export class StopViewController {
       const html = `
         <div class="p-4 space-y-4">
           ${await this.renderStopProperties(stop)}
-          ${isStation ? this.renderChildStopsSections(childStops as Stops[]) : ''}
+          ${isStation ? this.renderChildStopsSections(stop_id, childStops as Stops[]) : ''}
           ${!isStation ? boardingAreasHtml : ''}
           ${!isStation ? this.renderPathwaySection(t('view.pathwaysOut'), outPathways, 'to', otherStopLookup) : ''}
           ${!isStation ? this.renderPathwaySection(t('view.pathwaysIn'), inPathways, 'from', otherStopLookup) : ''}
@@ -470,17 +473,12 @@ export class StopViewController {
       if (boardingAreas.length === 0) {
         return '';
       }
-      const rowsHtml = boardingAreas
-        .map((ba) =>
-          renderStopReference(ba as unknown as Record<string, unknown>)
-        )
-        .join('');
       return `
         <div class="space-y-2">
           <h3 class="text-base font-semibold">${t('view.boardingAreas')}</h3>
           <div class="card bg-base-100 shadow-lg">
             <div class="card-body p-4">
-              <div class="space-y-1">${rowsHtml}</div>
+              ${this.stopListBox(`boarding-areas:${platformId}`, boardingAreas)}
             </div>
           </div>
         </div>
@@ -512,34 +510,70 @@ export class StopViewController {
     return { entrances, platforms, genericNodes };
   }
 
-  private renderTypedChildSection(title: string, children: Stops[]): string {
+  /** A list box of stop rows; a row click opens that stop. */
+  private stopListBox(key: string, stops: Stops[]): string {
+    return this.dependencies.listBoxes.slot(
+      key,
+      {
+        name: key,
+        items: stops,
+        row: (stop) =>
+          `<li>${renderStopReference(stop as unknown as Record<string, unknown>)}</li>`,
+        searchText: (stop) =>
+          [stop.stop_name, stop.stop_code, stop.stop_id].join(' '),
+        empty: t('view.noChildStops'),
+      },
+      {
+        selector: `.${STOP_REF_ROW}`,
+        onClick: (row) => {
+          const stop_id = row.dataset.stopId;
+          if (stop_id) {
+            this.dependencies.onStopClick?.(stop_id);
+          }
+        },
+      }
+    );
+  }
+
+  private renderTypedChildSection(
+    key: string,
+    title: string,
+    children: Stops[]
+  ): string {
     if (children.length === 0) {
       return '';
     }
-    const rows = children
-      .map((child) =>
-        renderStopReference(child as unknown as Record<string, unknown>)
-      )
-      .join('');
     return `
       <div class="space-y-2">
         <h3 class="text-base font-semibold">${title}</h3>
         <div class="card bg-base-100 shadow-lg">
           <div class="card-body p-4">
-            <div class="space-y-1">${rows}</div>
+            ${this.stopListBox(key, children)}
           </div>
         </div>
       </div>
     `;
   }
 
-  private renderChildStopsSections(children: Stops[]): string {
+  private renderChildStopsSections(stop_id: string, children: Stops[]): string {
     const { entrances, platforms, genericNodes } =
       this.groupChildrenByLocationType(children);
     const sections = [
-      this.renderTypedChildSection(t('view.entrances'), entrances),
-      this.renderTypedChildSection(t('view.platforms'), platforms),
-      this.renderTypedChildSection(t('view.genericNodes'), genericNodes),
+      this.renderTypedChildSection(
+        `entrances:${stop_id}`,
+        t('view.entrances'),
+        entrances
+      ),
+      this.renderTypedChildSection(
+        `platforms:${stop_id}`,
+        t('view.platforms'),
+        platforms
+      ),
+      this.renderTypedChildSection(
+        `generic-nodes:${stop_id}`,
+        t('view.genericNodes'),
+        genericNodes
+      ),
     ]
       .filter(Boolean)
       .join('');

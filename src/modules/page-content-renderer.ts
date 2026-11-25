@@ -48,6 +48,7 @@ import {
   refreshFeedIssuesIfStale,
 } from './feed-issues';
 import { navigateToIssueItem, runFeedIssueAction } from './feed-issues-modal';
+import { ListBoxSlots } from './list-box-slots';
 import { GTFS_TABLES } from '../types/gtfs';
 import { nextEntityId } from '../utils/inline-entity-creator';
 import {
@@ -115,7 +116,7 @@ import { normalizeAgencyId } from '../utils/agency-helpers';
 import { feedBounds, trimOrExtendServices } from '../utils/feed-bounds';
 import {
   renderAgencyReference,
-  STOP_REF_ROW,
+  AGENCY_REF_ROW,
   PATHWAY_REF_ROW,
   ENTITY_REF_BTN,
   TIMETABLE_REF_ROW,
@@ -210,6 +211,9 @@ export class PageContentRenderer {
   // The services list of the last home render, filtered and paged in place.
   private homeServices: HomeServices | null = null;
 
+  // List boxes of the page being rendered, mounted in addEventListeners.
+  private listBoxes = new ListBoxSlots();
+
   constructor(dependencies: ContentRendererDependencies) {
     this.dependencies = dependencies;
 
@@ -223,6 +227,7 @@ export class PageContentRenderer {
       onPathwayClick: dependencies.onPathwayClick,
       onDeleteStop: (stop_id) => this.handleDeleteStop(stop_id),
       onTransfersChanged: () => dependencies.onEntityCreated?.(),
+      listBoxes: this.listBoxes,
     };
     this.stopViewController = new StopViewController(stopViewDependencies);
 
@@ -270,6 +275,7 @@ export class PageContentRenderer {
       feed,
       onRouteClick: dependencies.onRouteClick,
       onDeleteAgency: (agency_id) => this.handleDeleteAgency(agency_id),
+      listBoxes: this.listBoxes,
     };
     this.agencyViewController = new AgencyViewController(
       agencyViewDependencies
@@ -508,15 +514,32 @@ export class PageContentRenderer {
       }
       routeCounts.set(agency_id, (routeCounts.get(agency_id) ?? 0) + 1);
     }
-    const agencyItems = agencies
+    const sortedAgencies = agencies
       .map((agency) => ({
         agency,
         count: routeCounts.get(agency.agency_id) ?? 0,
         name: getAgencyDisplay(agency).primary,
       }))
-      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
-      .map(({ agency, count }) => renderAgencyReference(agency, count))
-      .join('');
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    const agenciesBox = this.listBoxes.slot(
+      'home-agencies',
+      {
+        name: 'home agencies',
+        items: sortedAgencies,
+        row: ({ agency }) => `<li>${renderAgencyReference(agency)}</li>`,
+        searchText: ({ agency, name }) => `${name} ${agency.agency_id}`,
+        empty: t('page.noAgencies'),
+      },
+      {
+        selector: `.${AGENCY_REF_ROW}`,
+        onClick: (row) => {
+          const agency_id = row.dataset.agencyId;
+          if (agency_id !== undefined) {
+            this.dependencies.onAgencyClick(agency_id);
+          }
+        },
+      }
+    );
 
     const tTimelineStart = performance.now();
     const servicesHtml =
@@ -564,9 +587,7 @@ export class PageContentRenderer {
                 </div>`
               : `<div class="card bg-base-100 shadow-lg">
                   <div class="card-body p-4">
-                    <div class="space-y-2">
-                      ${agencyItems}
-                    </div>
+                    ${agenciesBox}
                   </div>
                 </div>`
           }
@@ -1177,16 +1198,7 @@ export class PageContentRenderer {
     // Clean-feed encouragement's link into the publishing guide.
     installGuideButtons(container);
 
-    // Agency card clicks
-    const agencyCards = container.querySelectorAll('.agency-card');
-    agencyCards.forEach((card) => {
-      card.addEventListener('click', () => {
-        const agency_id = card.getAttribute('data-agency-id');
-        if (agency_id !== null) {
-          this.dependencies.onAgencyClick(agency_id);
-        }
-      });
-    });
+    this.listBoxes.mount(container);
 
     // Route card clicks
     const routeCards = container.querySelectorAll('.route-card');
@@ -1252,17 +1264,6 @@ export class PageContentRenderer {
         const service_id = btn.getAttribute('data-service-id');
         if (service_id && this.dependencies.onServiceClick) {
           this.dependencies.onServiceClick(service_id);
-        }
-      });
-    });
-
-    // Stop reference row clicks go to stop page
-    const stopRefRows = container.querySelectorAll(`.${STOP_REF_ROW}`);
-    stopRefRows.forEach((row) => {
-      row.addEventListener('click', () => {
-        const stop_id = row.getAttribute('data-stop-id');
-        if (stop_id) {
-          this.dependencies.onStopClick(stop_id);
         }
       });
     });

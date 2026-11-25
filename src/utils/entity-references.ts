@@ -21,6 +21,7 @@ function escapeAttr(text: unknown): string {
 
 export const ROUTE_REF_ROW = 'route-ref-row';
 export const STOP_REF_ROW = 'stop-ref-row';
+export const AGENCY_REF_ROW = 'agency-card';
 export const PATHWAY_REF_ROW = 'pathway-ref-row';
 export const ENTITY_REF_BTN = 'entity-ref-btn';
 export const TIMETABLE_REF_ROW = 'timetable-ref-row';
@@ -176,19 +177,15 @@ export function renderRouteReference(
 </div>`;
 }
 
-export function renderAgencyReference(
-  agency: Record<string, unknown>,
-  routeCount: number
-): string {
+export function renderAgencyReference(agency: Record<string, unknown>): string {
   const label = renderCardLabel(
     getAgencyDisplay(agency as Record<string, string>)
   );
 
-  return `<div class="flex items-center gap-3 p-3 rounded-lg hover:bg-base-200 cursor-pointer transition-colors agency-card" data-agency-id="${escapeAttr(normalizeAgencyId(agency.agency_id as string))}">
+  return `<div class="flex items-center gap-3 p-3 rounded-lg hover:bg-base-200 cursor-pointer transition-colors ${AGENCY_REF_ROW}" data-agency-id="${escapeAttr(normalizeAgencyId(agency.agency_id as string))}">
   <div class="flex-1 min-w-0">
     ${label}
   </div>
-  <div class="badge badge-outline badge-sm">${t('count.routes', { count: routeCount })}</div>
 </div>`;
 }
 
