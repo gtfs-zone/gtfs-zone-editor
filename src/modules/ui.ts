@@ -31,6 +31,7 @@ import { LoadCancelledError } from 'gtfs-zone-web-common/gtfs/feed-download';
 import { Editor } from './editor';
 import { BrowseNavigation } from './browse-navigation';
 import { buildExportFilename } from '../utils/export-filename';
+import { feedDisplayName } from '../utils/feed-name';
 import { downloadBlob } from '../utils/download-blob';
 import { feedProgressIndicator } from 'gtfs-zone-web-common/ui/progress-indicator';
 import { runWhenIdle } from '../utils/run-when-idle';
@@ -1032,15 +1033,6 @@ export class UIController {
   }
 
   /** Feed identity for the export filename: agency name, else feed publisher. */
-  private getFeedName(): string | undefined {
-    const agencyName = this.feed?.table('agency')[0]?.agency_name;
-    if (agencyName?.trim()) {
-      return agencyName;
-    }
-    const publisher = this.feed?.table('feed_info')[0]?.feed_publisher_name;
-    return publisher?.trim() ? publisher : undefined;
-  }
-
   /**
    * Ask for a new feed_version when it still matches the imported one.
    *
@@ -1232,7 +1224,10 @@ export class UIController {
             t('export.writing', { file: p.file })
           ),
       });
-      downloadBlob(blob, buildExportFilename(this.getFeedName()));
+      downloadBlob(
+        blob,
+        buildExportFilename(this.feed ? feedDisplayName(this.feed) : undefined)
+      );
       notify.success(t('export.done'));
       await showHelpPageOnce('publishing');
     } catch (error) {

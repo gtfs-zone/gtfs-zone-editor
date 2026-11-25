@@ -6,7 +6,7 @@
  */
 
 import { PageStateManager, initPageStateManager } from './page-state-manager';
-import { createGTFSBreadcrumbLookup } from './gtfs-breadcrumb-lookup';
+import { buildBreadcrumbs } from './breadcrumbs';
 import type { EditorFeed } from '../feed/editor-feed';
 import { getZoneFeature } from './zone-store';
 
@@ -19,7 +19,9 @@ export function initializePageStateWithGTFS(
   // Initialize PageStateManager with hash-based URL sync enabled
   const pageStateManager = initPageStateManager({ enableUrlSync: true });
 
-  pageStateManager.setBreadcrumbLookup(createGTFSBreadcrumbLookup(feed));
+  pageStateManager.setBreadcrumbBuilder((state) =>
+    buildBreadcrumbs(feed, state)
+  );
 
   // Inject state validator so restored hash states are checked against live data
   pageStateManager.setStateValidator(async (state) => {
