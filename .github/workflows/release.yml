@@ -2,7 +2,7 @@ name: Release
 
 # Run by hand: bumps the version on main with cz bump and pushes the bump
 # commit and its tag as the gtfs-zone-release app. The tag push starts
-# pages.yml.
+# deploy.yml.
 
 on:
   workflow_dispatch:

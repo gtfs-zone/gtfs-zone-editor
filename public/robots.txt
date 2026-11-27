@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /v/
 
 Sitemap: https://edit.gtfs.zone/sitemap.xml
