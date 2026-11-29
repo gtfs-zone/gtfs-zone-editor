@@ -25,6 +25,7 @@ import { CONFIG } from '../config';
 import { agencyRouteFilter, normalizeAgencyId } from '../utils/agency-helpers';
 import {
   BasemapControl,
+  initialMapStyle,
   onBasemapChanged,
 } from 'gtfs-zone-web-common/map/basemap-control';
 import { AutoZoom } from 'gtfs-zone-web-common/map/auto-zoom';
@@ -321,25 +322,7 @@ export class MapController {
     setWorkerUrl(maplibreWorkerUrl);
     this.map = new MapLibreMap({
       container: this.mapElementId,
-      style: {
-        version: 8,
-        sources: {
-          osm: {
-            type: 'raster',
-            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-            tileSize: 256,
-            maxzoom: 19,
-            attribution: '© OpenStreetMap contributors',
-          },
-        },
-        layers: [
-          {
-            id: 'osm',
-            type: 'raster',
-            source: 'osm',
-          },
-        ],
-      },
+      style: initialMapStyle({}),
       center: [-74.006, 40.7128], // NYC default
       zoom: 10,
       maxZoom: MAP_MAX_ZOOM,
