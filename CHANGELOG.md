@@ -1,3 +1,22 @@
+## v0.49.0 (2026-11-29)
+
+### Feat
+
+- **lists**: show agencies, routes and child stops in shared list boxes
+- **feed**: keep stored data from another format and link to the build that opens it
+- **shell**: pass the version to the app shell and focus search at boot on home
+
+### Fix
+
+- **map**: skip routes with no geometry in the route lines and their bounds
+- **deps**: update gtfs-zone-web-common to v7.20.0
+- **deps**: update dependency gtfs-zone-web-common to v7.19.0
+
+### Refactor
+
+- **map**: build the initial map style from initialMapStyle
+- **crumbs**: build agency, route and stop crumbs with the shared chain
+
 ## v0.48.2 (2026-11-25)
 
 ## v0.48.1 (2026-11-22)
