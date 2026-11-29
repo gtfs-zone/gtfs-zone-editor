@@ -20,6 +20,8 @@ jobs:
     with:
       app: edit
     secrets:
+      # Empty on fork PRs: Argos falls back to its GitHub App.
+      argos-token: ${{ secrets.ARGOS_TOKEN }}
       cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       r2-access-key-id: ${{ secrets.R2_SCREENSHOTS_ACCESS_KEY_ID }}
       r2-secret-access-key: ${{ secrets.R2_SCREENSHOTS_SECRET_ACCESS_KEY }}
