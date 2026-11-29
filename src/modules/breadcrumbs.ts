@@ -1,217 +1,171 @@
 /**
  * Breadcrumb building for edit.gtfs.zone.
  *
- * Which crumbs a page state has, and how their labels are resolved through the
- * injected `BreadcrumbLookup`. The markup and the title format come from the
- * shared `breadcrumb-trail.ts`.
+ * Agency, Agency > Route and the stop chain come from the shared `treeCrumbs`
+ * over the mirrored tables; services, pathways, zones and location groups are
+ * the editor's own. Everything here reads synchronously. The markup and the
+ * title format come from the shared `breadcrumb-trail.ts`.
  */
 
-import { PageState } from '../types/page-state';
+import type { PageState } from '../types/page-state';
+import type { BreadcrumbItem } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
 import {
-  BreadcrumbItem,
-  stopTypeLabel,
-} from 'gtfs-zone-web-common/ui/breadcrumb-trail';
+  treeCrumbs,
+  truncateCrumb,
+  type TreeCrumbSource,
+} from 'gtfs-zone-web-common/gtfs/breadcrumbs';
+import type { EditorFeed } from '../feed/editor-feed';
+import { getStopDisplay, renderOptionLabel } from '../utils/entity-display';
+import { normalizeAgencyId } from '../utils/agency-helpers';
+import { feedDisplayName } from '../utils/feed-name';
+import { getZoneFeature, zoneName } from './zone-store';
 import { t } from '../i18n/messages';
 
 /** Name used as the tail of every page title. */
 export const APP_NAME = 'edit.gtfs.zone';
 
-/** A stop in an ancestor chain, with the word its `location_type` earns it. */
-export interface StopAncestor {
-  stop_id: string;
-  label: string;
-  location_type?: number;
+/** A stops row carries location_type as a string; blank means a plain stop. */
+function parseLocationType(value: string | undefined): number | undefined {
+  if (value === undefined || value === '') {
+    return undefined;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
 }
+
+/** The mirrored agency, routes and stops tables, as the shared chain reads them. */
+function crumbSource(feed: EditorFeed): TreeCrumbSource {
+  return {
+    agency(agency_id) {
+      const agency = feed.byKey('agency', agency_id);
+      return agency ? { label: agency.agency_name || agency_id } : null;
+    },
+    route(route_id) {
+      const route = feed.byKey('routes', route_id);
+      if (!route) {
+        return null;
+      }
+      // A route without a known agency belongs to the feed's single agency.
+      const own = normalizeAgencyId(route.agency_id);
+      const agencies = feed.table('agency');
+      const agency_id = feed.byKey('agency', own)
+        ? own
+        : agencies.length === 1
+          ? normalizeAgencyId(agencies[0].agency_id)
+          : null;
+      return {
+        label: route.route_short_name || route.route_long_name || route_id,
+        agency_id,
+      };
+    },
+    // The editor has no trip page.
+    trip: () => null,
+    stop(stop_id) {
+      const stop = feed.byKey('stops', stop_id);
+      return stop
+        ? {
+            label: renderOptionLabel(getStopDisplay(stop)),
+            location_type: parseLocationType(stop.location_type),
+            parent_station: stop.parent_station || undefined,
+          }
+        : null;
+    },
+  };
+}
+
+type ChainState = Extract<PageState, { type: 'agency' | 'route' | 'stop' }>;
 
 /**
- * Breadcrumb lookup functions, injected so the builder never touches the
- * database directly.
+ * The shared chain for an agency, route or stop. Those inputs only yield
+ * agency, route and stop crumbs, all of which are editor page states.
  */
-export interface BreadcrumbLookup {
-  getAgencyName: (agency_id: string) => Promise<string>;
-  getRouteName: (route_id: string) => Promise<string>;
-  getStopName: (stop_id: string) => Promise<string>;
-  getStopLocationType: (stop_id: string) => Promise<number | undefined>;
-  getAgencyIdForRoute: (route_id: string) => Promise<string>;
-  getStopAncestors: (stop_id: string) => Promise<StopAncestor[]>;
-  getPathwayAncestors: (pathway_id: string) => Promise<StopAncestor[]>;
-  getZoneName: (location_id: string) => Promise<string>;
-  getLocationGroupName: (location_group_id: string) => Promise<string>;
-}
-
-const HOME: BreadcrumbItem<PageState> = {
-  typeLabel: t('crumb.feed'),
-  label: t('crumb.home'),
-  pageState: { type: 'home' },
-};
-
-/** Fallback name when there is no lookup, or the lookup threw. */
-function fallbackName(type: string, id: string): string {
-  const labels: Record<string, string> = {
-    agency: t('crumb.agency'),
-    route: t('crumb.route'),
-    stop: t('crumb.stop'),
-  };
-  const typeLabel = labels[type] ?? type;
-  return t('crumb.fallback', { type: typeLabel, id });
-}
-
-async function nameOf(
-  lookup: BreadcrumbLookup | null,
-  type: 'agency' | 'route' | 'stop',
-  id: string
-): Promise<string> {
-  if (!lookup) {
-    return fallbackName(type, id);
-  }
-  try {
-    switch (type) {
-      case 'agency':
-        return await lookup.getAgencyName(id);
-      case 'route':
-        return await lookup.getRouteName(id);
-      case 'stop':
-        return await lookup.getStopName(id);
-    }
-  } catch (error) {
-    console.warn(`Failed to lookup ${type} name for ID ${id}:`, error);
-    return fallbackName(type, id);
-  }
-}
-
-function ancestorCrumbs(
-  ancestors: StopAncestor[]
+function chain(
+  source: TreeCrumbSource,
+  state: ChainState
 ): BreadcrumbItem<PageState>[] {
-  return ancestors.map((ancestor) => ({
-    typeLabel: stopTypeLabel(ancestor.location_type),
-    label: ancestor.label,
-    pageState: { type: 'stop', stop_id: ancestor.stop_id } as PageState,
-  }));
+  return treeCrumbs(source, state) as BreadcrumbItem<PageState>[];
+}
+
+/** The root crumb: what the page is over the name of the open feed. */
+function home(feed: EditorFeed): BreadcrumbItem<PageState> {
+  const name = feed.isOpen ? feedDisplayName(feed) : undefined;
+  return {
+    typeLabel: t('crumb.feed'),
+    label: truncateCrumb(name ?? t('crumb.home')),
+    pageState: { type: 'home' },
+  };
+}
+
+function ownCrumb(
+  typeLabel: string,
+  label: string,
+  pageState: PageState
+): BreadcrumbItem<PageState> {
+  return { typeLabel, label: truncateCrumb(label), pageState };
+}
+
+/** The crumbs below the root for one page state. */
+function pageCrumbs(
+  feed: EditorFeed,
+  state: Exclude<PageState, { type: 'home' }>
+): BreadcrumbItem<PageState>[] {
+  const source = crumbSource(feed);
+  switch (state.type) {
+    case 'agency':
+    case 'route':
+    case 'stop':
+      return chain(source, state);
+
+    case 'service':
+      return [ownCrumb(t('crumb.service'), state.service_id, state)];
+
+    case 'pathway': {
+      const from = feed.byKey('pathways', state.pathway_id)?.from_stop_id;
+      return [
+        ...(from ? chain(source, { type: 'stop', stop_id: from }) : []),
+        ownCrumb(t('crumb.pathway'), state.pathway_id, state),
+      ];
+    }
+
+    case 'zone': {
+      // A zone has no parent object: it is a standalone polygon.
+      const feature = getZoneFeature(feed, state.location_id);
+      return [
+        ownCrumb(
+          t('crumb.zone'),
+          (feature && zoneName(feature)) || state.location_id,
+          state
+        ),
+      ];
+    }
+
+    case 'location_group': {
+      // No stop parent: a group has many member stops, none of them owning it.
+      const group = feed.byKey('location_groups', state.location_group_id);
+      return [
+        ownCrumb(
+          t('crumb.locationGroup'),
+          group?.location_group_name || state.location_group_id,
+          state
+        ),
+      ];
+    }
+  }
 }
 
 /**
  * The crumb trail for a page state, outermost first. Home has no trail; every
- * other page starts at Home.
+ * other page starts at the feed root.
  */
-export async function buildBreadcrumbs(
-  pageState: PageState,
-  lookup: BreadcrumbLookup | null
-): Promise<BreadcrumbItem<PageState>[]> {
-  try {
-    switch (pageState.type) {
-      case 'home':
-        return [];
-
-      case 'agency':
-        return [
-          HOME,
-          {
-            typeLabel: t('crumb.agency'),
-            label: await nameOf(lookup, 'agency', pageState.agency_id),
-            pageState: { type: 'agency', agency_id: pageState.agency_id },
-          },
-        ];
-
-      case 'route': {
-        const agency_id = lookup
-          ? await lookup.getAgencyIdForRoute(pageState.route_id)
-          : 'unknown';
-        return [
-          HOME,
-          {
-            typeLabel: t('crumb.agency'),
-            label: await nameOf(lookup, 'agency', agency_id),
-            pageState: { type: 'agency', agency_id },
-          },
-          {
-            typeLabel: t('crumb.route'),
-            label: await nameOf(lookup, 'route', pageState.route_id),
-            pageState: { type: 'route', route_id: pageState.route_id },
-          },
-        ];
-      }
-
-      case 'stop': {
-        const ancestors = lookup
-          ? await lookup.getStopAncestors(pageState.stop_id)
-          : [];
-        const locationType = lookup
-          ? await lookup.getStopLocationType(pageState.stop_id)
-          : undefined;
-        return [
-          HOME,
-          ...ancestorCrumbs(ancestors),
-          {
-            typeLabel: stopTypeLabel(locationType),
-            label: await nameOf(lookup, 'stop', pageState.stop_id),
-            pageState: { type: 'stop', stop_id: pageState.stop_id },
-          },
-        ];
-      }
-
-      case 'service':
-        return [
-          HOME,
-          {
-            typeLabel: t('crumb.service'),
-            label: pageState.service_id,
-            pageState: { type: 'service', service_id: pageState.service_id },
-          },
-        ];
-
-      case 'pathway': {
-        const ancestors = lookup
-          ? await lookup.getPathwayAncestors(pageState.pathway_id)
-          : [];
-        return [
-          HOME,
-          ...ancestorCrumbs(ancestors),
-          {
-            typeLabel: t('crumb.pathway'),
-            label: pageState.pathway_id,
-            pageState: { type: 'pathway', pathway_id: pageState.pathway_id },
-          },
-        ];
-      }
-
-      case 'zone': {
-        // A zone has no parent object: it is a standalone polygon.
-        const zoneName = lookup
-          ? await lookup.getZoneName(pageState.location_id)
-          : pageState.location_id;
-        return [
-          HOME,
-          {
-            typeLabel: t('crumb.zone'),
-            label: zoneName,
-            pageState: { type: 'zone', location_id: pageState.location_id },
-          },
-        ];
-      }
-
-      case 'location_group': {
-        // No stop parent: a group has many member stops, none of them owning it.
-        const groupName = lookup
-          ? await lookup.getLocationGroupName(pageState.location_group_id)
-          : pageState.location_group_id;
-        return [
-          HOME,
-          {
-            typeLabel: t('crumb.locationGroup'),
-            label: groupName,
-            pageState: {
-              type: 'location_group',
-              location_group_id: pageState.location_group_id,
-            },
-          },
-        ];
-      }
-
-      default:
-        return [HOME];
-    }
-  } catch (error) {
-    console.error('Error building breadcrumbs:', error);
-    return [HOME];
+export function buildBreadcrumbs(
+  feed: EditorFeed,
+  state: PageState
+): BreadcrumbItem<PageState>[] {
+  if (state.type === 'home') {
+    return [];
   }
+  if (!feed.isOpen) {
+    return [home(feed)];
+  }
+  return [home(feed), ...pageCrumbs(feed, state)];
 }

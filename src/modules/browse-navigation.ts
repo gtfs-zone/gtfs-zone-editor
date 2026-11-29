@@ -236,7 +236,7 @@ export class BrowseNavigation {
         pageKey(this.lastRenderedPageState) === pageKey(pageState);
 
       // Get breadcrumbs from PageStateManager
-      const breadcrumbs = await getPageStateManager().resolveBreadcrumbs();
+      const breadcrumbs = getPageStateManager().getBreadcrumbs();
       document.title = pageTitle(breadcrumbs, APP_NAME);
 
       // Render page content

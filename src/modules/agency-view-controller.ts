@@ -16,11 +16,13 @@ import {
 import { renderTrashIcon } from 'gtfs-zone-web-common/ui/modal-utils';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { t } from '../i18n/messages';
+import type { ListBoxSlots } from './list-box-slots';
 
 export interface AgencyViewDependencies {
   feed: EditorFeed;
   onRouteClick: (route_id: string) => void;
   onDeleteAgency?: (agency_id: string) => void;
+  listBoxes: ListBoxSlots;
 }
 
 export class AgencyViewController {
@@ -110,13 +112,31 @@ export class AgencyViewController {
     agency_id: string,
     tripCountByRoute: Map<string, number>
   ): string {
-    const routeItems = routes
-      .map((route) =>
-        renderRouteReference(route as Record<string, unknown>, {
-          tripCount: tripCountByRoute.get(route.route_id),
-        })
-      )
-      .join('');
+    const routesBox = this.dependencies.listBoxes.slot(
+      `agency-routes:${agency_id}`,
+      {
+        name: 'agency routes',
+        items: routes,
+        row: (route) =>
+          `<li>${renderRouteReference(route as Record<string, unknown>, {
+            tripCount: tripCountByRoute.get(route.route_id),
+          })}</li>`,
+        searchText: (route) =>
+          [route.route_short_name, route.route_long_name, route.route_id].join(
+            ' '
+          ),
+        empty: t('view.noRoutes'),
+      },
+      {
+        selector: `.${ROUTE_REF_ROW}`,
+        onClick: (row) => {
+          const route_id = row.dataset.routeId;
+          if (route_id) {
+            this.dependencies.onRouteClick(route_id);
+          }
+        },
+      }
+    );
 
     return `
       <div class="space-y-4">
@@ -138,9 +158,7 @@ export class AgencyViewController {
                 ? `<div class="text-center py-6 opacity-70">
                     ${t('view.noRoutes')}
                   </div>`
-                : `<div class="space-y-2">
-                    ${routeItems}
-                  </div>`
+                : routesBox
             }
           </div>
         </div>
@@ -163,17 +181,6 @@ export class AgencyViewController {
    * Add event listeners for interactive elements
    */
   addEventListeners(container: HTMLElement): void {
-    // Route reference row clicks
-    const routeItems = container.querySelectorAll(`.${ROUTE_REF_ROW}`);
-    routeItems.forEach((item) => {
-      item.addEventListener('click', () => {
-        const route_id = item.getAttribute('data-route-id');
-        if (route_id) {
-          this.dependencies.onRouteClick(route_id);
-        }
-      });
-    });
-
     // Delete agency button
     const deleteBtn = container.querySelector('.delete-agency-btn');
     if (deleteBtn) {

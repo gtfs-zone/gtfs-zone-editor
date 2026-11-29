@@ -24,11 +24,8 @@ import {
   isPageState,
 } from '../types/page-state';
 import { BreadcrumbItem } from 'gtfs-zone-web-common/ui/breadcrumb-trail';
-import { BreadcrumbLookup, buildBreadcrumbs } from './breadcrumbs';
 import { flushInlineEdits, hasLiveEditor } from '../utils/inline-edit';
 import { followRenameInState } from '../utils/follow-rename';
-
-export type { BreadcrumbLookup };
 
 /**
  * Read the modal dimension out of a parsed hash.  An unknown modal name is
@@ -183,7 +180,6 @@ export class PageStateManager extends SharedPageStateManager<
   PageState,
   BreadcrumbItem<PageState>
 > {
-  private breadcrumbLookup: BreadcrumbLookup | null = null;
   private validator: StateValidator | null = null;
   private readonly urlSync: boolean;
 
@@ -193,13 +189,6 @@ export class PageStateManager extends SharedPageStateManager<
       ...options,
     });
     this.urlSync = options.enableUrlSync ?? false;
-  }
-
-  /**
-   * Set the breadcrumb lookup functions for resolving object names
-   */
-  setBreadcrumbLookup(lookup: BreadcrumbLookup): void {
-    this.breadcrumbLookup = lookup;
   }
 
   /**
@@ -267,14 +256,6 @@ export class PageStateManager extends SharedPageStateManager<
       );
     }
     return moved;
-  }
-
-  /**
-   * Breadcrumbs for the current page state, with object names resolved
-   * against the database
-   */
-  async resolveBreadcrumbs(): Promise<BreadcrumbItem<PageState>[]> {
-    return buildBreadcrumbs(this.getPageState(), this.breadcrumbLookup);
   }
 
   /**
