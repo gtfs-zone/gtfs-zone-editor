@@ -1,0 +1,25 @@
+name: Screenshots
+
+# Pull request and main: README shots to Argos (main is the baseline).
+# v* tag: also WebP + AVIF to data.gtfs.zone/screenshots/edit/.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    uses: gtfs-zone/.github/.github/workflows/screenshots.yml@main
+    with:
+      app: edit
+    secrets:
+      cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      r2-access-key-id: ${{ secrets.R2_SCREENSHOTS_ACCESS_KEY_ID }}
+      r2-secret-access-key: ${{ secrets.R2_SCREENSHOTS_SECRET_ACCESS_KEY }}
