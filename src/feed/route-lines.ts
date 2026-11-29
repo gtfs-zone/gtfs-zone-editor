@@ -84,6 +84,11 @@ export function routeLines(store: FeedStore): RouteLines[] {
   const out: RouteLines[] = [];
   for (const g of routeGeometries(store)) {
     const total = g.coords.length / 2;
+    // A route with no drawable geometry (e.g. flex trips over zones only)
+    // has no line and no bounds.
+    if (total === 0) {
+      continue;
+    }
     let west = Infinity;
     let south = Infinity;
     let east = -Infinity;

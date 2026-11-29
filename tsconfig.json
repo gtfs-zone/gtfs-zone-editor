@@ -8,6 +8,7 @@
     "esModuleInterop": true,
     "allowJs": true,
     "checkJs": true,
+    "maxNodeModuleJsDepth": 2,
     "declaration": false,
     "declarationMap": false,
     "sourceMap": true,
@@ -29,7 +30,9 @@
   },
   "include": [
     "src/**/*",
-    "tests/**/*"
+    "tests/**/*",
+    "e2e/**/*",
+    "playwright.config.ts"
   ],
   "exclude": [
     "node_modules",
