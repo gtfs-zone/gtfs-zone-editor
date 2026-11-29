@@ -1,0 +1,13 @@
+// Cloudflare Worker serving dist/ as static assets. The Worker and its custom
+// domain are created in gtfs-zone-infra's tofu; the deploy workflow uploads.
+{
+  "name": "gtfs-zone-editor",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  },
+  // Preview URLs live on workers.dev; production on edit.gtfs.zone.
+  "workers_dev": true,
+  "preview_urls": true
+}
