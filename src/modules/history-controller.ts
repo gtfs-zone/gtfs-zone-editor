@@ -182,7 +182,7 @@ export class HistoryController {
               <span class="text-xs truncate ${textClass}">${escHtml(humanLabel(patch))}</span>
             </div>
             <div class="text-base-content/70">${renderFieldDiffs(patch)}</div>
-            <span class="text-xs text-base-content/40">${relativeTime(timestamp)}</span>
+            <span class="history-time text-xs text-base-content/40">${relativeTime(timestamp)}</span>
           </div>`;
 
         li.addEventListener('click', () => {

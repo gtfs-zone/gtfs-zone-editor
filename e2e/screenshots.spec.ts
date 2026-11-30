@@ -123,7 +123,8 @@ test.describe('demo feed', () => {
     await page.click('#history-btn');
     await modal(page).waitFor();
     await settle(page);
-    await screenshot(page, '32-history');
+    // Patch times come from the feed worker, whose clock is not frozen.
+    await screenshot(page, '32-history', { hide: ['.history-time'] });
   });
 });
 

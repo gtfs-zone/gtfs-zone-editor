@@ -145,16 +145,32 @@ export async function projectToPage(
  * id row, and drop focus so no tooltip or focus ring shows.
  */
 export async function scrollToStopRows(page: Page): Promise<void> {
-  await page
-    .locator('[role=gridcell][data-stop-index="0"]')
-    .first()
-    .evaluate((cell) => {
-      const row = cell.closest('tr')!;
-      const scroller = row.closest<HTMLElement>('.overflow-x-auto')!;
-      const pinned = scroller.querySelector('thead tr')!;
-      scroller.scrollTop +=
+  // A late re-render of the grid resets its scroll, so scroll on every poll
+  // and finish once the row has stayed in place for three polls in a row.
+  await page.waitForFunction(
+    () => {
+      const w = window as unknown as { __stopRowsAligned?: number };
+      const cell = document.querySelector('[role=gridcell][data-stop-index="0"]');
+      const row = cell?.closest('tr');
+      const scroller = row?.closest<HTMLElement>('.overflow-x-auto');
+      const pinned = scroller?.querySelector('thead tr');
+      if (!row || !scroller || !pinned) {
+        w.__stopRowsAligned = 0;
+        return false;
+      }
+      const offset =
         row.getBoundingClientRect().top - pinned.getBoundingClientRect().bottom;
-    });
+      if (Math.abs(offset) > 1) {
+        scroller.scrollTop += offset;
+        w.__stopRowsAligned = 0;
+        return false;
+      }
+      w.__stopRowsAligned = (w.__stopRowsAligned ?? 0) + 1;
+      return w.__stopRowsAligned >= 3;
+    },
+    undefined,
+    { polling: 200 }
+  );
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.waitForTimeout(300);
 }
