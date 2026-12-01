@@ -19,9 +19,12 @@ import {
   generateFieldConfigsFromSchema,
   FieldConfig,
   renderFieldLabelContent,
-  renderSpecFieldLabelContent,
-  buildFieldTooltipContent,
 } from '../utils/field-component';
+import {
+  fieldLabel,
+  fieldTooltip,
+  gtfsField,
+} from 'gtfs-zone-web-common/gtfs/field';
 import { tooltipContentAttr } from 'gtfs-zone-web-common/ui/field-label';
 import {
   stopTimeFieldKind,
@@ -611,12 +614,7 @@ export class TimetableRenderer {
     const addTip = (trip: AlignedTrip): string =>
       `<div>${t('tt.addHeadwayTitle', { trip: `<code>${escapeHtml(trip.trip_id)}</code>` })}</div>` +
       `<div class="opacity-70">${t('tt.addHeadwayText')}</div>` +
-      buildFieldTooltipContent({
-        field: 'headway_secs',
-        label: 'headway_secs',
-        type: 'number',
-        tableName: 'frequencies.txt',
-      });
+      fieldTooltip(gtfsField('frequencies.txt', 'headway_secs'));
 
     const addButton = (trip: AlignedTrip, label: string): string => `
       <td class="text-center p-2">
@@ -715,7 +713,7 @@ export class TimetableRenderer {
   private renderFrequencyLabelCell(index: number): string {
     const labels = FREQUENCY_FIELDS.map(
       (field) =>
-        `<div class="h-6 leading-6 truncate">${renderSpecFieldLabelContent('frequencies.txt', field, field)}</div>`
+        `<div class="h-6 leading-6 truncate">${fieldLabel(gtfsField('frequencies.txt', field), { showName: true })}</div>`
     ).join('');
     return `
       <th class="stop-name align-top py-0 px-2 font-medium border-r border-base-300 bg-base-100" style="${this.labelColumnStyle()}">
@@ -1118,12 +1116,7 @@ export class TimetableRenderer {
     const tip =
       `<div>${t('tt.stopShowingTitle', { field: `<code>${escapeHtml(field)}</code>` })}</div>` +
       `<div class="opacity-70">${t('tt.stopShowingText')}</div>` +
-      buildFieldTooltipContent({
-        field,
-        label: field,
-        type: 'text',
-        tableName: 'stop_times.txt',
-      });
+      fieldTooltip(gtfsField('stop_times.txt', field));
     return `<button
         type="button"
         class="remove-field-btn field-tooltip-trigger btn btn-ghost btn-xs h-4 min-h-0 px-1 align-middle"
@@ -1156,7 +1149,7 @@ export class TimetableRenderer {
         // no ✕: it is in the feed, and the way to drop it is to clear its values.
         const isProvisional = ctx.provisional.includes(field);
         const remove = isProvisional ? this.renderRemoveFieldButton(field) : '';
-        return `<div class="h-6 leading-6 truncate${isProvisional ? ' italic opacity-70' : ''}">${remove}${renderSpecFieldLabelContent('stop_times.txt', field, field)}</div>`;
+        return `<div class="h-6 leading-6 truncate${isProvisional ? ' italic opacity-70' : ''}">${remove}${fieldLabel(gtfsField('stop_times.txt', field), { showName: true })}</div>`;
       })
       .join('');
     return `

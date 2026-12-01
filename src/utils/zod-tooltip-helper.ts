@@ -1,5 +1,5 @@
 /**
- * Utility functions for extracting Zod schema descriptions and creating tooltips
+ * Field descriptions from the spec layer
  */
 
 import { GTFS_FIELD_SPECS } from '../types/gtfs';
@@ -24,25 +24,6 @@ export function getGTFSFieldDescription(
     GTFS_FIELD_SPECS[filename]?.[getSchemaFieldName(fieldName)]?.description ??
     ''
   );
-}
-
-/**
- * Create a tooltip wrapper with DaisyUI classes
- */
-export function createTooltip(content: string, tooltip: string): string {
-  if (!tooltip) {
-    return content;
-  }
-
-  // Escape HTML in tooltip content
-  const escapedTooltip = tooltip
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-
-  return `<div class="tooltip tooltip-info" data-tip="${escapedTooltip}">${content}</div>`;
 }
 
 /**

@@ -14,11 +14,7 @@ import {
 } from './editable-table';
 import { specStoreName } from '../utils/spec-field-edit';
 import Clusterize from 'clusterize.js';
-import {
-  getGTFSFieldDescription,
-  createTooltip,
-} from '../utils/zod-tooltip-helper';
-import { renderSpecDescriptionPlain } from 'gtfs-zone-web-common/gtfs/spec-markup';
+import { fieldHeader, gtfsField } from 'gtfs-zone-web-common/gtfs/field';
 import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import { keyToGridDirection } from '../utils/grid-navigation';
 import { t } from '../i18n/messages';
@@ -389,15 +385,11 @@ export class Editor {
           <thead>
             <tr>
               ${this.headers
-                .map((header) => {
-                  const description = renderSpecDescriptionPlain(
-                    getGTFSFieldDescription(this.currentFile || '', header)
-                  );
-                  const headerText = this.escapeHtml(header);
-                  return description
-                    ? `<th>${createTooltip(headerText, description)}</th>`
-                    : `<th>${headerText}</th>`;
-                })
+                .map((header) =>
+                  fieldHeader(gtfsField(this.currentFile ?? '', header), {
+                    showName: true,
+                  })
+                )
                 .join('')}
             </tr>
           </thead>

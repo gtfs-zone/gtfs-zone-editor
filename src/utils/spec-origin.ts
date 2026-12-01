@@ -22,12 +22,6 @@ export function originLabel(origin: string): string {
   return t('spec.originGoogle');
 }
 
-/** The reference page an overlay is checked against. */
-export function originSourceUrl(origin: string): string {
-  checkOrigin(origin);
-  return googleExtension.sourceUrl;
-}
-
 /** Overlay notes as HTML, each led by its overlay's label. */
 export function renderSpecNotes(notes: readonly GTFSSpecNote[]): string {
   return notes

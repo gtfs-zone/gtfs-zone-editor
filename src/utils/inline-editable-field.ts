@@ -396,8 +396,6 @@ export async function renderInlineEntityFields(
           value: record[field],
           tableName,
           recordId,
-          isExtension: true,
-          tooltip: EXTENSION_FIELD_DESCRIPTION,
           draftId,
         })
       );

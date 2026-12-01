@@ -21,7 +21,7 @@ import {
 } from '../utils/location-id-owners';
 import { resolveThemeColor } from 'gtfs-zone-web-common/util/theme-color';
 import { GTFS_TABLES } from '../types/gtfs';
-import { renderSpecFieldLabelContent } from '../utils/field-component';
+import { fieldLabel, gtfsField } from 'gtfs-zone-web-common/gtfs/field';
 import { t } from '../i18n/messages';
 
 /** The marker shown while the New stop modal is open. */
@@ -473,11 +473,11 @@ export class InteractionHandler {
     const pathways = this.feed.table('pathways');
     const endpoints = `
       <div>
-        <div class="label">${renderSpecFieldLabelContent(GTFS_TABLES.PATHWAYS, 'from_stop_id', t('map.fromStop'))}</div>
+        <div class="label">${fieldLabel(gtfsField(GTFS_TABLES.PATHWAYS, 'from_stop_id'), { label: t('map.fromStop') })}</div>
         <div class="font-mono text-sm bg-base-200 px-3 py-2 rounded">${fromStopId}</div>
       </div>
       <div>
-        <div class="label">${renderSpecFieldLabelContent(GTFS_TABLES.PATHWAYS, 'to_stop_id', t('map.toStop'))}</div>
+        <div class="label">${fieldLabel(gtfsField(GTFS_TABLES.PATHWAYS, 'to_stop_id'), { label: t('map.toStop') })}</div>
         <div class="font-mono text-sm bg-base-200 px-3 py-2 rounded">${toStopId}</div>
       </div>
     `;

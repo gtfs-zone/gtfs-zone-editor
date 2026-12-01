@@ -1,9 +1,5 @@
 /** Fields, patch labels and shared editing helpers, in English. */
 export const fields = {
-  'field.tipId': 'ID: {id}',
-  'field.tipPresence': 'Presence: {presence}',
-  'field.tipCondition': 'Condition: {condition}',
-  'field.nonSpec': 'non-spec',
   'field.optionalPlaceholder': 'Optional {label}',
   'field.enterPlaceholder': 'Enter {label}',
   'field.additional': 'Additional fields',
