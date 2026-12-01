@@ -57,9 +57,9 @@ import { deleteOp, insertOp, updateOp } from '../feed/patch-build';
 import {
   generateFieldConfigsFromSchema,
   renderFieldLabelContent,
-  renderSpecFieldLabelContent,
   type FieldConfig,
 } from '../utils/field-component';
+import { fieldLabel, gtfsField } from 'gtfs-zone-web-common/gtfs/field';
 import {
   buildForeignKeyLabels,
   buildForeignKeyOptions,
@@ -79,7 +79,6 @@ import {
   hiddenOverlayFields,
   shownSpecFields,
   validateExtensionColumnName,
-  EXTENSION_FIELD_DESCRIPTION,
 } from '../utils/extension-fields';
 import { GTFSSchemas, GTFS_FIELD_SPECS } from '../types/gtfs';
 import type { GTFSFieldSpec } from 'gtfs-zone-web-common/gtfs/spec/types';
@@ -692,19 +691,10 @@ export async function renderEditableTable(
       const override = config.columnOverrides?.[field];
       const fieldConfig = configsByField.get(field);
       const widthClass = override?.widthClass ?? '';
-      // A non-spec column reads as a spec one otherwise, which would be a lie
-      // about what the reference says this table holds.
+      // A non-spec column keeps its raw name and a "non-spec" badge.
       if (!specs[field]) {
-        return `<th class="align-bottom ${widthClass}">${renderFieldLabelContent(
-          {
-            field,
-            label: override?.label ?? field,
-            type: 'text',
-            tableName: config.tableName,
-            isExtension: true,
-            tooltip: EXTENSION_FIELD_DESCRIPTION,
-          },
-          { short: true }
+        return `<th class="align-bottom ${widthClass}">${fieldLabel(
+          gtfsField(config.tableName, field)
         )}</th>`;
       }
       if (!fieldConfig) {
@@ -725,11 +715,9 @@ export async function renderEditableTable(
       (column) =>
         `<th class="align-bottom">${
           column.spec
-            ? renderSpecFieldLabelContent(
-                column.spec.tableName,
-                column.spec.field,
-                column.label
-              )
+            ? fieldLabel(gtfsField(column.spec.tableName, column.spec.field), {
+                label: column.label,
+              })
             : `<span class="field-label font-normal">${escapeHtml(column.label)}</span>`
         }</th>`
     )

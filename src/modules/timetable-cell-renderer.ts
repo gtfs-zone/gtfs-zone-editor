@@ -23,9 +23,10 @@ import { formatIssueValue, isDanglingReference } from './feed-issues';
 import { tooltipContentAttr } from 'gtfs-zone-web-common/ui/field-label';
 import { renderPickerTrigger } from '../utils/picker-trigger';
 import {
-  buildFieldTooltipContent,
-  renderSpecFieldLabelContent,
-} from '../utils/field-component';
+  fieldLabel,
+  fieldTooltip,
+  gtfsField,
+} from 'gtfs-zone-web-common/gtfs/field';
 import { t } from '../i18n/messages';
 
 /** Everything one cell needs to render its stack of sub-rows. */
@@ -275,7 +276,7 @@ export class TimetableCellRenderer {
       });
       return `
         <div class="flex items-center gap-2 min-w-0">
-          <div class="w-44 shrink-0 truncate text-right font-mono text-xs opacity-60">${renderSpecFieldLabelContent('stop_times.txt', field, field)}</div>
+          <div class="w-44 shrink-0 truncate text-right text-xs opacity-60">${fieldLabel(gtfsField('stop_times.txt', field), { showName: true })}</div>
           <div class="min-w-0 flex-1">${span}</div>
         </div>
       `;
@@ -435,12 +436,7 @@ export class TimetableCellRenderer {
       const tip =
         `<div><code>${escapeHtml(field)}</code> = ${escapeHtml(this.displayValue(field, 'enum', value))}</div>` +
         (reason ? `<div class="text-error">${escapeHtml(reason)}</div>` : '') +
-        buildFieldTooltipContent({
-          field,
-          label: field,
-          type: 'select',
-          tableName: 'stop_times.txt',
-        });
+        fieldTooltip(gtfsField('stop_times.txt', field));
       return `<button
           type="button"
           tabindex="-1"

@@ -8,13 +8,13 @@
  * https://daisyui.com/components/fieldset/
  */
 
-import { getGTFSFieldDescription } from './zod-tooltip-helper';
-import { renderSpecDescription } from 'gtfs-zone-web-common/gtfs/spec-markup';
 import {
-  renderPresenceBadge,
-  renderTooltipTrigger,
-  type FieldLabelOptions,
-} from 'gtfs-zone-web-common/ui/field-label';
+  fieldLabel,
+  fieldLabelText,
+  gtfsField,
+} from 'gtfs-zone-web-common/gtfs/field';
+import { getLocale } from 'gtfs-zone-web-common/i18n/index';
+import type { FieldLabelOptions } from 'gtfs-zone-web-common/ui/field-label';
 import {
   GTFS_ENTITY_ID_FIELDS,
   GTFS_FIELD_TYPES,
@@ -34,12 +34,11 @@ import {
   type GTFSEnumOption,
 } from '../types/gtfs-enums';
 import { t } from '../i18n/messages';
-import { originLabel, originSourceUrl, renderSpecNotes } from './spec-origin';
 
 export interface FieldConfig {
   /** Field name in the GTFS specification (e.g., 'stop_name', 'stop_lat') */
   field: string;
-  /** Human-readable label for the field */
+  /** Label shown for the field: its spec label, or a context label */
   label: string;
   /** Input type: text, number, select, textarea, email, url, tel, color, date, time */
   type:
@@ -63,14 +62,10 @@ export interface FieldConfig {
   options?: Array<{ value: string | number; label: string }>;
   /** GTFS table name for fetching descriptions (e.g., 'stops.txt') */
   tableName?: string;
-  /** Custom tooltip override (if not using Zod description) */
-  tooltip?: string;
   /** Whether the field is required (hard Required only, drives HTML required attribute) */
   required?: boolean;
   /** Spec presence level for this field */
   presence?: GTFSPresence;
-  /** Prose condition for Conditionally Required/Forbidden fields */
-  presenceCondition?: string;
   /** When an enum field has an empty-equivalent value in spec, its implicit default */
   emptyEquivalentValue?: string | number;
   /** Custom CSS classes for the input element */
@@ -82,51 +77,13 @@ export interface FieldConfig {
   /** GTFS field type for specialized handling */
   gtfsFieldType?: GTFSFieldType;
   /**
-   * A non-spec column carried by the feed. Rendered without a spec link, and
-   * marked so it is not mistaken for a field the reference defines.
-   */
-  isExtension?: boolean;
-  /**
    * An open draft (`openDraft` in `inline-editable-field`) this field commits
    * into instead of the database.
    */
   draftId?: string;
 }
 
-/**
- * Escape HTML special characters to prevent XSS
- */
-function escapeHtml(text: string | number | undefined): string {
-  if (text === undefined || text === null) {
-    return '';
-  }
-  const div = document.createElement('div');
-  div.textContent = String(text);
-  return div.innerHTML;
-}
-
-/**
- * Get tooltip description for a field
- */
-function getFieldTooltip(config: FieldConfig): string {
-  // Use custom tooltip if provided
-  if (config.tooltip) {
-    return config.tooltip;
-  }
-
-  // Get description from Zod schema if table name is provided
-  if (config.tableName) {
-    const description = getGTFSFieldDescription(config.tableName, config.field);
-    return description;
-  }
-
-  return '';
-}
-
-/**
- * Build a GTFS reference URL for a given table name.
- * Returns empty string when tableName is undefined.
- */
+/** The GTFS reference section for a file; empty when there is no file. */
 export function getSpecUrl(tableName: string | undefined): string {
   if (!tableName) {
     return '';
@@ -138,100 +95,23 @@ export function getSpecUrl(tableName: string | undefined): string {
 }
 
 /**
- * Build structured tooltip content for a field, as HTML.
+ * The label for a field, linked to its reference section with the spec
+ * definition as its tooltip. `config.label` replaces the field's own label (a
+ * context label such as "Name" for a zone's `stop_name`). A non-spec column
+ * shows its raw name with a "non-spec" badge and no link.
  *
- * Spec descriptions are stored verbatim from the GTFS reference and carry its
- * markup, so they go through `renderSpecDescription` rather than being shown as
- * literal text.
- */
-export function buildFieldTooltipContent(config: FieldConfig): string {
-  const parts: string[] = [];
-  const description = getFieldTooltip(config);
-  if (description) {
-    parts.push(renderSpecDescription(description));
-  }
-  const notes = config.tableName
-    ? GTFS_FIELD_SPECS[config.tableName]?.[config.field]?.notes
-    : undefined;
-  if (notes && notes.length > 0) {
-    parts.push(renderSpecNotes(notes));
-  }
-  parts.push(
-    `<div class="opacity-70">${t('field.tipId', { id: `<code class="text-xs">${escapeHtml(config.field)}</code>` })}</div>`
-  );
-  if (config.presence && config.presence !== 'Optional') {
-    parts.push(
-      `<div class="opacity-70">${t('field.tipPresence', { presence: escapeHtml(config.presence) })}</div>`
-    );
-    if (config.presenceCondition) {
-      parts.push(
-        `<div class="opacity-70">${t('field.tipCondition', { condition: renderSpecDescription(config.presenceCondition) })}</div>`
-      );
-    }
-  }
-  return parts.join('');
-}
-
-/**
- * Render the shared label content pattern: label text (linked to spec) + presence badge,
- * wrapped in a tooltip trigger showing structured field info on hover.
- * Used by both form field labels and timetable trip property rows.
- *
- * The tooltip itself is portaled to `document.body` and positioned in the
- * viewport by `src/utils/tooltip-position.ts` (see that file for why: DaisyUI's
- * CSS tooltip gets clipped by the scrollable ancestors these labels render
- * inside). There is no direction parameter here since the portal picks a
- * position from the trigger's on-screen location, not a fixed CSS side.
+ * The tooltip is portaled to `document.body` by `initFieldTooltipPortal`, so
+ * it is not clipped by the scrollable ancestors these labels render inside.
  */
 export function renderFieldLabelContent(
   config: FieldConfig,
   options?: FieldLabelOptions
 ): string {
-  // A non-spec field has nothing to link to, and says so instead. An overlay
-  // field links to its overlay's reference and carries its label.
-  const origin = config.tableName
-    ? GTFS_FIELD_SPECS[config.tableName]?.[config.field]?.origin
-    : undefined;
-  const specUrl = config.isExtension
-    ? ''
-    : origin
-      ? originSourceUrl(origin)
-      : getSpecUrl(config.tableName);
-  const tipContent = buildFieldTooltipContent(config);
-  const labelText = config.isExtension
-    ? `<span class="italic">${escapeHtml(config.label)}</span> <span class="badge badge-ghost badge-xs align-middle">${t('field.nonSpec')}</span>`
-    : origin
-      ? `${escapeHtml(config.label)} <span class="badge badge-ghost badge-xs align-middle">${escapeHtml(originLabel(origin))}</span>`
-      : escapeHtml(config.label);
-  const linkContent = specUrl
-    ? `<a href="${specUrl}" target="_blank" rel="noopener noreferrer">${labelText}</a>`
-    : labelText;
-  const badge = renderPresenceBadge(config.presence, options);
-  const presenceMark = badge ? ` ${badge}` : '';
-  const content = tipContent
-    ? renderTooltipTrigger(tipContent, `${linkContent}${presenceMark}`)
-    : `${linkContent}${presenceMark}`;
-
-  // Sets its own weight so a bold container (a table <th>) cannot change it.
-  return `<span class="field-label font-normal">${content}</span>`;
-}
-
-/**
- * Render label content for a spec field without a full `FieldConfig` in hand.
- *
- * For labels naming a field of some other table than the one being rendered,
- * such as an editable-table join column ("Stops" editing `stop_areas.stop_id`),
- * where building the whole config from the schema would be wasted work.
- *
- * Presence is deliberately left off: the field is required of a join row, not
- * of the row being rendered, so a required badge here would be a lie.
- */
-export function renderSpecFieldLabelContent(
-  tableName: string,
-  field: string,
-  label: string
-): string {
-  return renderFieldLabelContent({ field, label, type: 'text', tableName });
+  return fieldLabel(gtfsField(config.tableName ?? '', config.field), {
+    label: config.label,
+    presence: config.presence,
+    short: options?.short,
+  });
 }
 
 /**
@@ -444,8 +324,7 @@ export function generateFieldConfigsFromSchema(
     // Check if this field is a primary key
     const isPrimaryKey = fieldName === primaryKeyField;
 
-    // Generate human-readable label from field name
-    const label = generateLabel(fieldName);
+    const label = fieldLabelText(gtfsField(tableName, fieldName));
 
     // Look up field spec for presence metadata
     const fieldSpec = GTFS_FIELD_SPECS[tableName]?.[fieldName];
@@ -456,12 +335,11 @@ export function generateFieldConfigsFromSchema(
       type: fieldType,
       value: data[fieldName],
       placeholder: isOptional
-        ? t('field.optionalPlaceholder', { label: label.toLowerCase() })
-        : t('field.enterPlaceholder', { label: label.toLowerCase() }),
+        ? t('field.optionalPlaceholder', { label: inlineLabel(label) })
+        : t('field.enterPlaceholder', { label: inlineLabel(label) }),
       tableName,
       required: fieldSpec ? fieldSpec.presence === 'Required' : !isOptional,
       presence: fieldSpec?.presence,
-      presenceCondition: fieldSpec?.presenceCondition,
       emptyEquivalentValue,
       options,
       attributes: Object.keys(attributes).length > 0 ? attributes : undefined,
@@ -485,11 +363,16 @@ export function generateFieldConfigsFromSchema(
 }
 
 /**
- * Generate human-readable label from snake_case field name
+ * A label as it reads mid-sentence: first letter lowercased ("Stop name" to
+ * "stop name"), except for an acronym ("URL") or in German, where nouns keep
+ * their capital.
  */
-function generateLabel(fieldName: string): string {
-  return fieldName
-    .split('_')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
+function inlineLabel(label: string): string {
+  if (
+    getLocale() === 'de' ||
+    label.charAt(1) !== label.charAt(1).toLowerCase()
+  ) {
+    return label;
+  }
+  return label.charAt(0).toLowerCase() + label.slice(1);
 }

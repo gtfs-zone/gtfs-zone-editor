@@ -3,10 +3,6 @@ import type { fields as en } from '../en/fields';
 
 /** Fields, patch labels and shared editing helpers, in French. */
 export const fields: Translation<typeof en> = {
-  'field.tipId': 'ID : {id}',
-  'field.tipPresence': 'Présence : {presence}',
-  'field.tipCondition': 'Condition : {condition}',
-  'field.nonSpec': 'hors spéc.',
   'field.optionalPlaceholder': '{label} (facultatif)',
   'field.enterPlaceholder': 'Saisir {label}',
   'field.additional': 'Champs supplémentaires',
