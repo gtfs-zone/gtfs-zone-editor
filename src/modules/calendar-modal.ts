@@ -12,6 +12,7 @@ import type { EditorFeed } from '../feed/editor-feed';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import {
   attachServiceTimelineListeners,
+  calendarRuns,
   getServiceColor,
   isServiceActive,
   loadTripCounts,
@@ -112,13 +113,16 @@ async function loadCalendarIndex(feed: EditorFeed): Promise<CalendarIndex> {
   for (const sid of ids) {
     const cal = calendar.get(sid);
     const ex = bounds[sid];
-    let first = cal ? String(cal.start_date) : NO_DATE;
-    let last = cal ? String(cal.end_date) : '';
-    if (cal) {
+    // Same rule as serviceDateBounds: a calendar that never runs and removed
+    // exceptions contribute no dates.
+    const calRuns = cal !== undefined && calendarRuns(cal);
+    let first = calRuns ? String(cal.start_date) : NO_DATE;
+    let last = calRuns ? String(cal.end_date) : '';
+    if (calRuns) {
       widen(first, last);
     }
     if (ex) {
-      widen(ex.first, ex.last);
+      widen(ex.addedFirst, ex.addedLast);
       if (ex.addedFirst && ex.addedFirst < first) {
         first = ex.addedFirst;
       }

@@ -285,12 +285,11 @@ function routeRefs(s: FeedStore): Record<string, RouteRefs> {
   return out;
 }
 
-/** Date range of one service's calendar_dates, '' where there is none. */
+/**
+ * Date range of one service's added exceptions (exception_type 1), '' where
+ * there is none.
+ */
 export interface ExceptionBounds {
-  /** Over every exception. */
-  first: string;
-  last: string;
-  /** Over added exceptions (exception_type 1) only. */
   addedFirst: string;
   addedLast: string;
 }
@@ -305,18 +304,7 @@ function exceptionBounds(s: FeedStore): Record<string, ExceptionBounds> {
     'calendar_dates',
     ['service_id', 'date', 'exception_type'],
     ([service, date, type]) => {
-      const b = (out[service] ??= {
-        first: date,
-        last: date,
-        addedFirst: '',
-        addedLast: '',
-      });
-      if (date < b.first) {
-        b.first = date;
-      }
-      if (date > b.last) {
-        b.last = date;
-      }
+      const b = (out[service] ??= { addedFirst: '', addedLast: '' });
       if (Number(type) === 1) {
         if (b.addedFirst === '' || date < b.addedFirst) {
           b.addedFirst = date;

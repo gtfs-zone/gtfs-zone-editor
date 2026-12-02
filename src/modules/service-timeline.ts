@@ -95,6 +95,20 @@ const WEEKDAY_KEYS = [
   'saturday',
 ];
 
+/**
+ * A calendar row runs on some day: a weekday is set and the range is not
+ * inverted. A row that never runs contributes no dates to bounds or spans.
+ */
+export function calendarRuns(
+  calendar: Record<string, unknown> | null
+): calendar is Record<string, unknown> {
+  return (
+    calendar !== null &&
+    WEEKDAY_KEYS.some((k) => Number(calendar[k]) === 1) &&
+    String(calendar.start_date) <= String(calendar.end_date)
+  );
+}
+
 export function isServiceActive(
   calendar: Record<string, unknown> | null,
   exceptions: Record<string, unknown>[],
@@ -239,15 +253,17 @@ export function filterServiceDataMap(
 export const NO_DATE = '99999999';
 
 /**
- * First and last date a service runs: the calendar range widened by any added
- * exception. Removed exceptions (type 2) never extend the range.
+ * First and last date a service runs: the calendar range, when the calendar
+ * runs at all, widened by any added exception. Removed exceptions (type 2)
+ * never extend the range. A service that never runs gets `NO_DATE` for both.
  */
 export function serviceDateBounds(sd: ServiceData): {
   first: string;
   last: string;
 } {
-  let first = sd.calendar ? String(sd.calendar.start_date) : NO_DATE;
-  let last = sd.calendar ? String(sd.calendar.end_date) : '';
+  const runs = calendarRuns(sd.calendar);
+  let first = runs ? String(sd.calendar!.start_date) : NO_DATE;
+  let last = runs ? String(sd.calendar!.end_date) : '';
   for (const ex of sd.exceptions) {
     if (Number(ex.exception_type) !== 1) {
       continue;
@@ -359,30 +375,33 @@ function getDaysTooltip(calendar: Record<string, unknown> | null): string {
   return formatDaysOfWeek(calendar);
 }
 
-/** Every date of `data`'s calendars and exceptions, or null without any. */
+/**
+ * The span of every date `data`'s services run on (see `serviceDateBounds`),
+ * or null when none runs. Services that never run do not size the axis.
+ */
 export function timelineSpan(data: ServiceDataMap): TimelineSpan | null {
   let minTs = Infinity;
   let maxTs = -Infinity;
+  let neverRun = 0;
   for (const [, sd] of data) {
-    if (sd.calendar) {
-      const s = parseGTFSDate(String(sd.calendar.start_date)).getTime();
-      const e = parseGTFSDate(String(sd.calendar.end_date)).getTime();
-      if (s < minTs) {
-        minTs = s;
-      }
-      if (e > maxTs) {
-        maxTs = e;
-      }
+    const { first, last } = serviceDateBounds(sd);
+    const s = parseGTFSDate(first).getTime();
+    const e = parseGTFSDate(last).getTime();
+    if (first === NO_DATE || !isFinite(s) || !isFinite(e)) {
+      neverRun++;
+      continue;
     }
-    for (const ex of sd.exceptions) {
-      const t = parseGTFSDate(String(ex.date)).getTime();
-      if (t < minTs) {
-        minTs = t;
-      }
-      if (t > maxTs) {
-        maxTs = t;
-      }
+    if (s < minTs) {
+      minTs = s;
     }
+    if (e > maxTs) {
+      maxTs = e;
+    }
+  }
+  if (neverRun > 0) {
+    console.log(
+      `[ServiceTimeline] ${neverRun} service(s) never run, left out of the timeline span`
+    );
   }
 
   if (!isFinite(minTs) || !isFinite(maxTs)) {
@@ -395,6 +414,8 @@ export function timelineSpan(data: ServiceDataMap): TimelineSpan | null {
 export interface TimelineFrame {
   /** Sunday of each week column, as GTFS dates. */
   weeks: string[];
+  /** The span's first day, which the first column may start before. */
+  startTs: number;
   /** Column holding today, or -1 when today is off the axis. */
   todayWeekIndex: number;
   /** Today's day within that week, 0 for Sunday. */
@@ -464,7 +485,14 @@ export function timelineFrame(
   }
   const labelColPx = Math.min(300, Math.max(80, maxIdLen * 7 + 32));
 
-  return { weeks, todayWeekIndex, todayDayIndex, labelColPx, truncated };
+  return {
+    weeks,
+    startTs: minTs,
+    todayWeekIndex,
+    todayDayIndex,
+    labelColPx,
+    truncated,
+  };
 }
 
 /** Timeline rows for `entries`, in the order given, against `frame`. */
@@ -482,9 +510,7 @@ export function renderServiceTimelineRows(
     .map(([sid, sd]) => {
       const calStart = sd.calendar ? String(sd.calendar.start_date) : null;
       const calEnd = sd.calendar ? String(sd.calendar.end_date) : null;
-      const hasActiveWeekday = sd.calendar
-        ? WEEKDAY_KEYS.some((k) => Number(sd.calendar![k]) === 1)
-        : false;
+      const runs = calendarRuns(sd.calendar);
 
       const excByDate = new Map<string, number>();
       for (const ex of sd.exceptions) {
@@ -500,7 +526,7 @@ export function renderServiceTimelineRows(
           const isActive =
             calStart !== null &&
             calEnd !== null &&
-            hasActiveWeekday &&
+            runs &&
             calStart <= weekEnd &&
             calEnd >= weekStart;
 
@@ -602,10 +628,11 @@ export function renderServiceTimelineFrame(
 ): string {
   const { weeks, todayWeekIndex, todayDayIndex, labelColPx } = frame;
 
-  // Group weeks into month header spans
+  // Group weeks into month header spans. A column is labeled by its first day
+  // on the span, so a span starting mid-week is not labeled by the month before.
   const monthSpans: Array<{ label: string; colspan: number }> = [];
   for (const week of weeks) {
-    const d = parseGTFSDate(week);
+    const d = new Date(Math.max(parseGTFSDate(week).getTime(), frame.startTs));
     const label = formatDate(d, {
       month: 'short',
       year: 'numeric',
