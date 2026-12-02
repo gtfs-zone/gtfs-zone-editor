@@ -144,14 +144,3 @@ test.describe('synthetic feed', () => {
     await screenshot(page, '39-zone-page');
   });
 });
-
-test.describe('mobile', () => {
-  test.beforeEach(async ({ page }, testInfo) => {
-    await openFeed(page, testInfo, fixturePath(FEEDS.mbtaDemo));
-  });
-
-  test('43 mobile-route @mobile', async ({ page }) => {
-    await go(page, 'route=Red');
-    await screenshot(page, '43-mobile-route');
-  });
-});

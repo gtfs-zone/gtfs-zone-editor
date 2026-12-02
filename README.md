@@ -102,10 +102,6 @@ Edit history, with undo and redo.
 
 An on-demand zone.
 
-<img src="https://data.gtfs.zone/screenshots/edit/latest/mobile/43-mobile-route.webp" alt="A route page on a phone." width="390">
-
-A route page on a phone.
-
 Map data OpenStreetMap contributors. Transit data MBTA.
 
 ## Quick start
