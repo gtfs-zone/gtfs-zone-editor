@@ -76,6 +76,25 @@ export async function go(page: Page, hash: string): Promise<void> {
   await page.waitForTimeout(600);
   await waitForLoadingDone(page);
   await settle(page);
+  await waitForPageRendered(page);
+}
+
+/**
+ * Wait until the sidebar holds the page the hash names. A big page (a station
+ * with many platforms) can finish rendering after the map has come to rest.
+ */
+async function waitForPageRendered(page: Page): Promise<void> {
+  await page.waitForFunction(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const editor = (window as any).gtfsEditor;
+    const pageKey = (state: object | null) =>
+      JSON.stringify({ ...state, modal: undefined });
+    const rendered = editor.browseNavigation['lastRenderedPageState'];
+    const wanted = editor.pageStateManager.urlToPageState(
+      window.location.hash.slice(1)
+    );
+    return rendered !== null && pageKey(rendered) === pageKey(wanted);
+  });
 }
 
 /** Fit the map to the whole network. */
