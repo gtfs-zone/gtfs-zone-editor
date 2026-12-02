@@ -5,9 +5,9 @@ export const pages = {
   'page.cleanFeed': 'Everything look good? Export your feed and publish.',
   'page.publishingGuide': 'Publishing guide',
   'page.trimAllTitle':
-    "Set every service's start_date to {date}, and remove every exception before it",
+    'Move every start_date before {date} up to it, and remove every exception before it',
   'page.extendAllTitle':
-    "Set every service's end_date to {date}, and remove every exception after it",
+    'Move every end_date before {date} up to it, and remove every exception after it',
   'page.noFeedStart': 'feed_info has no feed_start_date',
   'page.noFeedEnd': 'feed_info has no feed_end_date',
   'page.feedIssues': 'Feed issues',
@@ -44,8 +44,8 @@ export const pages = {
     'Naming a network makes the feed export networks.txt and route_networks.txt rather than a network_id column on routes.txt.',
   'page.newAgencyTitle': 'New agency',
   'page.newRouteTitle': 'New route',
-  'page.alreadyAtBound': 'Every service is already at that bound',
-  'page.serviceAtBound': 'This service is already at that bound',
+  'page.alreadyAtBound': 'Every service already reaches that bound',
+  'page.serviceAtBound': 'This service already reaches that bound',
   'page.trimmed': 'Trimmed {services}',
   'page.extended': 'Extended {services}',
   'page.trimmedRemoved': 'Trimmed {services}, removed {exceptions}',

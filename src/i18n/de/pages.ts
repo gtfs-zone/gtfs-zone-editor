@@ -11,9 +11,9 @@ export const pages: Translation<typeof en> = {
     'Alles in Ordnung? Exportieren und veröffentlichen Sie Ihren Feed.',
   'page.publishingGuide': 'Anleitung zur Veröffentlichung',
   'page.trimAllTitle':
-    'start_date jedes Service auf {date} setzen und alle Ausnahmen davor entfernen',
+    'Jedes frühere start_date auf {date} vorrücken und alle Ausnahmen davor entfernen',
   'page.extendAllTitle':
-    'end_date jedes Service auf {date} setzen und alle Ausnahmen danach entfernen',
+    'Jedes frühere end_date auf {date} vorrücken und alle Ausnahmen danach entfernen',
   'page.noFeedStart': 'feed_info hat kein feed_start_date',
   'page.noFeedEnd': 'feed_info hat kein feed_end_date',
   'page.feedIssues': 'Feed-Probleme',
@@ -50,8 +50,8 @@ export const pages: Translation<typeof en> = {
     'Wenn Sie ein Netz benennen, exportiert der Feed networks.txt und route_networks.txt statt einer Spalte network_id in routes.txt.',
   'page.newAgencyTitle': 'Neues Verkehrsunternehmen',
   'page.newRouteTitle': 'Neue Linie',
-  'page.alreadyAtBound': 'Alle Services liegen bereits an dieser Grenze',
-  'page.serviceAtBound': 'Dieser Service liegt bereits an dieser Grenze',
+  'page.alreadyAtBound': 'Alle Services erreichen diese Grenze bereits',
+  'page.serviceAtBound': 'Dieser Service erreicht diese Grenze bereits',
   'page.trimmed': '{services} gekürzt',
   'page.extended': '{services} verlängert',
   'page.trimmedRemoved': '{services} gekürzt, {exceptions} entfernt',

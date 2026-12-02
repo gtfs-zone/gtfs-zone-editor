@@ -31,17 +31,17 @@ export const views = {
   'view.childStops': 'Child Stops',
   'view.noChildStops': 'No child stops defined.',
   'view.serviceFailed': 'Failed to load service information.',
-  'view.alreadyAtStart': 'Already at feed start',
+  'view.alreadyAtStart': 'Already starts on or after feed start',
   'view.noEarlyExceptions':
     'This service has no calendar.txt row and no early exceptions',
   'view.trimTitle':
-    'Set start_date to {date}, and remove every exception before it',
+    'Move start_date up to {date}, and remove every exception before it',
   'view.trimTitleNoRow': 'Remove every exception before it',
-  'view.alreadyAtEnd': 'Already at feed end',
+  'view.alreadyAtEnd': 'Already ends on or after feed end',
   'view.noLateExceptions':
     'This service has no calendar.txt row and no late exceptions',
   'view.extendTitle':
-    'Set end_date to {date}, and remove every exception after it',
+    'Move end_date up to {date}, and remove every exception after it',
   'view.extendTitleNoRow': 'Remove every exception after it',
   'view.serviceSchedule': 'Service Schedule',
   'view.trimToStart': 'Trim to feed start',

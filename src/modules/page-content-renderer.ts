@@ -94,6 +94,7 @@ import {
   isServiceActive,
   loadServiceData,
   loadTripCounts,
+  NO_DATE,
   renderNoTimeline,
   renderServiceTimeline,
   renderServiceTimelineFrame,
@@ -719,10 +720,10 @@ export class PageContentRenderer {
     let last = '';
     for (const [, sd] of entries) {
       const b = serviceDateBounds(sd);
-      if (b.first !== '99999999' && (first === '' || b.first < first)) {
+      if (b.first !== NO_DATE && (first === '' || b.first < first)) {
         first = b.first;
       }
-      if (b.last !== '99999999' && b.last > last) {
+      if (b.last !== NO_DATE && b.last > last) {
         last = b.last;
       }
     }
