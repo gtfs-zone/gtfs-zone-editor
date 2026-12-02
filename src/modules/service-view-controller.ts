@@ -179,8 +179,15 @@ export class ServiceViewController {
     const strayAfter = bounds.end
       ? calendarDates.filter((d) => String(d.date) > bounds.end!).length
       : 0;
-    const canTrim = hasCalendarRow && startDate !== bounds.start;
-    const canExtend = hasCalendarRow && endDate !== bounds.end;
+    // Both only move a date later, and trim never inverts the range (see
+    // trimOrExtendServices).
+    const canTrim =
+      hasCalendarRow &&
+      !!bounds.start &&
+      (startDate ?? '') < bounds.start &&
+      (endDate ?? '') >= bounds.start;
+    const canExtend =
+      hasCalendarRow && !!bounds.end && (endDate ?? '') < bounds.end;
 
     const trimDisabled = !bounds.start || (!canTrim && strayBefore === 0);
     const trimTitle = !bounds.start

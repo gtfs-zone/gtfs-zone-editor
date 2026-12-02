@@ -82,10 +82,11 @@ export interface TrimOrExtendResult {
 }
 
 /**
- * Set each named service's `start_date` (trim) or `end_date` (extend) to
- * `value`, skipping rows already there, and delete the `calendar_dates`
- * exceptions lying past that same edge, as one patch so a single undo
- * reverts the whole action.
+ * Move each named service's `start_date` (trim) or `end_date` (extend) up to
+ * `value` where it is earlier, and delete the `calendar_dates` exceptions
+ * lying past that same edge, as one patch so a single undo reverts the whole
+ * action. Rows already at or past `value` keep their date, and trim skips a
+ * row that ends before `value` rather than inverting its range.
  *
  * `service_ids` undefined means every service in `calendar`. Only the edge
  * being acted on is pruned; the other edge's exceptions are left alone.
@@ -101,7 +102,8 @@ export async function trimOrExtendServices(
     .filter(
       (row) =>
         (!service_ids || service_ids.has(row.service_id)) &&
-        (row[field] ?? '') !== value
+        String(row[field] ?? '') < value &&
+        (field === 'end_date' || String(row.end_date ?? '') >= value)
     )
     .map((row) => updateOp('calendar', row, { [field]: value }));
 

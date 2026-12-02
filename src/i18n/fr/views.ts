@@ -34,17 +34,17 @@ export const views: Translation<typeof en> = {
   'view.childStops': 'Arrêts enfants',
   'view.noChildStops': 'Aucun arrêt enfant défini.',
   'view.serviceFailed': 'Échec du chargement des informations du service.',
-  'view.alreadyAtStart': 'Déjà au début du flux',
+  'view.alreadyAtStart': 'Commence déjà au début du flux ou après',
   'view.noEarlyExceptions':
     "Ce service n'a ni ligne calendar.txt ni exception antérieure",
   'view.trimTitle':
-    'Mettre start_date au {date} et supprimer toutes les exceptions antérieures',
+    'Repousser start_date au {date} et supprimer toutes les exceptions antérieures',
   'view.trimTitleNoRow': 'Supprimer toutes les exceptions antérieures',
-  'view.alreadyAtEnd': 'Déjà à la fin du flux',
+  'view.alreadyAtEnd': 'Finit déjà à la fin du flux ou après',
   'view.noLateExceptions':
     "Ce service n'a ni ligne calendar.txt ni exception postérieure",
   'view.extendTitle':
-    'Mettre end_date au {date} et supprimer toutes les exceptions postérieures',
+    'Repousser end_date au {date} et supprimer toutes les exceptions postérieures',
   'view.extendTitleNoRow': 'Supprimer toutes les exceptions postérieures',
   'view.serviceSchedule': 'Calendrier du service',
   'view.trimToStart': 'Raccourcir au début du flux',

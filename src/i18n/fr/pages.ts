@@ -9,9 +9,9 @@ export const pages: Translation<typeof en> = {
   'page.cleanFeed': 'Tout est bon ? Exportez votre flux et publiez-le.',
   'page.publishingGuide': 'Guide de publication',
   'page.trimAllTitle':
-    'Mettre la start_date de chaque service au {date} et supprimer toutes les exceptions antérieures',
+    'Repousser au {date} chaque start_date antérieure et supprimer toutes les exceptions antérieures',
   'page.extendAllTitle':
-    'Mettre la end_date de chaque service au {date} et supprimer toutes les exceptions postérieures',
+    'Repousser au {date} chaque end_date antérieure et supprimer toutes les exceptions postérieures',
   'page.noFeedStart': "feed_info n'a pas de feed_start_date",
   'page.noFeedEnd': "feed_info n'a pas de feed_end_date",
   'page.feedIssues': 'Problèmes du flux',
@@ -48,8 +48,8 @@ export const pages: Translation<typeof en> = {
     "Nommer un réseau fait exporter networks.txt et route_networks.txt plutôt qu'une colonne network_id dans routes.txt.",
   'page.newAgencyTitle': 'Nouvelle agence',
   'page.newRouteTitle': 'Nouvelle ligne',
-  'page.alreadyAtBound': 'Tous les services sont déjà à cette limite',
-  'page.serviceAtBound': 'Ce service est déjà à cette limite',
+  'page.alreadyAtBound': 'Tous les services atteignent déjà cette limite',
+  'page.serviceAtBound': 'Ce service atteint déjà cette limite',
   'page.trimmed': '{services} raccourci(s)',
   'page.extended': '{services} prolongé(s)',
   'page.trimmedRemoved': '{services} raccourci(s), {exceptions} supprimée(s)',
