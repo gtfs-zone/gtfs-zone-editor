@@ -46,6 +46,7 @@
     "autoprefixer": "^10.6.1",
     "eslint": "^10.11.0",
     "eslint-config-prettier": "^10.1.8",
+    "fast-check": "^4.11.0",
     "git-describe": "^4.1.1",
     "gtfs-realtime-bindings": "^2.2.0",
     "knip": "^6.38.0",
