@@ -82,18 +82,12 @@ export const shapes: Translation<typeof en> = {
   'shapes.hasPoints': 'Linienverlauf {id} hat {count} Punkte.',
   'shapes.labelSimplify':
     'Linienverlauf {id} vereinfachen ({from} -> {to} Pkt.)',
-  'shapes.simplifyAllTitle': 'Alle Linienverläufe vereinfachen',
   'shapes.simplifyUnchanged':
     'Diese Stufe behält alle Punkte, Linienverlauf {id} bleibt also unverändert.',
   'shapes.simplifyAllUnchanged':
-    'Diese Stufe behält alle Punkte, kein Linienverlauf wurde also geändert.',
-  'shapes.nothingToSimplify':
-    'Kein Linienverlauf in diesem Feed hat mehr als zwei Punkte; es gibt nichts zu vereinfachen.',
-  'shapes.keepsAcross':
-    'behält {kept} von {total} Punkten über {shapes}; größte Abweichung {worst}.',
+    'Alle gewählten Linienverläufe sind bereits vereinfacht.',
   'shapes.count_one': '{count} Linienverlauf',
   'shapes.count_other': '{count} Linienverläufe',
-  'shapes.totalPoints': '{shapes} mit insgesamt {count} Punkten.',
   'shapes.labelSimplifyAll': '{shapes} vereinfachen ({from} -> {to} Pkt.)',
   'shapes.labelNew': 'Neuer Linienverlauf {id} ({count} Pkt.)',
   'shapes.uploadForTrip': 'Linienverlauf für diese Fahrt hochladen',

@@ -75,6 +75,27 @@ export const issues: Translation<typeof en> = {
     'Wählen Sie unten einen vorhandenen Wert oder legen Sie den Datensatz an, auf den verwiesen wird.',
   'issues.gone': 'Dieses Problem ist bereits behoben',
   'issues.confirmTitle': '{label}?',
+  'issues.shapesSimplify': 'Shapes mit überflüssigen Punkten',
+  'issues.shapesSimplifyNote':
+    'Vereinfachen hält jede Linie auf {distance} genau an ihrer Lage und verkleinert den Export.',
+  'issues.simplify': 'Vereinfachen',
+  'issues.simplifyConfirm':
+    '{shapes} auf {distance} genau vereinfachen? Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.simplified': '{shapes} von {from} auf {to} Punkte vereinfacht',
+  'issues.servicesBeforeStart': 'Services, die vor feed_start_date beginnen',
+  'issues.servicesBeforeStartNote':
+    'Kürzen setzt start_date auf feed_start_date und löscht die calendar_dates davor.',
+  'issues.servicesBeforeEnd': 'Services, die vor feed_end_date enden',
+  'issues.servicesBeforeEndNote':
+    'Verlängern lässt sie bis feed_end_date laufen. Lassen Sie Services aus, die früher enden sollen.',
+  'issues.trim': 'Auf Feed-Beginn kürzen',
+  'issues.extend': 'Bis Feed-Ende verlängern',
+  'issues.trimConfirm':
+    '{services} auf feed_start_date kürzen? Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.extendConfirm':
+    '{services} bis feed_end_date verlängern? Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.moveAndDelete': '{from} -> {to}, {exceptions} löschen',
+  'issues.deleteExceptions': '{exceptions} löschen',
   'check.title': 'Prüfen',
   'check.errors_one': '{count} Fehler',
   'check.errors_other': '{count} Fehler',

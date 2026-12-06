@@ -7,7 +7,9 @@ import {
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { CONFIG } from '../config';
 import { parseGtfsDate, toGtfsDate, todayGtfsDate } from '../utils/gtfs-date';
-import { feedBounds, trimOrExtendServices } from '../utils/feed-bounds';
+import { feedBounds } from '../utils/feed-bounds';
+import { openCheck } from './check-modal';
+import { CLEANUP_KEYS } from './feed-issues';
 import type { EditorFeed } from '../feed/editor-feed';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import {
@@ -206,12 +208,11 @@ export async function showCalendarModal(
   const bounds = feedBounds(feed);
   const feedStartDate = bounds.start ?? null;
   const feedEndDate = bounds.end ?? null;
-  let batchRunning = false;
   let openService: (sid: string) => void = () => {};
   let root: HTMLElement | null = null;
   let redrawModal: () => void = () => {};
 
-  // Loaded as the tabs ask for them; dropped after a batch write.
+  // Loaded as the tabs ask for them.
   let index: CalendarIndex | null = null;
   const monthExceptions = new Map<
     string,
@@ -227,8 +228,6 @@ export async function showCalendarModal(
   let timelineList: LazyList<string> | null = null;
   let timelineNeedle = '';
   const inFlight = new Set<string>();
-  // Bumped by a batch write, so a load that started before it is dropped.
-  let generation = 0;
 
   /** Run `load` once per key, then redraw if the modal is still open. */
   const ensure = (key: string, load: () => Promise<void>): void => {
@@ -257,12 +256,8 @@ export async function showCalendarModal(
 
   const needIndex = (): CalendarIndex | null => {
     if (!index) {
-      const gen = generation;
       ensure('index', async () => {
-        const loaded = await loadCalendarIndex(feed);
-        if (gen === generation) {
-          index = loaded;
-        }
+        index = await loadCalendarIndex(feed);
       });
     }
     return index;
@@ -281,14 +276,14 @@ export async function showCalendarModal(
       class="btn btn-xs btn-outline"
       data-cal-bound="start_date"
       title="${escapeHtml(trimTitle)}"
-      ${feedStartDate && !batchRunning ? '' : 'disabled'}
+      ${feedStartDate ? '' : 'disabled'}
     >${t('page.trimAll')}</button>
     <button
       type="button"
       class="btn btn-xs btn-outline"
       data-cal-bound="end_date"
       title="${escapeHtml(extendTitle)}"
-      ${feedEndDate && !batchRunning ? '' : 'disabled'}
+      ${feedEndDate ? '' : 'disabled'}
     >${t('page.extendAll')}</button>
   `;
 
@@ -304,7 +299,6 @@ export async function showCalendarModal(
     const idx = needIndex();
     const exByDate = monthExceptions.get(month);
     if (idx && !exByDate) {
-      const gen = generation;
       ensure(`month ${month}`, async () => {
         const [from, to] = gridRange(month);
         const rows = await feed.where('calendar_dates', [
@@ -319,9 +313,7 @@ export async function showCalendarModal(
           day.set(row.service_id, list);
           list.push(row);
         }
-        if (gen === generation) {
-          monthExceptions.set(month, byDate);
-        }
+        monthExceptions.set(month, byDate);
       });
     }
     crowdedDays.clear();
@@ -382,13 +374,9 @@ export async function showCalendarModal(
     if (missing.length === 0) {
       return;
     }
-    const gen = generation;
     const rows = await feed.where('calendar_dates', [
       { col: 'service_id', in: missing },
     ]);
-    if (gen !== generation) {
-      return;
-    }
     for (const sid of missing) {
       serviceExceptions.set(sid, []);
     }
@@ -486,44 +474,6 @@ export async function showCalendarModal(
       });
   };
 
-  const runBoundBatch = async (
-    field: 'start_date' | 'end_date',
-    value: string
-  ): Promise<void> => {
-    batchRunning = true;
-    redrawModal();
-    try {
-      const { services, exceptions } = await trimOrExtendServices(
-        feed,
-        field,
-        value
-      );
-      if (services === 0 && exceptions === 0) {
-        notify.info(t('page.alreadyAtBound'));
-      } else {
-        const vars = {
-          services: t('count.services', { count: services }),
-          exceptions: t('count.exceptions', { count: exceptions }),
-        };
-        const trim = field === 'start_date';
-        notify.success(
-          exceptions > 0
-            ? t(trim ? 'page.trimmedRemoved' : 'page.extendedRemoved', vars)
-            : t(trim ? 'page.trimmed' : 'page.extended', vars)
-        );
-      }
-      // Every service's calendar and exceptions may have moved.
-      generation++;
-      inFlight.clear();
-      index = null;
-      monthExceptions.clear();
-      serviceExceptions.clear();
-    } finally {
-      batchRunning = false;
-      redrawModal();
-    }
-  };
-
   await showSharedCalendarModal({
     title: t('cal.title'),
     codec: GTFS_DATE_CODEC,
@@ -558,11 +508,11 @@ export async function showCalendarModal(
         if (!bound || bound.disabled) {
           return;
         }
-        if (bound.dataset.calBound === 'start_date' && feedStartDate) {
-          void runBoundBatch('start_date', feedStartDate);
-        } else if (bound.dataset.calBound === 'end_date' && feedEndDate) {
-          void runBoundBatch('end_date', feedEndDate);
-        }
+        openCheck(
+          bound.dataset.calBound === 'start_date'
+            ? CLEANUP_KEYS.trimServices
+            : CLEANUP_KEYS.extendServices
+        );
       });
 
       console.log('[CalendarModal] opened');

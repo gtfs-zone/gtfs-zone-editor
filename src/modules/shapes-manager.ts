@@ -22,7 +22,9 @@ import {
 import { renderEntityChip } from '../utils/entity-references';
 import { routeColor } from 'gtfs-zone-web-common/gtfs/route-colors';
 import { openTimetable } from './navigation-actions';
-import { deviationMetres, simplifyIndices } from '../utils/simplify-path';
+import { formatDistance, simplifyShapeRows } from '../utils/shape-simplify';
+import { openCheck } from './check-modal';
+import { CLEANUP_KEYS } from './feed-issues';
 import { encodeGeojsonIoUrl } from '../utils/geojson-io';
 import {
   attachGeojsonExchangeHandlers,
@@ -41,7 +43,6 @@ import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { promptNewEntity } from './entity-form-modal';
 import { firstFreeId } from '../utils/inline-entity-creator';
 import { t } from '../i18n/messages';
-import { getLocale } from 'gtfs-zone-web-common/i18n/index';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
 import { CONFIG } from '../config';
 import { renderModalLoading } from '../utils/modal-loading';
@@ -60,13 +61,6 @@ import {
  */
 const SIMPLIFY_LEVELS = [1, 2, 5, 10, 25];
 const DEFAULT_SIMPLIFY_LEVEL = 2;
-
-/** A distance in feet in English and in metres elsewhere. */
-function formatDistance(metres: number): string {
-  return getLocale() === 'en'
-    ? t('shapes.feet', { n: Math.round(metres * 3.28084) })
-    : t('shapes.metres', { n: Math.round(metres) });
-}
 
 /** "Within 16 ft (5 m) of the original line." for a slider stop. */
 function toleranceSentence(toleranceMetres: number): string {
@@ -614,31 +608,6 @@ async function promptNewShapeId(opts: {
 }
 
 /**
- * Drop the points a Douglas-Peucker pass at `toleranceMetres` finds redundant.
- *
- * `rows` must already be in `shape_pt_sequence` order. Endpoints are always
- * kept, survivors are renumbered 1..n, and `shape_dist_traveled` is dropped:
- * the cumulative distances no longer describe the shortened line.
- */
-function simplifyShapeRows(
-  rows: Shapes[],
-  toleranceMetres: number
-): { rows: Shapes[]; deviation: { max: number; mean: number } } {
-  const points = rows.map(
-    (r) => [Number(r.shape_pt_lon), Number(r.shape_pt_lat)] as [number, number]
-  );
-  const kept = simplifyIndices(points, toleranceMetres);
-  return {
-    rows: kept.map((index, i) => {
-      const row: Shapes = { ...rows[index], shape_pt_sequence: i + 1 };
-      delete row.shape_dist_traveled;
-      return row;
-    }),
-    deviation: deviationMetres(points, kept),
-  };
-}
-
-/**
  * Show the shared simplify tolerance slider and return the chosen level index,
  * or null if the user cancelled.
  *
@@ -998,7 +967,7 @@ export class ShapesManager {
           } else if (action === 'simplify' && shapeId) {
             void this.simplifyShape(shapeId).then(refreshPanel);
           } else if (action === 'simplify-all') {
-            void this.simplifyAllShapes().then(refreshPanel);
+            openCheck(CLEANUP_KEYS.simplifyShapes);
           } else if (action === 'new') {
             void this.newShape(view.shapes).then(refreshPanel);
           } else if (action === 'timetable') {
@@ -1254,119 +1223,6 @@ export class ShapesManager {
     );
     console.log(
       `[ShapesManager] Simplified shape ${shapeId} from ${rows.length} to ${newRows.length} points at ${SIMPLIFY_LEVELS[levelIndex]}m`
-    );
-  }
-
-  /**
-   * Simplify every shape in the feed at one tolerance, recorded as a single
-   * mixed batch so one undo restores all of them.
-   *
-   * Shapes with two points or fewer, and shapes the pass leaves unchanged, are
-   * skipped rather than rewritten.
-   */
-  private async simplifyAllShapes(): Promise<void> {
-    const allRows = (await this.feed.where(
-      'shapes',
-      []
-    )) as unknown as Shapes[];
-
-    const byShape = new Map<string, Shapes[]>();
-    for (const row of allRows) {
-      const id = String(row.shape_id);
-      const rows = byShape.get(id);
-      if (rows) {
-        rows.push(row);
-      } else {
-        byShape.set(id, [row]);
-      }
-    }
-
-    const targets = [...byShape.entries()]
-      .map(([shapeId, rows]) => ({
-        shapeId,
-        rows: rows.sort(
-          (a, b) => Number(a.shape_pt_sequence) - Number(b.shape_pt_sequence)
-        ),
-      }))
-      .filter((t) => t.rows.length > 2)
-      .sort((a, b) => a.shapeId.localeCompare(b.shapeId));
-
-    if (targets.length === 0) {
-      await showModal({
-        title: t('shapes.simplifyAllTitle'),
-        body: `<p>${t('shapes.nothingToSimplify')}</p>`,
-        escapeAction: 0,
-        actions: [{ label: t('shapes.ok'), onClick: () => {} }],
-      });
-      return;
-    }
-
-    const totalPoints = targets.reduce((sum, t) => sum + t.rows.length, 0);
-
-    // One run per level up front, so moving the slider only swaps the counts.
-    const previews = SIMPLIFY_LEVELS.map((toleranceMetres) =>
-      targets.map((t) => simplifyShapeRows(t.rows, toleranceMetres))
-    );
-
-    const describe = (index: number) => {
-      const kept = previews[index].reduce((sum, p) => sum + p.rows.length, 0);
-      const worst = previews[index].reduce(
-        (max, p) => Math.max(max, p.deviation.max),
-        0
-      );
-      return t('shapes.keepsAcross', {
-        kept,
-        total: totalPoints,
-        shapes: t('shapes.count', { count: targets.length }),
-        worst: formatDistance(worst),
-      });
-    };
-
-    const levelIndex = await pickSimplifyLevel(
-      t('shapes.simplifyAllTitle'),
-      `<p class="text-base-content/60 text-sm">
-         ${t('shapes.totalPoints', { shapes: t('shapes.count', { count: targets.length }), count: totalPoints })}
-       </p>`,
-      describe
-    );
-    if (levelIndex === null) {
-      return;
-    }
-
-    const deletes: Shapes[] = [];
-    const inserts: Shapes[] = [];
-    let changedShapes = 0;
-
-    targets.forEach((target, i) => {
-      const newRows = previews[levelIndex][i].rows;
-      if (newRows.length === target.rows.length) {
-        return;
-      }
-      changedShapes++;
-      deletes.push(...target.rows);
-      inserts.push(...newRows);
-    });
-
-    if (changedShapes === 0) {
-      console.log('[ShapesManager] Simplify all left every shape unchanged');
-      notify.info(t('shapes.simplifyAllUnchanged'));
-      return;
-    }
-
-    // Deletes first: the renumbered points reuse the old keys.
-    await this.feed.apply(
-      [
-        ...deletes.map((r) => deleteOp('shapes', r)),
-        ...inserts.map((r) => insertOp('shapes', r)),
-      ],
-      t('shapes.labelSimplifyAll', {
-        shapes: t('shapes.count', { count: changedShapes }),
-        from: deletes.length,
-        to: inserts.length,
-      })
-    );
-    console.log(
-      `[ShapesManager] Simplified ${changedShapes} shapes from ${deletes.length} to ${inserts.length} points at ${SIMPLIFY_LEVELS[levelIndex]}m`
     );
   }
 

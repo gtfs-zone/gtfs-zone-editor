@@ -46,6 +46,9 @@ export const CONFIG = {
   // between checks of that budget.
   VALIDATE_STEP_MS: 30,
   VALIDATE_CHUNK_ROWS: 5_000,
+  // Tolerance of the "shapes that simplify" cleanup issue, in metres: the
+  // Shapes modal slider's default.
+  SHAPE_CLEANUP_TOLERANCE_M: 5,
   // Export in the worker: work per `exportStep` call, CSV rows encoded and
   // zipped at a time, and zip output gathered per Blob part.
   EXPORT_STEP_MS: 50,

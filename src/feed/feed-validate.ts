@@ -10,6 +10,11 @@
  * a pattern share every column but trip_id and the times) and are reported
  * for each trip using it. The times of unedited trips and the points of
  * unedited shapes are checked once per base and cached.
+ *
+ * Besides errors and warnings the sweep proposes cleanups: rows a bulk tool
+ * would rewrite (shapes that simplify, services short of the feed's dates).
+ * Each carries what the cleanup would write, so the Check modal can preview it
+ * without reading the rows again.
  */
 
 import type {
@@ -55,6 +60,7 @@ import {
   frequencyRowProblem,
 } from '../utils/frequency-rules';
 import { generateCompositeKeyFromRecord } from '../utils/gtfs-primary-keys';
+import { simplifyIndices } from '../utils/simplify-path';
 import { buildStopCoordResolver, hasValidCoords } from '../utils/stop-coords';
 import { TimeFormatter } from '../utils/time-formatter';
 import {
@@ -73,10 +79,12 @@ export interface ValidationEntity {
   field: string;
   /** Value of that field. */
   value: string;
+  /** A cleanup's proposal: the value it writes and rows it deletes with it. */
+  cleanup?: { after: string; removes?: number };
 }
 
 export interface ValidationMessage {
-  level: 'error' | 'warning' | 'info';
+  level: 'error' | 'warning' | 'cleanup' | 'info';
   message: string;
   code?: string;
   file?: string;
@@ -88,6 +96,7 @@ export interface ValidationMessage {
 export interface ValidationResults {
   errors: ValidationMessage[];
   warnings: ValidationMessage[];
+  cleanup: ValidationMessage[];
   info: ValidationMessage[];
   summary: {
     isValid: boolean;
@@ -145,6 +154,8 @@ function rowId(table: string, row: Record<string, unknown>): string {
   }
 }
 
+type MessageLevel = 'error' | 'warning' | 'cleanup';
+
 /** A message before it is tied to a row of stop_times or shapes. */
 interface RowIssue {
   level: 'error' | 'warning';
@@ -157,6 +168,7 @@ interface RowIssue {
 class Sweep {
   readonly errors: ValidationMessage[] = [];
   readonly warnings: ValidationMessage[] = [];
+  readonly cleanup: ValidationMessage[] = [];
   readonly info: ValidationMessage[] = [];
   readonly counts: Record<string, number>;
   /** Non-empty locations.geojson feature ids. */
@@ -196,14 +208,20 @@ class Sweep {
   }
 
   push(
-    level: 'error' | 'warning',
+    level: MessageLevel,
     message: string,
     code: string,
     file: string | null = null,
     line: number | null = null,
     entity: ValidationEntity | null = null
   ): void {
-    (level === 'error' ? this.errors : this.warnings).push({
+    const list =
+      level === 'error'
+        ? this.errors
+        : level === 'warning'
+          ? this.warnings
+          : this.cleanup;
+    list.push({
       level,
       message,
       code,
@@ -1855,7 +1873,196 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['fieldWhitespace', fieldWhitespace],
   ['constrainedCodes', constrainedCodes],
   ['references', references],
+  ['shapeCleanup', shapeCleanup],
+  ['serviceBounds', serviceBounds],
 ];
+
+// ─── Cleanup ─────────────────────────────────────────────────────────────────
+
+/** Points of each base shape, and how many the cleanup keeps, once per base. */
+const simplifiedCounts = new WeakMap<
+  ShapeTable,
+  { ids: string[]; next: number; counts: Map<string, [number, number]> }
+>();
+
+/**
+ * Points a shape keeps after simplifying at the cleanup tolerance. A shape with
+ * a point that is not a number keeps all of them: its coordinates are an
+ * error to fix first.
+ */
+function keptPoints(coords: Float64Array): number {
+  const points: Array<[number, number]> = [];
+  for (let i = 0; i < coords.length; i += 2) {
+    if (!Number.isFinite(coords[i]) || !Number.isFinite(coords[i + 1])) {
+      return coords.length / 2;
+    }
+    points.push([coords[i], coords[i + 1]]);
+  }
+  return simplifyIndices(points, CONFIG.SHAPE_CLEANUP_TOLERANCE_M).length;
+}
+
+/** SHAPE_SIMPLIFIABLE: shapes the simplifier would drop points from. */
+function* shapeCleanup(c: Sweep): Pass {
+  const s = c.s;
+  if (!c.has('shapes')) {
+    return;
+  }
+  const report = (shapeId: string, points: number, kept: number) => {
+    if (kept >= points) {
+      return;
+    }
+    c.push(
+      'cleanup',
+      `Shape '${shapeId}' keeps ${kept} of ${points} points within ${CONFIG.SHAPE_CLEANUP_TOLERANCE_M} m`,
+      'SHAPE_SIMPLIFIABLE',
+      SHAPES,
+      null,
+      {
+        file: SHAPES,
+        id: shapeId,
+        field: 'shape_id',
+        value: String(points),
+        cleanup: { after: String(kept) },
+      }
+    );
+  };
+  const edited = new Set(s.editedShapeIds());
+  if (s.shapes) {
+    const base = s.shapes;
+    let scan = simplifiedCounts.get(base);
+    if (!scan) {
+      scan = { ids: base.shapeIds(), next: 0, counts: new Map() };
+      simplifiedCounts.set(base, scan);
+    }
+    let points = 0;
+    while (scan.next < scan.ids.length) {
+      const coords = base.coords(scan.ids[scan.next]);
+      scan.counts.set(scan.ids[scan.next], [
+        coords.length / 2,
+        keptPoints(coords),
+      ]);
+      points += coords.length / 2;
+      scan.next++;
+      if (points >= CONFIG.VALIDATE_CHUNK_ROWS) {
+        points = 0;
+        yield;
+      }
+    }
+    for (const shapeId of scan.ids) {
+      if (!edited.has(shapeId)) {
+        const [total, kept] = scan.counts.get(shapeId)!;
+        report(shapeId, total, kept);
+      }
+    }
+  }
+  for (const shapeId of edited) {
+    const coords = s.shapeCoords(shapeId);
+    if (coords.length > 0) {
+      report(shapeId, coords.length / 2, keptPoints(coords));
+    }
+  }
+}
+
+/** feed_info's first non-blank valid value of `field`, if any. */
+function feedInfoDate(c: Sweep, field: string): string | undefined {
+  for (const row of allRows(c.s, 'feed_info')) {
+    const value = (row[field] ?? '').trim();
+    if (value !== '') {
+      return isValidDate(value) ? value : undefined;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * SERVICE_STARTS_BEFORE_FEED and SERVICE_ENDS_BEFORE_FEED: what "Trim all to
+ * feed start" and "Extend all to feed end" would change, per service. Trim
+ * moves start_date up to feed_start_date (never past the service's own end)
+ * and deletes calendar_dates before it; extend moves end_date up to
+ * feed_end_date and deletes calendar_dates after it. GTFS dates compare as
+ * strings.
+ */
+function* serviceBounds(c: Sweep): Pass {
+  const start = feedInfoDate(c, 'feed_start_date');
+  const end = feedInfoDate(c, 'feed_end_date');
+  if (!start && !end) {
+    return;
+  }
+  const calendarRows = new Map<string, Row>();
+  for (const row of allRows(c.s, 'calendar')) {
+    calendarRows.set(row.service_id ?? '', row);
+  }
+  const before = new Map<string, number>();
+  const after = new Map<string, number>();
+  yield* eachRow(c.s, 'calendar_dates', (row) => {
+    const date = (row.date ?? '').trim();
+    const sid = row.service_id ?? '';
+    if (date === '' || sid === '') {
+      return;
+    }
+    if (start && date < start) {
+      before.set(sid, (before.get(sid) ?? 0) + 1);
+    }
+    if (end && date > end) {
+      after.set(sid, (after.get(sid) ?? 0) + 1);
+    }
+  });
+
+  const report = (
+    code: string,
+    field: 'start_date' | 'end_date',
+    bound: string,
+    removed: Map<string, number>,
+    moves: (row: Row) => boolean
+  ) => {
+    const sids = new Set(removed.keys());
+    for (const [sid, row] of calendarRows) {
+      if (sid !== '' && moves(row)) {
+        sids.add(sid);
+      }
+    }
+    for (const sid of [...sids].sort()) {
+      const row = calendarRows.get(sid);
+      const value = row?.[field] ?? '';
+      const removes = removed.get(sid) ?? 0;
+      c.push(
+        'cleanup',
+        `Service '${sid}' ${field} ${value || '(none)'}, feed ${field === 'start_date' ? 'starts' : 'ends'} ${bound}`,
+        code,
+        GTFS_TABLES.CALENDAR,
+        null,
+        {
+          file: GTFS_TABLES.CALENDAR,
+          id: sid,
+          field,
+          value,
+          cleanup: {
+            after: row && moves(row) ? bound : value,
+            ...(removes > 0 && { removes }),
+          },
+        }
+      );
+    }
+  };
+  if (start) {
+    report(
+      'SERVICE_STARTS_BEFORE_FEED',
+      'start_date',
+      start,
+      before,
+      (row) => (row.start_date ?? '') < start && (row.end_date ?? '') >= start
+    );
+  }
+  if (end) {
+    report(
+      'SERVICE_ENDS_BEFORE_FEED',
+      'end_date',
+      end,
+      after,
+      (row) => (row.end_date ?? '') < end
+    );
+  }
+}
 
 /** The whole sweep; yields the running pass's name at each chunk boundary. */
 function* sweep(
@@ -1877,6 +2084,7 @@ function* sweep(
   return {
     errors: c.errors,
     warnings: c.warnings,
+    cleanup: c.cleanup,
     info: c.info,
     summary: {
       isValid: c.errors.length === 0,

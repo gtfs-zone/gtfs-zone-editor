@@ -15,6 +15,7 @@ function emptyResults(): ValidationResults {
   return {
     errors: [],
     warnings: [],
+    cleanup: [],
     info: [],
     summary: { isValid: true, errorCount: 0, warningCount: 0, infoCount: 0 },
   };
