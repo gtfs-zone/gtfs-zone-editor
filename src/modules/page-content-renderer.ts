@@ -38,6 +38,7 @@ import {
 import { installStopAreasField } from '../utils/stop-areas-field';
 import { installGuideButtons } from 'gtfs-zone-web-common/ui/help-modal';
 import {
+  CLEANUP_KEYS,
   feedIssuesNeedRefresh,
   getFeedIssueGroups,
   refreshFeedIssuesIfStale,
@@ -71,7 +72,6 @@ import {
   renderPickerTrigger,
   setPickerTriggerContent,
 } from '../utils/picker-trigger';
-import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import {
   getCurrentPageState,
@@ -109,7 +109,7 @@ import {
 import { formatGtfsDateRange, todayGtfsDate } from '../utils/gtfs-date';
 import { CONFIG } from '../config';
 import { normalizeAgencyId } from '../utils/agency-helpers';
-import { feedBounds, trimOrExtendServices } from '../utils/feed-bounds';
+import { feedBounds } from '../utils/feed-bounds';
 import {
   renderAgencyReference,
   AGENCY_REF_ROW,
@@ -1327,12 +1327,12 @@ export class PageContentRenderer {
     container
       .querySelector('#bulk-trim-all-btn')
       ?.addEventListener('click', () => {
-        void this.handleBulkTrimOrExtend('start_date');
+        openCheck(CLEANUP_KEYS.trimServices);
       });
     container
       .querySelector('#bulk-extend-all-btn')
       ?.addEventListener('click', () => {
-        void this.handleBulkTrimOrExtend('end_date');
+        openCheck(CLEANUP_KEYS.extendServices);
       });
 
     // Add entity creation event listeners
@@ -1497,43 +1497,6 @@ export class PageContentRenderer {
     });
 
     return values ? route_id : null;
-  }
-
-  /**
-   * Trim or extend every `calendar` row's bound to the matching `feed_info`
-   * value and drop the exceptions past that edge, as one undoable batch.
-   * Mirrors the Service Calendar modal's bulk buttons so the feed page has the
-   * same action.
-   */
-  private async handleBulkTrimOrExtend(
-    field: 'start_date' | 'end_date'
-  ): Promise<void> {
-    const feed = this.dependencies.feed;
-    const bounds = feedBounds(feed);
-    const value = field === 'start_date' ? bounds.start : bounds.end;
-    if (!value) {
-      return;
-    }
-    const { services, exceptions } = await trimOrExtendServices(
-      feed,
-      field,
-      value
-    );
-    if (services === 0 && exceptions === 0) {
-      notify.info(t('page.alreadyAtBound'));
-    } else {
-      const vars = {
-        services: t('count.services', { count: services }),
-        exceptions: t('count.exceptions', { count: exceptions }),
-      };
-      const trim = field === 'start_date';
-      notify.success(
-        exceptions > 0
-          ? t(trim ? 'page.trimmedRemoved' : 'page.extendedRemoved', vars)
-          : t(trim ? 'page.trimmed' : 'page.extended', vars)
-      );
-    }
-    this.dependencies.onEntityCreated?.();
   }
 
   /**

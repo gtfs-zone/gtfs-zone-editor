@@ -68,6 +68,27 @@ export const issues = {
     'Pick an existing value below, or create the record it refers to.',
   'issues.gone': 'This issue is already gone',
   'issues.confirmTitle': '{label}?',
+  'issues.shapesSimplify': 'Shapes with redundant points',
+  'issues.shapesSimplifyNote':
+    'Simplifying keeps each line within {distance} of where it was and makes the export smaller.',
+  'issues.simplify': 'Simplify',
+  'issues.simplifyConfirm':
+    'Simplify {shapes} to within {distance}? This is one undo step.',
+  'issues.simplified': 'Simplified {shapes} from {from} to {to} points',
+  'issues.servicesBeforeStart': 'Services starting before feed_start_date',
+  'issues.servicesBeforeStartNote':
+    'Trimming moves start_date to feed_start_date and deletes the calendar_dates before it.',
+  'issues.servicesBeforeEnd': 'Services ending before feed_end_date',
+  'issues.servicesBeforeEndNote':
+    'Extending runs them until feed_end_date. Leave out services that are meant to end early.',
+  'issues.trim': 'Trim to feed start',
+  'issues.extend': 'Extend to feed end',
+  'issues.trimConfirm':
+    'Trim {services} to feed_start_date? This is one undo step.',
+  'issues.extendConfirm':
+    'Extend {services} to feed_end_date? This is one undo step.',
+  'issues.moveAndDelete': '{from} -> {to}, delete {exceptions}',
+  'issues.deleteExceptions': 'Delete {exceptions}',
   'check.title': 'Check',
   'check.errors_one': '{count} error',
   'check.errors_other': '{count} errors',

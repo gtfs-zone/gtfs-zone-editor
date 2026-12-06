@@ -78,6 +78,27 @@ export const issues: Translation<typeof en> = {
     "Choisissez une valeur existante ci-dessous, ou créez l'enregistrement auquel elle fait référence.",
   'issues.gone': 'Ce problème a déjà disparu',
   'issues.confirmTitle': '{label} ?',
+  'issues.shapesSimplify': 'Tracés avec des points superflus',
+  'issues.shapesSimplifyNote':
+    "Simplifier garde chaque ligne à moins de {distance} de sa position et allège l'export.",
+  'issues.simplify': 'Simplifier',
+  'issues.simplifyConfirm':
+    'Simplifier {shapes} à {distance} près ? Une seule annulation suffit pour revenir en arrière.',
+  'issues.simplified': '{shapes} simplifiés de {from} à {to} points',
+  'issues.servicesBeforeStart': 'Services commençant avant feed_start_date',
+  'issues.servicesBeforeStartNote':
+    'Rogner déplace start_date à feed_start_date et supprime les calendar_dates antérieures.',
+  'issues.servicesBeforeEnd': 'Services se terminant avant feed_end_date',
+  'issues.servicesBeforeEndNote':
+    "Prolonger les fait circuler jusqu'à feed_end_date. Laissez de côté les services censés s'arrêter plus tôt.",
+  'issues.trim': 'Rogner au début du flux',
+  'issues.extend': "Prolonger jusqu'à la fin du flux",
+  'issues.trimConfirm':
+    'Rogner {services} à feed_start_date ? Une seule annulation suffit pour revenir en arrière.',
+  'issues.extendConfirm':
+    "Prolonger {services} jusqu'à feed_end_date ? Une seule annulation suffit pour revenir en arrière.",
+  'issues.moveAndDelete': '{from} -> {to}, supprimer {exceptions}',
+  'issues.deleteExceptions': 'Supprimer {exceptions}',
   'check.title': 'Vérifier',
   'check.errors_one': '{count} erreur',
   'check.errors_other': '{count} erreurs',

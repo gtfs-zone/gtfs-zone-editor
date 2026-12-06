@@ -133,3 +133,21 @@ export async function trimOrExtendServices(
 
   return { services, exceptions: exceptions.length };
 }
+
+/** The notification after a trim or extend. */
+export function describeTrimOrExtend(
+  field: 'start_date' | 'end_date',
+  result: TrimOrExtendResult
+): string {
+  if (result.services === 0 && result.exceptions === 0) {
+    return t('page.alreadyAtBound');
+  }
+  const vars = {
+    services: t('count.services', { count: result.services }),
+    exceptions: t('count.exceptions', { count: result.exceptions }),
+  };
+  const trim = field === 'start_date';
+  return result.exceptions > 0
+    ? t(trim ? 'page.trimmedRemoved' : 'page.extendedRemoved', vars)
+    : t(trim ? 'page.trimmed' : 'page.extended', vars);
+}

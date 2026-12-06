@@ -78,18 +78,12 @@ export const shapes: Translation<typeof en> = {
   'shapes.deviation': 'écart max {max}, moyen {mean}',
   'shapes.hasPoints': 'Le tracé {id} a {count} points.',
   'shapes.labelSimplify': 'Simplification du tracé {id} ({from} -> {to} pts)',
-  'shapes.simplifyAllTitle': 'Simplifier tous les tracés',
   'shapes.simplifyUnchanged':
     'Ce niveau garde tous les points, le tracé {id} est donc inchangé.',
   'shapes.simplifyAllUnchanged':
-    'Ce niveau garde tous les points, aucun tracé ne change donc.',
-  'shapes.nothingToSimplify':
-    "Aucun tracé de ce flux n'a plus de deux points ; il n'y a rien à simplifier.",
-  'shapes.keepsAcross':
-    'garde {kept} points sur {total} dans {shapes} ; pire écart {worst}.',
+    'Tous les tracés choisis sont déjà simplifiés.',
   'shapes.count_one': '{count} tracé',
   'shapes.count_other': '{count} tracés',
-  'shapes.totalPoints': '{shapes} avec {count} points au total.',
   'shapes.labelSimplifyAll': 'Simplification de {shapes} ({from} -> {to} pts)',
   'shapes.labelNew': 'Nouveau tracé {id} ({count} pts)',
   'shapes.uploadForTrip': 'Importer un tracé pour ce voyage',

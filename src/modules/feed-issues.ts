@@ -8,8 +8,10 @@
  * optionally, a fix: a preview of what it changes on each instance and the
  * actions that apply it to a selection.
  *
- * Only errors and warnings are grouped: the info level carries row counts
- * (ROUTE_COUNT, STOP_COUNT, ...), which are not problems.
+ * Errors, warnings and cleanups are grouped: the info level carries row counts
+ * (ROUTE_COUNT, STOP_COUNT, ...), which are not problems. A cleanup is what a
+ * bulk tool would change (shapes that simplify, services short of the feed's
+ * dates); the sweep works out its value, which the kind previews.
  */
 
 import type { ValidationEntity, ValidationResults } from './gtfs-validator';
@@ -33,7 +35,18 @@ import {
   describeTripDelete,
   frequenciesPerTrip,
 } from '../utils/trip-delete';
+import {
+  describeShapeSimplify,
+  formatDistance,
+  simplifyShapes,
+} from '../utils/shape-simplify';
+import {
+  describeTrimOrExtend,
+  feedBounds,
+  trimOrExtendServices,
+} from '../utils/feed-bounds';
 import { getEntityDisplay, renderOptionLabel } from '../utils/entity-display';
+import { CONFIG } from '../config';
 import type { EditorFeed } from '../feed/editor-feed';
 import { t } from '../i18n/messages';
 
@@ -97,7 +110,74 @@ export interface IssueKindFix {
 export interface IssueKind {
   label(group: IssueGroup): string;
   note?(group: IssueGroup): string | undefined;
+  /** An instance's detail line; default `field: value`. */
+  detail?(entity: ValidationEntity): string | undefined;
   fix?: IssueKindFix;
+}
+
+/** Keys of the cleanup groups the bulk-tool buttons open Check on. */
+export const CLEANUP_KEYS = {
+  simplifyShapes: 'shapes.txt:SHAPE_SIMPLIFIABLE:shape_id',
+  trimServices: 'calendar.txt:SERVICE_STARTS_BEFORE_FEED:start_date',
+  extendServices: 'calendar.txt:SERVICE_ENDS_BEFORE_FEED:end_date',
+} as const;
+
+/**
+ * Preview of a trim or extend: the date it moves and the calendar_dates rows
+ * it deletes, from the proposal the sweep attached.
+ */
+function serviceBoundPreview(
+  entities: ValidationEntity[]
+): (InstanceChange | undefined)[] {
+  return entities.map((entity) => {
+    const after = entity.cleanup?.after ?? entity.value;
+    const removes = entity.cleanup?.removes ?? 0;
+    const exceptions = t('count.exceptions', { count: removes });
+    if (after !== entity.value && removes > 0) {
+      return {
+        text: t('issues.moveAndDelete', {
+          from: entity.value,
+          to: after,
+          exceptions,
+        }),
+      };
+    }
+    if (after !== entity.value) {
+      return { from: formatIssueValue(entity.value), to: after };
+    }
+    return removes > 0
+      ? { text: t('issues.deleteExceptions', { exceptions }) }
+      : undefined;
+  });
+}
+
+/** The action of a trim or extend, on the selected services. */
+function serviceBoundAction(field: 'start_date' | 'end_date'): IssueKindAction {
+  const trim = field === 'start_date';
+  return {
+    id: trim ? 'trim-services' : 'extend-services',
+    label: t(trim ? 'issues.trim' : 'issues.extend'),
+    confirm: (entities) =>
+      t(trim ? 'issues.trimConfirm' : 'issues.extendConfirm', {
+        services: t('count.services', { count: entities.length }),
+      }),
+    run: async (entities, deps) => {
+      const bounds = feedBounds(deps.feed);
+      const bound = trim ? bounds.start : bounds.end;
+      if (!bound) {
+        throw new Error(`[FeedIssues] feed_info has no ${field} bound`);
+      }
+      return describeTrimOrExtend(
+        field,
+        await trimOrExtendServices(
+          deps.feed,
+          field,
+          bound,
+          new Set(entities.map((entity) => entity.id))
+        )
+      );
+    },
+  };
 }
 
 /** `${file} rows ${text}`, the shape most labels take. */
@@ -261,6 +341,58 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
     label: (group) => t('issues.unknownFile', { file: group.file }),
     note: () => t('issues.unknownFileNote'),
   },
+  SHAPE_SIMPLIFIABLE: {
+    label: () => t('issues.shapesSimplify'),
+    note: () =>
+      t('issues.shapesSimplifyNote', {
+        distance: formatDistance(CONFIG.SHAPE_CLEANUP_TOLERANCE_M),
+      }),
+    detail: () => undefined,
+    fix: {
+      preview: (entities) =>
+        entities.map((entity) => ({
+          from: t('shapes.points', { count: Number(entity.value) }),
+          to: t('shapes.points', {
+            count: Number(entity.cleanup?.after ?? entity.value),
+          }),
+        })),
+      actions: [
+        {
+          id: 'simplify-shapes',
+          label: t('issues.simplify'),
+          confirm: (entities) =>
+            t('issues.simplifyConfirm', {
+              shapes: t('shapes.count', { count: entities.length }),
+              distance: formatDistance(CONFIG.SHAPE_CLEANUP_TOLERANCE_M),
+            }),
+          run: async (entities, deps) =>
+            describeShapeSimplify(
+              await simplifyShapes(
+                entities.map((entity) => entity.id),
+                deps.feed,
+                CONFIG.SHAPE_CLEANUP_TOLERANCE_M
+              )
+            ),
+        },
+      ],
+    },
+  },
+  SERVICE_STARTS_BEFORE_FEED: {
+    label: () => t('issues.servicesBeforeStart'),
+    note: () => t('issues.servicesBeforeStartNote'),
+    fix: {
+      preview: serviceBoundPreview,
+      actions: [serviceBoundAction('start_date')],
+    },
+  },
+  SERVICE_ENDS_BEFORE_FEED: {
+    label: () => t('issues.servicesBeforeEnd'),
+    note: () => t('issues.servicesBeforeEndNote'),
+    fix: {
+      preview: serviceBoundPreview,
+      actions: [serviceBoundAction('end_date')],
+    },
+  },
 };
 
 /** Codes already warned about for having no kind, so each warns once. */
@@ -342,7 +474,7 @@ export interface IssueGroup {
   file: string;
   code: string;
   field: string;
-  severity: Extract<IssueSeverity, 'error' | 'warning'>;
+  severity: Extract<IssueSeverity, 'error' | 'warning' | 'cleanup'>;
   count: number;
   entities: ValidationEntity[];
   /** Messages raised without a row, e.g. a missing file. */
@@ -367,6 +499,7 @@ export function deriveFeedIssueGroups(
   const levels = [
     ['error', results.errors],
     ['warning', results.warnings],
+    ['cleanup', results.cleanup],
   ] as const;
   for (const [severity, messages] of levels) {
     for (const message of messages) {
@@ -450,8 +583,8 @@ export interface FeedIssueInstance {
  */
 export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
   const index = new RowIndex(publishedSource);
-  const changes =
-    issueKind(group.code).fix?.preview(group.entities, publishedSource) ?? [];
+  const kind = issueKind(group.code);
+  const changes = kind.fix?.preview(group.entities, publishedSource) ?? [];
   const seen = new Map<string, number>();
   const out: FeedIssueInstance[] = group.entities.map((entity, i) => {
     const base = `${entity.file}|${entity.id}|${entity.field}`;
@@ -461,7 +594,9 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
     const instance: IssueInstance = {
       id: n === 0 ? base : `${base}#${n}`,
       label,
-      detail: `${entity.field}: ${formatIssueValue(entity.value)}`,
+      detail: kind.detail
+        ? kind.detail(entity)
+        : `${entity.field}: ${formatIssueValue(entity.value)}`,
       link: nav !== undefined,
     };
     const change = changes[i];
@@ -493,6 +628,10 @@ function describeEntity(
       label,
       nav: { kind: 'page', nav: page.nav, id: String(row[page.idField]) },
     };
+  }
+  if (entity.file === 'calendar.txt' && !row && entity.id !== '') {
+    // A service defined only in calendar_dates.txt still has its page.
+    return { label, nav: { kind: 'page', nav: 'service', id: entity.id } };
   }
   if (entity.file === 'trips.txt' && row) {
     return { label, nav: timetableNav(row) };

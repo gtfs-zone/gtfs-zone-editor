@@ -73,18 +73,11 @@ export const shapes = {
   'shapes.deviation': 'max deviation {max}, average {mean}',
   'shapes.hasPoints': 'Shape {id} has {count} points.',
   'shapes.labelSimplify': 'Simplify shape {id} ({from} -> {to} pts)',
-  'shapes.simplifyAllTitle': 'Simplify all shapes',
   'shapes.simplifyUnchanged':
     'That level keeps every point, so shape {id} is unchanged.',
-  'shapes.simplifyAllUnchanged':
-    'That level keeps every point, so no shape changed.',
-  'shapes.nothingToSimplify':
-    'No shape in this feed has more than two points; there is nothing to simplify.',
-  'shapes.keepsAcross':
-    'keeps {kept} of {total} points across {shapes}; worst deviation {worst}.',
+  'shapes.simplifyAllUnchanged': 'Every selected shape is already simplified.',
   'shapes.count_one': '{count} shape',
   'shapes.count_other': '{count} shapes',
-  'shapes.totalPoints': '{shapes} with {count} points in total.',
   'shapes.labelSimplifyAll': 'Simplify {shapes} ({from} -> {to} pts)',
   'shapes.labelNew': 'New shape {id} ({count} pts)',
   'shapes.uploadForTrip': 'Upload shape for this trip',
