@@ -16,7 +16,6 @@ export const pages: Translation<typeof en> = {
     'Jedes frühere end_date auf {date} vorrücken und alle Ausnahmen danach entfernen',
   'page.noFeedStart': 'feed_info hat kein feed_start_date',
   'page.noFeedEnd': 'feed_info hat kein feed_end_date',
-  'page.feedIssues': 'Feed-Probleme',
   'page.agencies': 'Verkehrsunternehmen',
   'page.newAgency': '+ Neues Verkehrsunternehmen',
   'page.noAgencies': 'Keine Verkehrsunternehmen in den GTFS-Daten gefunden.',

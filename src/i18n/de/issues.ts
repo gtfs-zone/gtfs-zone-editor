@@ -70,6 +70,12 @@ export const issues: Translation<typeof en> = {
   'issues.danglingNote':
     'Wählen Sie unten einen vorhandenen Wert oder legen Sie den Datensatz an, auf den verwiesen wird.',
   'issues.gone': 'Dieses Problem ist bereits behoben',
-  'issues.unknownAction': 'Unbekannte Aktion {id}',
   'issues.confirmTitle': '{label}?',
+  'check.title': 'Prüfen',
+  'check.errors_one': '{count} Fehler',
+  'check.errors_other': '{count} Fehler',
+  'check.warnings_one': '{count} Warnung',
+  'check.warnings_other': '{count} Warnungen',
+  'check.open': 'Prüfung öffnen',
+  'check.actionFailed': '{label} fehlgeschlagen, siehe Konsole',
 };

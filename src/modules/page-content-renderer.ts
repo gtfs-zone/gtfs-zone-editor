@@ -36,18 +36,13 @@ import {
   renderInlineEntityFields,
 } from '../utils/inline-editable-field';
 import { installStopAreasField } from '../utils/stop-areas-field';
-import type { EditableTableDeps } from './editable-table';
-import {
-  attachIssueCard,
-  renderIssueCard,
-} from 'gtfs-zone-web-common/ui/issue-card';
 import { installGuideButtons } from 'gtfs-zone-web-common/ui/help-modal';
 import {
   feedIssuesNeedRefresh,
-  getFeedIssues,
+  getFeedIssueGroups,
   refreshFeedIssuesIfStale,
 } from './feed-issues';
-import { navigateToIssueItem, runFeedIssueAction } from './feed-issues-modal';
+import { openCheck } from './check-modal';
 import { ListBoxSlots } from './list-box-slots';
 import { GTFS_TABLES } from '../types/gtfs';
 import { nextEntityId } from '../utils/inline-entity-creator';
@@ -313,32 +308,6 @@ export class PageContentRenderer {
     });
   }
 
-  /** The writing handle an embedded editable table needs. */
-  private editableDeps(): EditableTableDeps {
-    return { feed: this.dependencies.feed };
-  }
-
-  /**
-   * Run one issue row's action on that row's group.
-   *
-   * The button is disabled for the duration rather than left clickable: a
-   * second run while the first is in flight would work from entities that
-   * have already been rewritten.
-   */
-  private async runIssueAction(button: HTMLButtonElement): Promise<void> {
-    const deps = this.editableDeps();
-    const key = button.getAttribute('data-issue-key') ?? '';
-    const actionId = button.getAttribute('data-issue-action') ?? '';
-    button.disabled = true;
-    if (!(await runFeedIssueAction(key, actionId, deps))) {
-      button.disabled = false;
-      return;
-    }
-    // Re-render the home panel; the patch moved the feed version, so drawing
-    // the issue card revalidates and the fixed rows drop out of it.
-    this.dependencies.onEntityCreated?.();
-  }
-
   /**
    * Point the map at whatever the page being rendered is about.
    *
@@ -460,7 +429,7 @@ export class PageContentRenderer {
   }
 
   /**
-   * A clean feed renders no issue card, which would otherwise leave the home
+   * A clean feed has no issue summary, which would otherwise leave the home
    * panel with nothing to say about the feed's health. Shown only when the
    * feed has data and zero warnings or errors.
    */
@@ -655,15 +624,35 @@ export class PageContentRenderer {
     return html;
   }
 
-  /** The issue card, or the clean-feed note when there is nothing to fix. */
+  /**
+   * One line counting errors and warnings, with a button into the Check
+   * modal; or the clean-feed note when there is nothing to fix.
+   */
   private renderHomeIssues(feedIsEmpty: boolean): string {
-    const feedIssues = getFeedIssues();
-    // Only worth encouraging export once there is something to export, and
-    // nothing left to clean up first.
-    const clean = !feedIsEmpty && feedIssues.every((row) => row.count === 0);
+    const groups = getFeedIssueGroups();
+    const count = (severity: 'error' | 'warning') =>
+      groups
+        .filter((group) => group.severity === severity)
+        .reduce((sum, group) => sum + group.count, 0);
+    const errors = count('error');
+    const warnings = count('warning');
+    if (errors === 0 && warnings === 0) {
+      // Only worth encouraging export once there is something to export.
+      return feedIsEmpty ? '' : this.renderCleanFeedEncouragement();
+    }
+    const parts = [
+      errors > 0 ? t('check.errors', { count: errors }) : '',
+      warnings > 0 ? t('check.warnings', { count: warnings }) : '',
+    ].filter(Boolean);
+    const tone =
+      errors > 0
+        ? 'border-error/40 bg-error/10'
+        : 'border-warning/40 bg-warning/10';
     return `
-      ${renderIssueCard(t('page.feedIssues'), feedIssues)}
-      ${clean ? this.renderCleanFeedEncouragement() : ''}
+      <div class="rounded-lg border ${tone} p-3 text-sm flex items-center justify-between gap-3">
+        <span>${escapeHtml(parts.join(', '))}</span>
+        <button type="button" class="btn btn-xs" data-check-open>${t('check.open')}</button>
+      </div>
     `;
   }
 
@@ -693,7 +682,6 @@ export class PageContentRenderer {
     slot.innerHTML = this.renderHomeIssues(feedIsEmpty);
     delete slot.dataset.pending;
     installGuideButtons(slot);
-    this.attachIssueCardListeners(slot);
     console.log('[PageContentRenderer] home issues filled in');
   }
 
@@ -1167,34 +1155,6 @@ export class PageContentRenderer {
     return values ? network_id : null;
   }
 
-  /** The feed issue card's item lists, item links and row actions. */
-  private attachIssueCardListeners(root: HTMLElement): void {
-    // Each row mounts its lazy item list when opened, from the rows the card
-    // was just rendered from.
-    attachIssueCard(root, getFeedIssues());
-
-    // Feed issue card items: navigate to the offending object's own page.
-    // Delegated per list, since pages of items are appended on scroll.
-    root.querySelectorAll('[data-issue-list]').forEach((list) => {
-      list.addEventListener('click', (event) => {
-        const item = (event.target as Element).closest('[data-issue-nav]');
-        if (item) {
-          navigateToIssueItem(item);
-        }
-      });
-    });
-
-    // Feed issue card row actions: a fix for that row's group only.
-    root.querySelectorAll('[data-issue-action]').forEach((button) => {
-      button.addEventListener('click', (event) => {
-        // The button sits inside a <summary>, which would otherwise toggle.
-        event.preventDefault();
-        event.stopPropagation();
-        void this.runIssueAction(button as HTMLButtonElement);
-      });
-    });
-  }
-
   addEventListeners(container: HTMLElement): void {
     // Clean-feed encouragement's link into the publishing guide.
     installGuideButtons(container);
@@ -1302,7 +1262,15 @@ export class PageContentRenderer {
       });
     });
 
-    this.attachIssueCardListeners(container);
+    // Home issue summary -> Check modal. Delegated on the slot, which each
+    // render replaces, since the summary fills in after validation.
+    container
+      .querySelector(`#${HOME_ISSUES_ID}`)
+      ?.addEventListener('click', (event) => {
+        if ((event.target as Element).closest('[data-check-open]')) {
+          openCheck();
+        }
+      });
     this.attachHomeServicesListeners(container);
 
     // The home issues section renders before validation and fills in after.

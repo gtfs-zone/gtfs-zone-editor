@@ -64,6 +64,12 @@ export const issues = {
   'issues.danglingNote':
     'Pick an existing value below, or create the record it refers to.',
   'issues.gone': 'This issue is already gone',
-  'issues.unknownAction': 'Unknown issue action {id}',
   'issues.confirmTitle': '{label}?',
+  'check.title': 'Check',
+  'check.errors_one': '{count} error',
+  'check.errors_other': '{count} errors',
+  'check.warnings_one': '{count} warning',
+  'check.warnings_other': '{count} warnings',
+  'check.open': 'Open Check',
+  'check.actionFailed': '{label} failed, see the console',
 } as const;

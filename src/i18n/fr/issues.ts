@@ -72,6 +72,12 @@ export const issues: Translation<typeof en> = {
   'issues.danglingNote':
     "Choisissez une valeur existante ci-dessous, ou créez l'enregistrement auquel elle fait référence.",
   'issues.gone': 'Ce problème a déjà disparu',
-  'issues.unknownAction': 'Action inconnue {id}',
   'issues.confirmTitle': '{label} ?',
+  'check.title': 'Vérifier',
+  'check.errors_one': '{count} erreur',
+  'check.errors_other': '{count} erreurs',
+  'check.warnings_one': '{count} avertissement',
+  'check.warnings_other': '{count} avertissements',
+  'check.open': 'Ouvrir la vérification',
+  'check.actionFailed': '{label} a échoué, voir la console',
 };

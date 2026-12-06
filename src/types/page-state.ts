@@ -41,6 +41,7 @@ export const MODAL_TYPES = [
   'attributions',
   'levels',
   'files',
+  'check',
 ] as const;
 
 export type ModalType = (typeof MODAL_TYPES)[number];

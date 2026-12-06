@@ -14,7 +14,6 @@ export const pages: Translation<typeof en> = {
     'Repousser au {date} chaque end_date antérieure et supprimer toutes les exceptions postérieures',
   'page.noFeedStart': "feed_info n'a pas de feed_start_date",
   'page.noFeedEnd': "feed_info n'a pas de feed_end_date",
-  'page.feedIssues': 'Problèmes du flux',
   'page.agencies': 'Agences',
   'page.newAgency': '+ Nouvelle agence',
   'page.noAgencies': 'Aucune agence dans les données GTFS.',

@@ -28,6 +28,7 @@ export const shell: Translation<typeof en> = {
   'nav.attributions': 'Quellenangaben',
   'nav.levels': 'Ebenen verwalten',
   'nav.files': 'Dateien',
+  'nav.check': 'Prüfen',
   'nav.theme': 'Design umschalten',
   'nav.guide': 'Anleitung',
   'nav.history': 'Verlauf',

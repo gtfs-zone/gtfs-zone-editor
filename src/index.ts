@@ -68,6 +68,11 @@ import {
   type ZoneFeature,
 } from './modules/zone-store';
 import { showCalendarModal } from './modules/calendar-modal';
+import {
+  initCheckBadge,
+  openCheck,
+  showCheckModal,
+} from './modules/check-modal';
 import { ShapesManager } from './modules/shapes-manager';
 import { DOCK_ICONS, NAVBAR_ACTIONS } from './modules/navbar-action-list';
 import {
@@ -213,8 +218,9 @@ export class GTFSEditor {
           );
       }
     });
-    // Lets the home panel re-run validation itself when the feed has moved on
-    // since the issues it is about to draw were published.
+    // Lets the home panel and the Check modal re-run validation themselves when
+    // the feed has moved on since the issues they are about to draw were
+    // published.
     setFeedIssueRevalidator({
       validate: () => this.validator.validateFeed(),
       source: this.feed,
@@ -462,6 +468,10 @@ export class GTFSEditor {
       document.getElementById('levels-btn')?.addEventListener('click', () => {
         void openModal({ type: 'levels' });
       });
+      document
+        .getElementById('check-btn')
+        ?.addEventListener('click', () => openCheck());
+      initCheckBadge();
 
       // Wire up guide modal
       setHelpPages(HELP_PAGES, HELP_GROUP_ORDER);
@@ -705,7 +715,7 @@ export class GTFSEditor {
   }
 
   // Runs on every whole-feed swap, via the parser's feed-replaced signal.
-  // Publishes the grouped issues the home panel renders. Scheduled rather than
+  // Publishes the grouped issues the Check modal and its badge show. Scheduled rather than
   // awaited by that signal, so a large feed is usable before it finishes.
   public async validateAndUpdateInfo(): Promise<void> {
     // Feed import writes rows directly, bypassing the patch events the count
@@ -837,6 +847,10 @@ export class GTFSEditor {
 
     router.register('files', (modal) =>
       this.uiController.openFilesModal(modal.table)
+    );
+
+    router.register('check', (modal) =>
+      showCheckModal({ feed: this.feed }, modal.table)
     );
 
     this.pageStateManager.addNavigationHandler((event) => {

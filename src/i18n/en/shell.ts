@@ -23,6 +23,7 @@ export const shell = {
   'nav.attributions': 'Attributions',
   'nav.levels': 'Manage Levels',
   'nav.files': 'Files',
+  'nav.check': 'Check',
   'nav.theme': 'Toggle theme',
   'nav.guide': 'Guide',
   'nav.history': 'History',
