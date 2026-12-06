@@ -5,8 +5,9 @@ const config: KnipConfig = {
     "src/index.html",
     // Standalone scripts invoked directly (not imported by other modules)
     "scripts/**/*.ts",
+    "tests/**/*.test.ts",
   ],
-  project: ["src/**/*.{ts,js,css}", "scripts/**/*.ts", "e2e/**/*.ts"],
+  project: ["src/**/*.{ts,js,css}", "scripts/**/*.ts", "tests/**/*.ts", "e2e/**/*.ts"],
   ignoreDependencies: [
     // TypeScript compiler helpers: used implicitly by tsc with importHelpers
     "tslib",
