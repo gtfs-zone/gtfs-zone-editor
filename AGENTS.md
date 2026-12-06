@@ -6,7 +6,8 @@ It is a client-only SPA: no backend, all data stays in the browser (OPFS and Ind
 ## Commands
 
 ```bash
-pnpm check        # typecheck + lint + knip
+pnpm check        # typecheck + lint + knip + test
+pnpm test         # vitest (tests/ and src/**/*.test.ts)
 pnpm vuln         # osv-scanner vulnerability gate
 ```
 

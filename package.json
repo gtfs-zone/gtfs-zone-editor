@@ -16,11 +16,12 @@
     "build": "vite build",
     "generate-favicons": "./scripts/generate-favicons.sh",
     "typecheck": "tsc --noEmit",
-    "check": "pnpm run typecheck && pnpm run lint && pnpm run knip",
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run knip && pnpm run test",
     "knip": "knip",
-    "lint": "eslint src/ --max-warnings 0",
-    "lint:fix": "eslint src/ --fix",
-    "format": "prettier --write src/",
+    "test": "vitest run",
+    "lint": "eslint src/ tests/ --max-warnings 0",
+    "lint:fix": "eslint src/ tests/ --fix",
+    "format": "prettier --write src/ tests/",
     "commit": "cz commit",
     "vuln": "sh scripts/vuln-gate.sh",
     "e2e": "playwright test"
@@ -55,7 +56,8 @@
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.71.0",
-    "vite": "^8.3.5"
+    "vite": "^8.3.5",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@leeoniya/ufuzzy": "^1.0.19",
