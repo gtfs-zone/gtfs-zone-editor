@@ -36,6 +36,10 @@ export const issues: Translation<typeof en> = {
     'mit Übersetzungen eines field_value, den keine Zeile mehr enthält',
   'issues.noStopTimes': 'ohne stop_times',
   'issues.deleteTrips': 'Fahrten löschen',
+  'issues.delete': 'Löschen',
+  'issues.deleteWithFrequencies_one': 'Löschen, mit {count} frequencies-Zeile',
+  'issues.deleteWithFrequencies_other':
+    'Löschen, mit {count} frequencies-Zeilen',
   'issues.deleteTripsConfirm':
     '{trips} ohne stop_times und die zugehörigen Zeilen in frequencies löschen? Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.orphaned': 'ohne eigene oder vom Elternobjekt geerbte Koordinaten',

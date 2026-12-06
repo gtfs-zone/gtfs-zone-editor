@@ -104,7 +104,8 @@ export function initCheckBadge(): void {
 /**
  * Confirm and run one action on the selected instances of one group. Re-reads
  * the group first, so the count in the confirm and the rows the action touches
- * are those of the feed as it is now; ids no longer present are skipped.
+ * are those of the feed as it is now; ids no longer present, and instances the
+ * fix no longer previews a change for, are skipped.
  */
 async function runCheckAction(
   key: string,
@@ -122,7 +123,10 @@ async function runCheckAction(
   }
   const wanted = new Set(ids);
   const entities = feedIssueInstances(group)
-    .filter((item) => item.entity && wanted.has(item.instance.id))
+    .filter(
+      (item) =>
+        item.entity && item.instance.change && wanted.has(item.instance.id)
+    )
     .map((item) => item.entity!);
   if (entities.length === 0) {
     console.warn(`[CheckModal] ${actionId} on ${key}: selection is gone`);

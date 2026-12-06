@@ -36,6 +36,11 @@ export const issues: Translation<typeof en> = {
     "traductions d'une field_value qu'aucune ligne ne contient plus",
   'issues.noStopTimes': 'sans aucun stop_time',
   'issues.deleteTrips': 'Supprimer les voyages',
+  'issues.delete': 'Supprimer',
+  'issues.deleteWithFrequencies_one':
+    'Supprimer, avec {count} ligne de frequencies',
+  'issues.deleteWithFrequencies_other':
+    'Supprimer, avec {count} lignes de frequencies',
   'issues.deleteTripsConfirm':
     'Supprimer {trips} sans stop_times, et les lignes frequencies de ces voyages ? Une seule annulation suffit pour revenir en arrière.',
   'issues.orphaned': "sans coordonnées propres ni héritées d'un parent",
