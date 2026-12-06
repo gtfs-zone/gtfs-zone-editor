@@ -10,7 +10,6 @@ export const pages = {
     'Move every end_date before {date} up to it, and remove every exception after it',
   'page.noFeedStart': 'feed_info has no feed_start_date',
   'page.noFeedEnd': 'feed_info has no feed_end_date',
-  'page.feedIssues': 'Feed issues',
   'page.agencies': 'Agencies',
   'page.newAgency': '+ New agency',
   'page.noAgencies': 'No agencies found in GTFS data.',

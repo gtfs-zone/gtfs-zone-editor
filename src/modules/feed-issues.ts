@@ -1,10 +1,11 @@
 /**
  * Feed issues.
  *
- * Turns the validator's per-row messages into the grouped label/count rows the
- * home panel renders, and holds the latest set so the panel can draw without
- * re-running validation on every render (a full pass walks stop_times).
- * `ISSUE_KINDS` gives each validator code its label, note and row actions.
+ * Turns the validator's per-row messages into groups (one per issue kind and
+ * file / field) and their instances, which the Check modal lists, and holds the
+ * latest set so nothing re-runs validation on every draw (a full pass walks
+ * stop_times). `ISSUE_KINDS` gives each validator code its label, note and
+ * actions.
  *
  * Only errors and warnings are grouped: the info level carries row counts
  * (ROUTE_COUNT, STOP_COUNT, ...), which are not problems.
@@ -12,7 +13,11 @@
 
 import type { ValidationEntity, ValidationResults } from './gtfs-validator';
 import { renderIssueCard } from 'gtfs-zone-web-common/ui/issue-card';
-import type { IssueItem, IssueRow } from 'gtfs-zone-web-common/ui/issue-card';
+import type {
+  IssueListRow,
+  IssueSeverity,
+} from 'gtfs-zone-web-common/ui/issue-list';
+import type { IssueInstance } from 'gtfs-zone-web-common/ui/instance-list';
 import type { EditableTableDeps } from './editable-table';
 import {
   applyWhitespaceFix,
@@ -40,7 +45,7 @@ export interface FeedIssueRevalidator {
 /**
  * Files whose rows have their own page, and the page-state key to navigate by.
  * A file absent here still lists its offending rows, just without a link.
- * trips.txt is the one exception, handled by `timetableNavData`: a trip has no
+ * trips.txt is the one exception, handled by `timetableNav`: a trip has no
  * page but does have a timetable to open.
  */
 const ENTITY_PAGES: Record<string, { nav: string; idField: string }> = {
@@ -52,9 +57,8 @@ const ENTITY_PAGES: Record<string, { nav: string; idField: string }> = {
   'pathways.txt': { nav: 'pathway', idField: 'pathway_id' },
 };
 
-/** One button on an issue row, run on that row's group only. */
+/** One action of an issue kind, run on the selected instances only. */
 export interface IssueKindAction {
-  /** Value of the button's `data-issue-action`. */
   id: string;
   label: string;
   /** Deletes rows, so the confirm button is red. */
@@ -218,20 +222,34 @@ function issueKind(code: string): IssueKind {
   return { label: rowsLabel(code.toLowerCase().replace(/_/g, ' ')) };
 }
 
-let currentIssues: IssueRow[] = [];
+/** Every group the last pass produced, most instances first. */
+let currentGroups: IssueGroup[] = [];
 
-/**
- * Every group the last pass produced, keyed by `file:code:field`, with its full
- * entity list, for the row actions.
- */
+/** The same groups, keyed by `file:code:field`. */
 const groupsByKey = new Map<string, IssueGroup>();
+
+/** The rows the last pass labelled its instances from. */
+let publishedSource: FeedIssueRowSource | undefined;
+
+const publishListeners = new Set<() => void>();
+
+/** Run `listener` after every publish; returns the unsubscribe. */
+export function onFeedIssuesPublished(listener: () => void): () => void {
+  publishListeners.add(listener);
+  return () => publishListeners.delete(listener);
+}
+
+/** The groups of the last pass. */
+export function getFeedIssueGroups(): IssueGroup[] {
+  return currentGroups;
+}
 
 /** One group of the last pass. */
 export function getFeedIssueGroup(key: string): IssueGroup | undefined {
   return groupsByKey.get(key);
 }
 
-/** The actions a group's row offers. None without entities to act on. */
+/** The actions a group offers. None without entities to act on. */
 export function getIssueActions(group: IssueGroup): IssueKindAction[] {
   return group.entities.length > 0 ? (issueKind(group.code).actions ?? []) : [];
 }
@@ -258,16 +276,19 @@ let pending: Promise<void> | null = null;
 /** Bumped on every publish, so a caller can tell whether its wait published. */
 let publishCount = 0;
 
-/** One label/count row, before the entity list is turned into markup. */
+/** One issue kind in one file / field, with every row it was raised on. */
 export interface IssueGroup {
   file: string;
   code: string;
   field: string;
+  severity: Extract<IssueSeverity, 'error' | 'warning'>;
   count: number;
   entities: ValidationEntity[];
+  /** Messages raised without a row, e.g. a missing file. */
+  loose: string[];
 }
 
-/** `data-issue-key` of a group's row and its buttons. */
+/** A group's key in the issue list and in `modal_table`. */
 export function groupKey(group: IssueGroup): string {
   return `${group.file}:${group.code}:${group.field}`;
 }
@@ -282,21 +303,31 @@ export function deriveFeedIssueGroups(
   results: ValidationResults
 ): IssueGroup[] {
   const groups = new Map<string, IssueGroup>();
-  for (const message of [...results.errors, ...results.warnings]) {
-    const candidate: IssueGroup = {
-      file: message.file ?? 'feed',
-      code: message.code ?? 'UNKNOWN',
-      field: message.field ?? '',
-      count: 0,
-      entities: [],
-    };
-    const key = groupKey(candidate);
-    const group = groups.get(key) ?? candidate;
-    group.count += 1;
-    if (message.entity) {
-      group.entities.push(message.entity);
+  const levels = [
+    ['error', results.errors],
+    ['warning', results.warnings],
+  ] as const;
+  for (const [severity, messages] of levels) {
+    for (const message of messages) {
+      const candidate: IssueGroup = {
+        file: message.file ?? 'feed',
+        code: message.code ?? 'UNKNOWN',
+        field: message.field ?? '',
+        severity,
+        count: 0,
+        entities: [],
+        loose: [],
+      };
+      const key = groupKey(candidate);
+      const group = groups.get(key) ?? candidate;
+      group.count += 1;
+      if (message.entity) {
+        group.entities.push(message.entity);
+      } else {
+        group.loose.push(message.message);
+      }
+      groups.set(key, group);
     }
-    groups.set(key, group);
   }
 
   return [...groups.values()].sort((a, b) => b.count - a.count);
@@ -311,41 +342,82 @@ export function feedIssueGroupLabel(group: IssueGroup): {
   return { label: kind.label(group), note: kind.note?.(group) };
 }
 
-export function deriveFeedIssues(
-  groups: IssueGroup[],
-  source?: FeedIssueRowSource
-): IssueRow[] {
-  const index = new RowIndex(source);
-  return groups.map((group) => {
-    const row: IssueRow = {
-      ...feedIssueGroupLabel(group),
-      key: groupKey(group),
-      count: group.count,
-      // Labels are built per page as the open row scrolls.
-      items: {
-        count: group.entities.length,
-        page: (start, end) =>
-          group.entities
-            .slice(start, end)
-            .map((entity) => buildIssueItem(entity, index)),
-      },
+/** Spec anchor of a file's section, or nothing for a non-file group. */
+function specUrl(file: string): string | undefined {
+  return file.endsWith('.txt')
+    ? `https://gtfs.org/documentation/schedule/reference/#${file.replace('.', '')}`
+    : undefined;
+}
+
+/** A group's row in the Check issue list. */
+export function feedIssueListRow(group: IssueGroup): IssueListRow {
+  const { label, note } = feedIssueGroupLabel(group);
+  return {
+    key: groupKey(group),
+    severity: group.severity,
+    label,
+    count: group.count,
+    why: note,
+    specUrl: specUrl(group.file),
+  };
+}
+
+/** Where an instance's link goes. */
+export type IssueNav =
+  | { kind: 'page'; nav: string; id: string }
+  | {
+      kind: 'timetable';
+      route_id: string;
+      service_id: string;
+      direction_id?: string;
     };
-    const actions = getIssueActions(group);
-    if (actions.length > 0) {
-      row.actions = actions.map((action) => ({
-        label: action.label,
-        dataAction: action.id,
-      }));
-    }
-    return row;
-  });
+
+/** One instance of a group, with the entity it stands for. */
+export interface FeedIssueInstance {
+  instance: IssueInstance;
+  /** Absent for a message raised without a row. */
+  entity?: ValidationEntity;
+  nav?: IssueNav;
 }
 
 /**
- * The offending row as one list item: its display label, the bad value, and
- * the navigation data the home panel's click handler reads.
+ * A group's instances, labelled from the rows of the last pass. Ids are the
+ * entity's file, key and field (plus an occurrence count, as DUPLICATE_ID
+ * raises the same key twice), so a selection follows a row across re-checks.
+ * Instances of a kind with actions get a change line, which makes them
+ * selectable.
  */
-function buildIssueItem(entity: ValidationEntity, index: RowIndex): IssueItem {
+export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
+  const index = new RowIndex(publishedSource);
+  const actions = getIssueActions(group);
+  const seen = new Map<string, number>();
+  const out: FeedIssueInstance[] = group.entities.map((entity) => {
+    const base = `${entity.file}|${entity.id}|${entity.field}`;
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    const { label, nav } = describeEntity(entity, index);
+    const instance: IssueInstance = {
+      id: n === 0 ? base : `${base}#${n}`,
+      label,
+      detail: `${entity.field}: ${formatIssueValue(entity.value)}`,
+      link: nav !== undefined,
+    };
+    if (actions.length > 0) {
+      instance.change = { text: actions.map((a) => a.label).join(', ') };
+    }
+    return { instance, entity, nav };
+  });
+  group.loose.forEach((message, i) => {
+    out.push({ instance: { id: `loose#${i}`, label: message } });
+  });
+  return out;
+}
+
+/** The offending row's display label and where its link goes. */
+function describeEntity(
+  entity: ValidationEntity,
+  index: RowIndex
+): { label: string; nav?: IssueNav } {
   const page = ENTITY_PAGES[entity.file];
   const row = index.get(entity.file, entity.id);
   const table = entity.file.replace(/\.txt$/, '');
@@ -353,57 +425,45 @@ function buildIssueItem(entity: ValidationEntity, index: RowIndex): IssueItem {
     ? renderOptionLabel(getEntityDisplay(table, row as Record<string, string>))
     : entity.id || entity.file;
 
-  // Only navigation data: the card renders an item as a link whenever it
-  // carries any data attribute, so a row with no page to go to must carry none.
-  const data: Record<string, string> = {};
   if (page && row && String(row[page.idField] ?? '') !== '') {
-    data['issue-nav'] = page.nav;
-    data['issue-id'] = String(row[page.idField]);
-  } else if (entity.file === 'trips.txt' && row) {
-    Object.assign(data, timetableNavData(row));
-  } else if (entity.file === 'frequencies.txt' && row) {
+    return {
+      label,
+      nav: { kind: 'page', nav: page.nav, id: String(row[page.idField]) },
+    };
+  }
+  if (entity.file === 'trips.txt' && row) {
+    return { label, nav: timetableNav(row) };
+  }
+  if (entity.file === 'frequencies.txt' && row) {
     // A headway period is edited in the timetable band of its trip's
     // timetable, so it navigates by the trip's route and service. A period
-    // whose trip does not exist stays a plain item: there is nothing to open.
+    // whose trip does not exist has nothing to open.
     const trip = index.get('trips.txt', String(row.trip_id ?? ''));
-    if (trip) {
-      Object.assign(data, timetableNavData(trip));
-    }
+    return { label, nav: trip ? timetableNav(trip) : undefined };
   }
-
-  return {
-    label,
-    detail: `${entity.field}: ${formatIssueValue(entity.value)}`,
-    data,
-  };
+  return { label };
 }
 
 /**
- * Navigation data for a trips.txt row.
+ * Where a trips.txt row's link goes.
  *
  * A trip has no page of its own: it is shown inside the timetable for its
  * route and service, which takes three fields off the row rather than the one
- * id `ENTITY_PAGES` carries. A trip missing either id has no timetable to open,
- * so it stays a plain item.
+ * id `ENTITY_PAGES` carries. A trip missing either id has no timetable to open.
  */
-function timetableNavData(
-  row: Record<string, unknown>
-): Record<string, string> {
+function timetableNav(row: Record<string, unknown>): IssueNav | undefined {
   const route_id = String(row.route_id ?? '');
   const service_id = String(row.service_id ?? '');
   if (route_id === '' || service_id === '') {
-    return {};
+    return undefined;
   }
-  const data: Record<string, string> = {
-    'issue-nav': 'timetable',
-    'issue-route-id': route_id,
-    'issue-service-id': service_id,
-  };
   const direction_id = String(row.direction_id ?? '');
-  if (direction_id !== '') {
-    data['issue-direction-id'] = direction_id;
-  }
-  return data;
+  return {
+    kind: 'timetable',
+    route_id,
+    service_id,
+    ...(direction_id !== '' && { direction_id }),
+  };
 }
 
 /**
@@ -449,14 +509,6 @@ class RowIndex {
   }
 }
 
-export function setFeedIssues(issues: IssueRow[]): void {
-  currentIssues = issues;
-}
-
-export function getFeedIssues(): IssueRow[] {
-  return currentIssues;
-}
-
 // ─── Dangling references ──────────────────────────────────────────────────────
 // The use sites (entity fields, timetable trip properties) ask whether the
 // value they are about to render is one the last validation pass flagged. Keyed
@@ -470,13 +522,13 @@ function valueKey(file: string, field: string, value: string): string {
 }
 
 /**
- * Validate, publish the grouped rows the home panel renders, and index the
- * dangling references so the use sites can colour them.
+ * Publish the groups the Check modal lists, index the dangling references so
+ * the use sites can colour them, and tell the listeners.
  */
 function publishFeedIssues(
   results: ValidationResults,
   source?: FeedIssueRowSource
-): IssueRow[] {
+): void {
   danglingByValue.clear();
   danglingByRow.clear();
   for (const message of results.errors) {
@@ -489,17 +541,21 @@ function publishFeedIssues(
     danglingByRow.set(key, [...(danglingByRow.get(key) ?? []), entity]);
   }
 
-  const groups = deriveFeedIssueGroups(results);
+  currentGroups = deriveFeedIssueGroups(results);
   groupsByKey.clear();
-  for (const group of groups) {
+  for (const group of currentGroups) {
     groupsByKey.set(groupKey(group), group);
   }
-
-  const issues = deriveFeedIssues(groups, source);
-  setFeedIssues(issues);
+  publishedSource = source;
   validatedKey = revalidator?.getStalenessKey() ?? null;
   publishCount += 1;
-  return issues;
+  for (const listener of publishListeners) {
+    try {
+      listener();
+    } catch (error) {
+      console.error('[FeedIssues] publish listener failed:', error);
+    }
+  }
 }
 
 export function setFeedIssueRevalidator(next: FeedIssueRevalidator): void {
@@ -514,7 +570,8 @@ export function feedIssuesNeedRefresh(): boolean {
 /**
  * Re-run validation if the feed has changed since the issues were published.
  *
- * Called by whatever is about to draw the issues (the home panel). Validation
+ * Called by whatever is about to draw the issues (the home panel, the Check
+ * modal). Validation
  * is a full synchronous pass over every table including stop_times, so it is
  * deliberately not wired to the patch events: an edit costs nothing until
  * something asks to see the issues again.
@@ -623,7 +680,7 @@ export function getRowDanglingRefs(
 
 /**
  * The warning note an entity page carries when its own row has a broken
- * reference, so arriving from the home issue card lands on something that
+ * reference, so arriving from the Check modal lands on something that
  * explains itself.
  */
 export function renderEntityIssueNote(file: string, recordId: string): string {

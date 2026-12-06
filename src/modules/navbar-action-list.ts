@@ -21,6 +21,14 @@ import { t } from '../i18n/messages';
 export const NAVBAR_ACTIONS: NavbarAction[] = [
   {
     kind: 'icon',
+    id: 'check-btn',
+    label: t('nav.check'),
+    icon: renderNavIcon('check'),
+    badgeId: 'check-count-badge',
+    badgeClass: 'badge-error',
+  },
+  {
+    kind: 'icon',
     id: 'timetable-btn',
     label: t('nav.timetables'),
     icon: renderNavIcon('timetable'),

@@ -3,7 +3,10 @@ import type { ExpressionSpecification } from 'maplibre-gl';
 import type { EditorFeed } from '../feed/editor-feed';
 import { CONFIG } from '../config';
 import { ensureMapIcons } from 'gtfs-zone-web-common/map/icons';
-import { routeColor as deriveRouteColor } from 'gtfs-zone-web-common/gtfs/route-colors';
+import {
+  routeColor as deriveRouteColor,
+  routeTextColor,
+} from 'gtfs-zone-web-common/gtfs/route-colors';
 import {
   ROUTES_SOURCE_LAYER,
   mapTileUrl,
@@ -46,7 +49,7 @@ export class RouteRenderer {
   private routeBounds = new Map<string, [number, number, number, number]>();
   private routeLabels = new Map<
     string,
-    { short?: string; long?: string; color: string }
+    { short?: string; long?: string; color: string; textColor: string }
   >();
   private initialized: boolean = false;
   private initializationPromise: Promise<void> | null = null;
@@ -66,6 +69,7 @@ export class RouteRenderer {
               long_name: label.long,
             }),
             color: label.color,
+            textColor: label.textColor,
           }
         : null;
     });
@@ -240,7 +244,7 @@ export class RouteRenderer {
     }
     const labels = new Map<
       string,
-      { short?: string; long?: string; color: string }
+      { short?: string; long?: string; color: string; textColor: string }
     >();
     const bounds = new Map<string, [number, number, number, number]>();
     for (const [route_id, bbox] of Object.entries(built.bounds)) {
@@ -249,10 +253,12 @@ export class RouteRenderer {
         continue;
       }
       bounds.set(route_id, bbox);
+      const color = deriveRouteColor(route.route_id, route.route_color);
       labels.set(route_id, {
         short: route.route_short_name,
         long: route.route_long_name,
-        color: deriveRouteColor(route.route_id, route.route_color),
+        color,
+        textColor: routeTextColor(color, route.route_text_color),
       });
     }
     if (this.map.style) {
