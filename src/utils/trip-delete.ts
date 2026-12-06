@@ -19,6 +19,16 @@ export interface TripDeleteResult {
   missing: number;
 }
 
+/** frequencies rows per trip_id: what deleting each trip takes with it. */
+export function frequenciesPerTrip(feed: EditorFeed): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const row of feed.table('frequencies')) {
+    const trip_id = row.trip_id ?? '';
+    counts.set(trip_id, (counts.get(trip_id) ?? 0) + 1);
+  }
+  return counts;
+}
+
 export async function deleteTrips(
   trip_ids: string[],
   feed: EditorFeed

@@ -4,8 +4,9 @@
  * Turns the validator's per-row messages into groups (one per issue kind and
  * file / field) and their instances, which the Check modal lists, and holds the
  * latest set so nothing re-runs validation on every draw (a full pass walks
- * stop_times). `ISSUE_KINDS` gives each validator code its label, note and
- * actions.
+ * stop_times). `ISSUE_KINDS` gives each validator code its label, note and,
+ * optionally, a fix: a preview of what it changes on each instance and the
+ * actions that apply it to a selection.
  *
  * Only errors and warnings are grouped: the info level carries row counts
  * (ROUTE_COUNT, STOP_COUNT, ...), which are not problems.
@@ -17,13 +18,21 @@ import type {
   IssueListRow,
   IssueSeverity,
 } from 'gtfs-zone-web-common/ui/issue-list';
-import type { IssueInstance } from 'gtfs-zone-web-common/ui/instance-list';
+import type {
+  InstanceChange,
+  IssueInstance,
+} from 'gtfs-zone-web-common/ui/instance-list';
 import type { EditableTableDeps } from './editable-table';
 import {
   applyWhitespaceFix,
   describeWhitespaceFix,
+  whitespaceFixValue,
 } from '../utils/whitespace-fix';
-import { deleteTrips, describeTripDelete } from '../utils/trip-delete';
+import {
+  deleteTrips,
+  describeTripDelete,
+  frequenciesPerTrip,
+} from '../utils/trip-delete';
 import { getEntityDisplay, renderOptionLabel } from '../utils/entity-display';
 import type { EditorFeed } from '../feed/editor-feed';
 import { t } from '../i18n/messages';
@@ -57,7 +66,10 @@ const ENTITY_PAGES: Record<string, { nav: string; idField: string }> = {
   'pathways.txt': { nav: 'pathway', idField: 'pathway_id' },
 };
 
-/** One action of an issue kind, run on the selected instances only. */
+/**
+ * One action of an issue kind, run on the selected instances only, and only on
+ * those the kind's preview gives a change.
+ */
 export interface IssueKindAction {
   id: string;
   label: string;
@@ -69,10 +81,23 @@ export interface IssueKindAction {
   run(entities: ValidationEntity[], deps: EditableTableDeps): Promise<string>;
 }
 
+/** An issue kind's automatic fix. */
+export interface IssueKindFix {
+  /**
+   * What the fix would change on each entity, in the same order. Undefined
+   * for an entity it would leave alone, which then lists without a checkbox.
+   */
+  preview(
+    entities: ValidationEntity[],
+    source: FeedIssueRowSource | undefined
+  ): (InstanceChange | undefined)[];
+  actions: IssueKindAction[];
+}
+
 export interface IssueKind {
   label(group: IssueGroup): string;
   note?(group: IssueGroup): string | undefined;
-  actions?: IssueKindAction[];
+  fix?: IssueKindFix;
 }
 
 /** `${file} rows ${text}`, the shape most labels take. */
@@ -136,24 +161,38 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
   },
   TRIP_WITHOUT_STOP_TIMES: {
     label: rowsLabel(t('issues.noStopTimes')),
-    actions: [
-      {
-        id: 'delete-trips',
-        label: t('issues.deleteTrips'),
-        destructive: true,
-        confirm: (entities) =>
-          t('issues.deleteTripsConfirm', {
-            trips: t('count.trips', { count: entities.length }),
-          }),
-        run: async (entities, deps) =>
-          describeTripDelete(
-            await deleteTrips(
-              entities.map((entity) => entity.id),
-              deps.feed
-            )
-          ),
+    fix: {
+      preview: (entities, source) => {
+        const frequencies = source ? frequenciesPerTrip(source) : new Map();
+        return entities.map((entity) => {
+          const count = frequencies.get(entity.id) ?? 0;
+          return {
+            text:
+              count > 0
+                ? t('issues.deleteWithFrequencies', { count })
+                : t('issues.delete'),
+          };
+        });
       },
-    ],
+      actions: [
+        {
+          id: 'delete-trips',
+          label: t('issues.deleteTrips'),
+          destructive: true,
+          confirm: (entities) =>
+            t('issues.deleteTripsConfirm', {
+              trips: t('count.trips', { count: entities.length }),
+            }),
+          run: async (entities, deps) =>
+            describeTripDelete(
+              await deleteTrips(
+                entities.map((entity) => entity.id),
+                deps.feed
+              )
+            ),
+        },
+      ],
+    },
   },
   ORPHANED_STOP: {
     label: rowsLabel(t('issues.orphaned')),
@@ -180,18 +219,38 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
           })
         : rowsLabel(t('issues.hiddenWhitespace'))(group),
     note: () => t('issues.hiddenWhitespaceNote'),
-    actions: [
-      {
-        id: 'fix-whitespace',
-        label: t('issues.fix'),
-        confirm: (entities) =>
-          t('issues.fixConfirm', {
-            values: t('issues.values', { count: entities.length }),
-          }),
-        run: async (entities, deps) =>
-          describeWhitespaceFix(await applyWhitespaceFix(entities, deps.feed)),
-      },
-    ],
+    fix: {
+      // From the value the validator read, so a worker-only table previews
+      // too. A value the fix would empty in a required field stays unfixed.
+      preview: (entities) =>
+        entities.map((entity) => {
+          const cleaned = whitespaceFixValue(
+            entity.file,
+            entity.field,
+            entity.value
+          );
+          return cleaned === undefined
+            ? undefined
+            : {
+                from: formatIssueValue(entity.value),
+                to: formatIssueValue(cleaned),
+              };
+        }),
+      actions: [
+        {
+          id: 'fix-whitespace',
+          label: t('issues.fix'),
+          confirm: (entities) =>
+            t('issues.fixConfirm', {
+              values: t('issues.values', { count: entities.length }),
+            }),
+          run: async (entities, deps) =>
+            describeWhitespaceFix(
+              await applyWhitespaceFix(entities, deps.feed)
+            ),
+        },
+      ],
+    },
   },
   DUPLICATE_KEY: { label: rowsLabel(t('issues.duplicateKey')) },
   FREQUENCY_OVERLAP: { label: rowsLabel(t('issues.frequencyOverlap')) },
@@ -251,7 +310,9 @@ export function getFeedIssueGroup(key: string): IssueGroup | undefined {
 
 /** The actions a group offers. None without entities to act on. */
 export function getIssueActions(group: IssueGroup): IssueKindAction[] {
-  return group.entities.length > 0 ? (issueKind(group.code).actions ?? []) : [];
+  return group.entities.length > 0
+    ? (issueKind(group.code).fix?.actions ?? [])
+    : [];
 }
 
 /** A group's action, by the id its button carries. */
@@ -384,14 +445,15 @@ export interface FeedIssueInstance {
  * A group's instances, labelled from the rows of the last pass. Ids are the
  * entity's file, key and field (plus an occurrence count, as DUPLICATE_ID
  * raises the same key twice), so a selection follows a row across re-checks.
- * Instances of a kind with actions get a change line, which makes them
- * selectable.
+ * An instance the kind's fix previews gets that change, which makes it
+ * selectable; the others only link to their page.
  */
 export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
   const index = new RowIndex(publishedSource);
-  const actions = getIssueActions(group);
+  const changes =
+    issueKind(group.code).fix?.preview(group.entities, publishedSource) ?? [];
   const seen = new Map<string, number>();
-  const out: FeedIssueInstance[] = group.entities.map((entity) => {
+  const out: FeedIssueInstance[] = group.entities.map((entity, i) => {
     const base = `${entity.file}|${entity.id}|${entity.field}`;
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
@@ -402,8 +464,9 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
       detail: `${entity.field}: ${formatIssueValue(entity.value)}`,
       link: nav !== undefined,
     };
-    if (actions.length > 0) {
-      instance.change = { text: actions.map((a) => a.label).join(', ') };
+    const change = changes[i];
+    if (change) {
+      instance.change = change;
     }
     return { instance, entity, nav };
   });

@@ -31,6 +31,9 @@ export const issues = {
     'translations of a field_value no row holds any more',
   'issues.noStopTimes': 'without any stop_times',
   'issues.deleteTrips': 'Delete trips',
+  'issues.delete': 'Delete',
+  'issues.deleteWithFrequencies_one': 'Delete, with {count} frequencies row',
+  'issues.deleteWithFrequencies_other': 'Delete, with {count} frequencies rows',
   'issues.deleteTripsConfirm':
     'Delete {trips} with no stop_times, and any frequencies rows of those trips? This is one undo step.',
   'issues.orphaned': 'with no coordinates of their own or from a parent',

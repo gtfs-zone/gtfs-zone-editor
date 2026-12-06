@@ -47,6 +47,36 @@ export function cleanWhitespace(value: string): string {
   return value.replace(CONTROL_CHARS, '').trim();
 }
 
+/**
+ * Whether cleaning leaves a required field empty, which the fix refuses: an
+ * empty required value is worse than a padded one.
+ */
+function cleaningEmptiesRequired(
+  file: string,
+  field: string,
+  cleaned: string
+): boolean {
+  return (
+    cleaned === '' && GTFS_FIELD_SPECS[file]?.[field]?.presence === 'Required'
+  );
+}
+
+/**
+ * The value the fix would write in place of `value`, or undefined when it
+ * leaves it alone (already clean, or a required field it would empty).
+ */
+export function whitespaceFixValue(
+  file: string,
+  field: string,
+  value: string
+): string | undefined {
+  const cleaned = cleanWhitespace(value);
+  if (cleaned === value || cleaningEmptiesRequired(file, field, cleaned)) {
+    return undefined;
+  }
+  return cleaned;
+}
+
 /** The changed fields of one row, plus the record they were read from. */
 interface PendingRow {
   key: string;
@@ -105,10 +135,7 @@ export async function applyWhitespaceFix(
       if (cleaned === raw) {
         continue;
       }
-      if (
-        cleaned === '' &&
-        GTFS_FIELD_SPECS[file]?.[entity.field]?.presence === 'Required'
-      ) {
+      if (cleaningEmptiesRequired(file, entity.field, cleaned)) {
         required.add(`${file} ${entity.field}`);
         continue;
       }
