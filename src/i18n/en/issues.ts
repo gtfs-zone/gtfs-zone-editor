@@ -93,6 +93,7 @@ export const issues = {
   'check.warnings_other': '{count} warnings',
   'check.open': 'Open Check',
   'check.actionFailed': '{label} failed, see the console',
+  'check.back': 'Back to Check',
   'check.scopedTo': 'Only {label}',
   'check.showAll': 'Show all ({count})',
 } as const;

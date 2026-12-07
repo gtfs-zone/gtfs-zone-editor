@@ -28,6 +28,7 @@ import {
 import type { EditorFeed } from '../feed/editor-feed';
 import { followRenameInState } from '../utils/follow-rename';
 import { t } from '../i18n/messages';
+import { renderBackToCheckChip } from './check-modal';
 
 /** The page beneath any modal, as a comparable string. */
 function pageKey(state: PageState): string {
@@ -256,6 +257,7 @@ export class BrowseNavigation {
       this.container.innerHTML = `
         <div class="browse-navigation h-full flex flex-col">
           ${this.renderBreadcrumbs(breadcrumbs)}
+          ${renderBackToCheckChip()}
           <div class="content scroll-host flex-1 min-h-0 overflow-y-auto">
             ${pageContent}
           </div>

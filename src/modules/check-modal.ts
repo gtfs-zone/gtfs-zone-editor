@@ -12,7 +12,10 @@
  * Also owns the navbar Check badge (open errors plus warnings).
  */
 
-import { showModal } from 'gtfs-zone-web-common/ui/modal-utils';
+import {
+  renderCloseIcon,
+  showModal,
+} from 'gtfs-zone-web-common/ui/modal-utils';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import type { NavigationEvent } from 'gtfs-zone-web-common/ui/page-state-manager';
@@ -58,6 +61,66 @@ import { t } from '../i18n/messages';
 const BODY_ID = 'check-modal-body';
 
 /**
+ * Where Check was when an instance link took the user to its page: the issue,
+ * the row scope, the list's filter and selection, and how far it was scrolled.
+ * Kept in memory across navigation; the "Back to Check" chip in the sidebar
+ * reopens Check there.
+ */
+interface CheckReturn {
+  key: string;
+  row?: string;
+  needle: string;
+  selected: string[];
+  /** Rows drawn when it was left, so the scroll position can be reached. */
+  rows: number;
+  scrollTop: number;
+}
+
+let checkReturn: CheckReturn | null = null;
+
+/** The return the next level 2 draw restores, set by the chip. */
+let pendingRestore: CheckReturn | null = null;
+
+/** The "Back to Check" chip, or nothing when there is no Check to return to. */
+export function renderBackToCheckChip(): string {
+  if (!checkReturn) {
+    return '';
+  }
+  return `
+    <div class="px-2 pt-2" data-back-to-check>
+      <div class="flex items-center gap-1">
+        <button type="button" class="btn btn-xs btn-outline flex-1 justify-start" data-back-to-check-open>${escapeHtml(t('check.back'))}</button>
+        <button type="button" class="btn btn-xs btn-ghost btn-square" data-back-to-check-dismiss aria-label="${escapeHtml(t('common.close'))}" title="${escapeHtml(t('common.close'))}">${renderCloseIcon('h-3 w-3')}</button>
+      </div>
+    </div>`;
+}
+
+/** Forget the Check to return to, and take its chip off the page. */
+export function clearCheckReturn(): void {
+  if (checkReturn) {
+    console.log(`[CheckModal] dropping the return to ${checkReturn.key}`);
+  }
+  checkReturn = null;
+  for (const chip of document.querySelectorAll('[data-back-to-check]')) {
+    chip.remove();
+  }
+}
+
+/** Reopen Check where the user left it for an instance's page. */
+function returnToCheck(): void {
+  const back = checkReturn;
+  if (!back) {
+    return;
+  }
+  console.log(
+    `[CheckModal] back to ${back.key}${back.row === undefined ? '' : ` for row ${back.row}`}`
+  );
+  pendingRestore = back;
+  clearCheckReturn();
+  openCheck(back.key, back.row);
+}
+
+/**
  * Open the Check modal, on one group's instances when `key` is given, and on
  * that group's instances for one row when `row` is too.
  */
@@ -74,6 +137,14 @@ export function openCheck(key?: string, row?: string): void {
  * timetable carry (`data-check-issue`, `data-check-row`).
  */
 export function initCheckLinks(): void {
+  document.addEventListener('click', (event) => {
+    const target = event.target as Element;
+    if (target.closest('[data-back-to-check-open]')) {
+      returnToCheck();
+    } else if (target.closest('[data-back-to-check-dismiss]')) {
+      clearCheckReturn();
+    }
+  });
   document.addEventListener(
     'click',
     (event) => {
@@ -252,6 +323,11 @@ export async function showCheckModal(
         ? all
         : all.filter((item) => item.entity?.id === scope);
     let items = inScope(feedIssueInstances(group));
+    const restore =
+      pendingRestore?.key === key && pendingRestore.row === scope
+        ? pendingRestore
+        : null;
+    pendingRestore = null;
     const scopeBar =
       scope === undefined
         ? ''
@@ -268,6 +344,10 @@ export async function showCheckModal(
         why: note,
         specUrl: row.specUrl,
         instances: items.map((item) => item.instance),
+        ...(restore && {
+          initial: { needle: restore.needle, selected: restore.selected },
+          initialRows: restore.rows,
+        }),
         actions: getIssueActions(group).map((action) => ({
           id: action.id,
           label: action.label,
@@ -279,12 +359,40 @@ export async function showCheckModal(
             (item) => item.instance.id === instance.id
           )?.nav;
           if (nav) {
+            const listRoot = root.querySelector<HTMLElement>(
+              '[data-check-instances]'
+            );
+            const scroller = listRoot?.querySelector(
+              '[data-instance-list]'
+            )?.parentElement;
+            const state = instanceList?.state();
+            checkReturn = {
+              key,
+              row: scope,
+              needle: state?.needle ?? '',
+              selected: state?.selected ?? [],
+              rows:
+                listRoot?.querySelectorAll('[data-instance-list] > li')
+                  .length ?? 0,
+              scrollTop: scroller?.scrollTop ?? 0,
+            };
             navigateToIssue(nav);
           }
         },
         onAction: (actionId, ids) => runCheckAction(key, actionId, ids, deps),
       }
     );
+    if (restore && restore.scrollTop > 0) {
+      // After the lazy list has drawn the restored rows.
+      requestAnimationFrame(() => {
+        const scroller = root.querySelector(
+          '[data-instance-list]'
+        )?.parentElement;
+        if (scroller) {
+          scroller.scrollTop = restore.scrollTop;
+        }
+      });
+    }
     // Re-labels the open list from each publish, keeping the selection.
     refreshItems = () => {
       const fresh = getFeedIssueGroup(key);

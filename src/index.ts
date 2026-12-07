@@ -70,6 +70,7 @@ import {
 } from './modules/zone-store';
 import { showCalendarModal } from './modules/calendar-modal';
 import {
+  clearCheckReturn,
   initCheckBadge,
   initCheckLinks,
   openCheck,
@@ -411,6 +412,8 @@ export class GTFSEditor {
         // rather than at the start of the next render.
         this.mapController.clearForNewFeed();
         this.updateUndoRedoState();
+        // Check's issues belong to the previous feed.
+        clearCheckReturn();
         scheduleFeedIssuePass();
       });
 

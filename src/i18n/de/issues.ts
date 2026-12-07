@@ -100,6 +100,7 @@ export const issues: Translation<typeof en> = {
   'check.warnings_other': '{count} Warnungen',
   'check.open': 'Prüfung öffnen',
   'check.actionFailed': '{label} fehlgeschlagen, siehe Konsole',
+  'check.back': 'Zurück zur Prüfung',
   'check.scopedTo': 'Nur {label}',
   'check.showAll': 'Alle anzeigen ({count})',
 };
