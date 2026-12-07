@@ -10,12 +10,26 @@
  * Networks are written in one of two forms: networks.txt + route_networks.txt,
  * or a `routes.network_id` column built from route_networks. A named network
  * forces the files form; otherwise the feed keeps the form it came in.
+ *
+ * The finished step also lists each entry's rows and sizes (`ExportFileSize`),
+ * which Check's Storage section shows.
  */
 
 import { Zip, ZipDeflate } from 'fflate';
 import type { FeedStore } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import { CONFIG } from '../config';
 import type { NetworksMode } from './feed-log';
+
+/** One zip entry's size, as written by the last export. */
+export interface ExportFileSize {
+  file: string;
+  /** Data rows; 0 for a non-table entry. */
+  rows: number;
+  /** Bytes before compression. */
+  bytes: number;
+  /** Bytes the entry takes in the zip, its headers included. */
+  zipped: number;
+}
 
 /** Progress of a running export, or the finished zip. */
 export type ExportStep =
@@ -26,7 +40,7 @@ export type ExportStep =
       rows: number;
       totalRows: number;
     }
-  | { done: true; zip: Blob };
+  | { done: true; zip: Blob; files: ExportFileSize[] };
 
 interface Progress {
   file: string;
@@ -91,6 +105,8 @@ class CsvEntry {
   private text = '';
   private pending = 0;
   private encoder = new TextEncoder();
+  /** Bytes pushed so far, before compression. */
+  bytes = 0;
 
   constructor(out: ZipOut, name: string, cols: readonly string[]) {
     this.file = new ZipDeflate(name, { level: 6 });
@@ -104,14 +120,20 @@ class CsvEntry {
     if (++this.pending < CONFIG.EXPORT_CHUNK_ROWS) {
       return false;
     }
-    this.file.push(this.encoder.encode(this.text));
-    this.text = '';
+    this.push(false);
     this.pending = 0;
     return true;
   }
 
   end(): void {
-    this.file.push(this.encoder.encode(this.text), true);
+    this.push(true);
+  }
+
+  private push(final: boolean): void {
+    const chunk = this.encoder.encode(this.text);
+    this.bytes += chunk.length;
+    this.file.push(chunk, final);
+    this.text = '';
   }
 }
 
@@ -145,11 +167,16 @@ function networksPlan(
   return { files, networkByRoute };
 }
 
-/** Write the whole feed into `out`, yielding after every chunk of rows. */
+/**
+ * Write the whole feed into `out`, yielding after every chunk of rows. Each
+ * entry's size goes into `sizes`; entries are written one after another, so
+ * the zip's byte count across an entry is that entry's share.
+ */
 function* writeFeed(
   store: FeedStore,
   out: ZipOut,
-  mode: NetworksMode
+  mode: NetworksMode,
+  sizes: ExportFileSize[]
 ): Generator<Progress, void, void> {
   const counts = store.counts();
   const { files: networkFiles, networkByRoute } = networksPlan(store, mode);
@@ -164,6 +191,7 @@ function* writeFeed(
     const file = `${table}.txt`;
     let rows = 0;
     let cols = store.columns(table);
+    const zipStart = out.bytes;
 
     if (table === 'stop_times' || table === 'shapes') {
       const entry = new CsvEntry(out, file, cols);
@@ -186,6 +214,12 @@ function* writeFeed(
         }
       }
       entry.end();
+      sizes.push({
+        file,
+        rows,
+        bytes: entry.bytes,
+        zipped: out.bytes - zipStart,
+      });
       continue;
     }
 
@@ -218,6 +252,12 @@ function* writeFeed(
       }
     }
     entry.end();
+    sizes.push({
+      file,
+      rows,
+      bytes: entry.bytes,
+      zipped: out.bytes - zipStart,
+    });
   }
 
   for (const name of store.fileNames()) {
@@ -225,9 +265,16 @@ function* writeFeed(
     if (!bytes) {
       continue;
     }
+    const zipStart = out.bytes;
     const entry = new ZipDeflate(name, { level: 6 });
     out.zip.add(entry);
     entry.push(bytes, true);
+    sizes.push({
+      file: name,
+      rows: 0,
+      bytes: bytes.length,
+      zipped: out.bytes - zipStart,
+    });
     yield { file: name, rows: 0 };
   }
   out.zip.end();
@@ -239,6 +286,7 @@ export class FeedExporter {
     revision: number;
     out: ZipOut;
     gen: Generator<Progress, void, void>;
+    sizes: ExportFileSize[];
     totalRows: number;
     t0: number;
   } | null = null;
@@ -261,11 +309,13 @@ export class FeedExporter {
         console.log('[FeedExport] feed changed mid-export, restarting');
       }
       const out = new ZipOut();
+      const sizes: ExportFileSize[] = [];
       this.job = {
         store,
         revision,
         out,
-        gen: writeFeed(store, out, mode),
+        gen: writeFeed(store, out, mode, sizes),
+        sizes,
         totalRows: Object.values(store.counts()).reduce((a, b) => a + b, 0),
         t0: performance.now(),
       };
@@ -281,7 +331,7 @@ export class FeedExporter {
           console.log(
             `[FeedExport] ${job.totalRows} rows, ${zip.size} bytes in ${Math.round(performance.now() - job.t0)}ms`
           );
-          return { done: true, zip };
+          return { done: true, zip, files: job.sizes };
         }
         if (performance.now() >= until) {
           return {

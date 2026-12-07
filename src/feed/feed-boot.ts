@@ -22,7 +22,7 @@ import { CONFIG } from '../config';
 import { ALL_GTFS_FILES } from '../modules/gtfs-file-registry';
 import { deleteDatabaseWithTimeout } from '../utils/idb-request';
 import { FeedDb, StoredFormatError, type FeedState } from './feed-log';
-import type { ExportStep } from './feed-export';
+import type { ExportFileSize, ExportStep } from './feed-export';
 import type {
   FeedWorkerApi,
   Imported,
@@ -251,6 +251,24 @@ export async function exportZip(
   client: FeedClient,
   hooks: { onProgress?: (p: ExportProgress) => void; signal?: AbortSignal } = {}
 ): Promise<Blob> {
+  return (await runExport(client, hooks)).zip;
+}
+
+/**
+ * Each zip entry's rows and sizes, from a full export whose zip is dropped.
+ * Same hooks as `exportZip`.
+ */
+export async function exportFileSizes(
+  client: FeedClient,
+  hooks: { onProgress?: (p: ExportProgress) => void; signal?: AbortSignal } = {}
+): Promise<ExportFileSize[]> {
+  return (await runExport(client, hooks)).files;
+}
+
+async function runExport(
+  client: FeedClient,
+  hooks: { onProgress?: (p: ExportProgress) => void; signal?: AbortSignal }
+): Promise<Extract<ExportStep, { done: true }>> {
   for (;;) {
     if (hooks.signal?.aborted) {
       await client.call('exportCancel');
@@ -258,7 +276,7 @@ export async function exportZip(
     }
     const step = await client.call('exportStep');
     if (step.done) {
-      return step.zip;
+      return step;
     }
     hooks.onProgress?.(step);
   }

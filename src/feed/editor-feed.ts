@@ -30,10 +30,12 @@ import type {
 import { generateCompositeKeyFromRecord } from '../utils/gtfs-primary-keys';
 import {
   WORKER_ONLY_TABLES,
+  exportFileSizes,
   exportZip,
   type ExportProgress,
   type FeedClient,
 } from './feed-boot';
+import type { ExportFileSize } from './feed-export';
 import type { FeedState, NetworksMode } from './feed-log';
 import { QUOTA_MESSAGE } from './quota';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
@@ -428,6 +430,16 @@ export class EditorFeed {
     } = {}
   ): Promise<Blob> {
     return exportZip(this.requireClient(), hooks);
+  }
+
+  /** Each zip entry's rows and sizes (see `exportFileSizes`). */
+  exportFileSizes(
+    hooks: {
+      onProgress?: (p: ExportProgress) => void;
+      signal?: AbortSignal;
+    } = {}
+  ): Promise<ExportFileSize[]> {
+    return exportFileSizes(this.requireClient(), hooks);
   }
 
   /** One step of the feed validation in the worker (see `validateStep`). */
