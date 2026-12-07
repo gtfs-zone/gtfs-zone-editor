@@ -47,6 +47,7 @@ import {
 } from '../utils/feed-bounds';
 import { getEntityDisplay, renderOptionLabel } from '../utils/entity-display';
 import { CONFIG } from '../config';
+import { runWhenIdle } from '../utils/run-when-idle';
 import type { EditorFeed } from '../feed/editor-feed';
 import { t } from '../i18n/messages';
 
@@ -719,6 +720,14 @@ class RowIndex {
 const danglingByValue = new Set<string>();
 const danglingByRow = new Map<string, ValidationEntity[]>();
 
+/** Bumped by a publish that changes the set of dangling references. */
+let danglingVersion = 0;
+
+/** Moves when a publish changes which references are dangling. */
+export function getDanglingVersion(): number {
+  return danglingVersion;
+}
+
 function valueKey(file: string, field: string, value: string): string {
   return `${file}:${field}:${value}`;
 }
@@ -731,6 +740,7 @@ function publishFeedIssues(
   results: ValidationResults,
   source?: FeedIssueRowSource
 ): void {
+  const danglingBefore = new Set(danglingByValue);
   danglingByValue.clear();
   danglingByRow.clear();
   for (const message of results.errors) {
@@ -741,6 +751,12 @@ function publishFeedIssues(
     danglingByValue.add(valueKey(entity.file, entity.field, entity.value));
     const key = `${entity.file}:${entity.id}`;
     danglingByRow.set(key, [...(danglingByRow.get(key) ?? []), entity]);
+  }
+  if (
+    danglingBefore.size !== danglingByValue.size ||
+    [...danglingByValue].some((key) => !danglingBefore.has(key))
+  ) {
+    danglingVersion += 1;
   }
 
   currentGroups = deriveFeedIssueGroups(results);
@@ -770,13 +786,12 @@ export function feedIssuesNeedRefresh(): boolean {
 }
 
 /**
- * Re-run validation if the feed has changed since the issues were published.
+ * Re-run validation now if the feed has changed since the issues were
+ * published.
  *
- * Called by whatever is about to draw the issues (the home panel, the Check
- * modal). Validation
- * is a full synchronous pass over every table including stop_times, so it is
- * deliberately not wired to the patch events: an edit costs nothing until
- * something asks to see the issues again.
+ * The scheduled pass (`scheduleFeedIssuePass`) calls this once edits settle;
+ * callers that act on the issues (the Check modal, export) call it directly so
+ * they never act on a pass that is behind the feed.
  *
  * The patch version is half the staleness watermark because every user edit
  * goes through the patch log, and it moves on undo, redo and jump too, so
@@ -835,6 +850,84 @@ export async function refreshFeedIssuesIfStale(): Promise<boolean> {
     });
   await pending;
   return publishCount !== publishedBefore;
+}
+
+/** The debounce timer of the scheduled pass, while it is counting down. */
+let passTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Cancels the scheduled pass's idle callback, while it is waiting. */
+let cancelPassIdle: (() => void) | null = null;
+
+/** Told after each scheduled pass, with the error if it failed. */
+const passSettledListeners = new Set<(error?: unknown) => void>();
+
+function passScheduled(): boolean {
+  return passTimer !== null || cancelPassIdle !== null;
+}
+
+/**
+ * Validate once the feed has been quiet for `VALIDATE_DEBOUNCE_MS` and the
+ * browser is idle. Called after a feed load and after every patch (undo and
+ * redo included); each call restarts the countdown, so a burst of edits costs
+ * one pass.
+ */
+export function scheduleFeedIssuePass(): void {
+  if (passTimer !== null) {
+    clearTimeout(passTimer);
+  }
+  cancelPassIdle?.();
+  cancelPassIdle = null;
+  passTimer = setTimeout(() => {
+    passTimer = null;
+    cancelPassIdle = runWhenIdle(() => {
+      cancelPassIdle = null;
+      void runScheduledPass();
+    });
+  }, CONFIG.VALIDATE_DEBOUNCE_MS);
+}
+
+async function runScheduledPass(): Promise<void> {
+  let failure: unknown;
+  try {
+    await refreshFeedIssuesIfStale();
+  } catch (error) {
+    console.error('[FeedIssues] scheduled pass failed:', error);
+    failure = error;
+  }
+  // A pass discarded because the feed moved on: the edit that moved it has
+  // normally scheduled the next one already.
+  if (failure === undefined && feedIssuesNeedRefresh() && !passScheduled()) {
+    scheduleFeedIssuePass();
+  }
+  for (const listener of passSettledListeners) {
+    listener(failure);
+  }
+}
+
+/**
+ * Resolve once the published issues describe the feed as it is, or once
+ * `stillWanted` turns false. Waits on the scheduled pass rather than running
+ * one, scheduling it if none is due. Rejects if a scheduled pass fails.
+ */
+export async function waitForCurrentFeedIssues(
+  stillWanted: () => boolean
+): Promise<void> {
+  while (stillWanted() && feedIssuesNeedRefresh()) {
+    if (!passScheduled()) {
+      scheduleFeedIssuePass();
+    }
+    await new Promise<void>((resolve, reject) => {
+      const listener = (error?: unknown): void => {
+        passSettledListeners.delete(listener);
+        if (error === undefined) {
+          resolve();
+        } else {
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
+      };
+      passSettledListeners.add(listener);
+    });
+  }
 }
 
 export function isDanglingReference(

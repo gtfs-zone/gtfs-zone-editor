@@ -35,6 +35,14 @@ import { feedDisplayName } from '../utils/feed-name';
 import { downloadBlob } from '../utils/download-blob';
 import { feedProgressIndicator } from 'gtfs-zone-web-common/ui/progress-indicator';
 import { runWhenIdle } from '../utils/run-when-idle';
+import { renderIssueList } from 'gtfs-zone-web-common/ui/issue-list';
+import {
+  feedIssueListRow,
+  feedIssuesNeedRefresh,
+  getFeedIssueGroups,
+  refreshFeedIssuesIfStale,
+} from './feed-issues';
+import { openCheck } from './check-modal';
 import { showHelpPageOnce } from 'gtfs-zone-web-common/ui/help-modal';
 import { GTFSSchemas } from '../types/gtfs';
 import { generateFieldConfigsFromSchema } from '../utils/field-component';
@@ -1138,6 +1146,90 @@ export class UIController {
   }
 
   /**
+   * List the feed's errors before an export, with links into Check.
+   *
+   * Resolves true to go on with the export. Brings the issues up to date first
+   * so the list describes the feed being exported. Export is never blocked:
+   * "Export anyway" always goes on.
+   */
+  private async confirmExportErrors(): Promise<boolean> {
+    if (feedIssuesNeedRefresh()) {
+      feedProgressIndicator.startLoading('export', t('export.checking'));
+      try {
+        // A pass discarded because the feed moved on leaves the issues stale.
+        do {
+          await refreshFeedIssuesIfStale();
+        } while (feedIssuesNeedRefresh());
+      } finally {
+        feedProgressIndicator.finishLoading('export');
+      }
+    }
+    const rows = getFeedIssueGroups()
+      .filter((group) => group.severity === 'error')
+      .map(feedIssueListRow);
+    const errors = rows.reduce((sum, row) => sum + row.count, 0);
+    if (errors === 0) {
+      return true;
+    }
+
+    // Widened by hand: TS cannot see the onClick closures assigning it.
+    let choice = 'cancel' as 'export' | 'check' | 'cancel';
+    let checkKey: string | undefined;
+    await showModal({
+      title: t('export.errorsTitle', { count: errors }),
+      body: `
+        <div class="space-y-3" data-export-errors>
+          <p class="text-sm">${t('export.errorsBody')}</p>
+          ${renderIssueList(rows)}
+        </div>
+      `,
+      escapeAction: 2,
+      onMount: (close) => {
+        document
+          .querySelector('[data-export-errors]')
+          ?.addEventListener('click', (event) => {
+            const row = (event.target as Element).closest<HTMLElement>(
+              '[data-issue-open]'
+            );
+            if (row?.dataset.issueOpen) {
+              choice = 'check';
+              checkKey = row.dataset.issueOpen;
+              close();
+            }
+          });
+      },
+      actions: [
+        {
+          label: t('export.anyway'),
+          className: 'btn-warning',
+          onClick: () => {
+            choice = 'export';
+          },
+        },
+        {
+          label: t('check.open'),
+          className: 'btn-primary',
+          onClick: () => {
+            choice = 'check';
+          },
+        },
+        {
+          label: t('common.cancel'),
+          className: 'btn-ghost',
+          onClick: () => {
+            choice = 'cancel';
+          },
+        },
+      ],
+    });
+    console.log(`[UIController] export with ${errors} errors: ${choice}`);
+    if (choice === 'check') {
+      openCheck(checkKey);
+    }
+    return choice === 'export';
+  }
+
+  /**
    * Ask before a load replaces a feed that has edits.
    *
    * Resolves true to go on with the load. Only in-session loads ask: at boot
@@ -1205,6 +1297,9 @@ export class UIController {
     // Save current file changes
     this.editor!.saveCurrentFileChanges();
 
+    if (!(await this.confirmExportErrors())) {
+      return;
+    }
     if (!(await this.confirmFeedVersion())) {
       return;
     }

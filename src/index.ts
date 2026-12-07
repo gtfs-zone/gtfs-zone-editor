@@ -14,7 +14,7 @@ import {
 import { searchPlaces } from 'gtfs-zone-web-common/map/place-search';
 import { GTFSValidator } from './modules/gtfs-validator';
 import {
-  refreshFeedIssuesIfStale,
+  scheduleFeedIssuePass,
   setFeedIssueRevalidator,
 } from './modules/feed-issues';
 import {
@@ -46,7 +46,6 @@ import { TabLockController } from './modules/tab-lock';
 import { humanLabel } from './utils/patch-label';
 import { bindExtensionColumns } from './utils/extension-fields';
 import { bindFeedActiveRange } from './utils/feed-active-range';
-import { runWhenIdle } from './utils/run-when-idle';
 import {
   setHelpPages,
   showHelpModal,
@@ -218,14 +217,14 @@ export class GTFSEditor {
           );
       }
     });
-    // Lets the home panel and the Check modal re-run validation themselves when
-    // the feed has moved on since the issues they are about to draw were
-    // published.
+    // Validation reruns once edits settle; the Check modal and export also run
+    // it on demand when the issues are behind the feed.
     setFeedIssueRevalidator({
       validate: () => this.validator.validateFeed(),
       source: this.feed,
       getStalenessKey: () => `${this.feed.feedGeneration}:${this.feed.version}`,
     });
+    this.feed.onEdit(() => scheduleFeedIssuePass());
 
     this.historyController = new HistoryController();
     this.navbarCounts = new NavbarCounts(this.feed);
@@ -409,12 +408,7 @@ export class GTFSEditor {
         // rather than at the start of the next render.
         this.mapController.clearForNewFeed();
         this.updateUndoRedoState();
-        // Issues and the navbar count badges, off the critical path.
-        runWhenIdle(() => {
-          this.validateAndUpdateInfo().catch((e: unknown) =>
-            console.error('[GTFSEditor] validation failed:', e)
-          );
-        });
+        scheduleFeedIssuePass();
       });
 
       // Initialize keyboard shortcuts
@@ -712,20 +706,6 @@ export class GTFSEditor {
         console.timeEnd('[boot] restore stored feed');
       }
     }
-  }
-
-  // Runs on every whole-feed swap, via the parser's feed-replaced signal.
-  // Publishes the grouped issues the Check modal and its badge show. Scheduled rather than
-  // awaited by that signal, so a large feed is usable before it finishes.
-  public async validateAndUpdateInfo(): Promise<void> {
-    // Feed import writes rows directly, bypassing the patch events the count
-    // badges otherwise listen to.
-    this.navbarCounts.refresh();
-
-    // Through the staleness check rather than straight at the validator: the
-    // home panel usually renders the new feed first and has already validated
-    // this generation, and a second full sweep would publish the same issues.
-    await refreshFeedIssuesIfStale();
   }
 
   /**

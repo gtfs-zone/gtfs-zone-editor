@@ -10,7 +10,8 @@ import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import {
   formatIssueValue,
   markReferenceResolved,
-  refreshFeedIssuesIfStale,
+  getDanglingVersion,
+  onFeedIssuesPublished,
 } from './feed-issues';
 import type { EditorFeed } from '../feed/editor-feed';
 import { deleteOp, insertOp, updateOp } from '../feed/patch-build';
@@ -267,6 +268,24 @@ export class ScheduleController {
     // edit drops them. Subscribed here, before index.ts subscribes the browse
     // refresh, so the caches are clear by the time that refresh re-renders.
     feed.onEdit(() => this.invalidateCaches());
+
+    // The dangling-reference styling (e.g. a red shape_id) comes from the last
+    // validation pass, which lands after the edit that caused it. Redraw an
+    // open timetable only when a pass changes which references dangle.
+    let seenDangling = getDanglingVersion();
+    onFeedIssuesPublished(() => {
+      const version = getDanglingVersion();
+      if (version === seenDangling) {
+        return;
+      }
+      seenDangling = version;
+      if (document.getElementById('schedule-view') && this.currentRouteId) {
+        console.log(
+          '[ScheduleController] dangling references changed, redrawing timetable'
+        );
+        void this.refreshCurrentTimetable();
+      }
+    });
 
     // Capture-phase scroll listener: fires synchronously when the user scrolls
     // the timetable, before any edit handlers run.  This is the only reliable
@@ -3024,28 +3043,6 @@ export class ScheduleController {
       console.log(
         `[ScheduleController] renderSchedule route=${route_id} service=${service_id} direction=${direction_id ?? '(default)'}`
       );
-
-      // The dangling-reference styling (e.g. a red shape_id) is only as fresh
-      // as the last validation pass, which otherwise only reruns when the
-      // home panel draws. The pass sweeps every table and takes seconds on a
-      // large feed, so the grid draws now with the published issues and
-      // redraws once if the pass publishes new ones.
-      void refreshFeedIssuesIfStale()
-        .then((published) => {
-          if (
-            published &&
-            this.currentRouteId === route_id &&
-            this.currentServiceId === service_id
-          ) {
-            console.log(
-              '[ScheduleController] feed issues republished, redrawing timetable'
-            );
-            void this.refreshCurrentTimetable();
-          }
-        })
-        .catch((e: unknown) =>
-          console.error('[ScheduleController] feed issue refresh failed:', e)
-        );
 
       // Leaving a timetable drops the UI-only field roster: it is a choice
       // about this route and direction, not a persisted preference.

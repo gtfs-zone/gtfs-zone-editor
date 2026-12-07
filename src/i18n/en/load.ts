@@ -59,6 +59,11 @@ export const load = {
   'export.anyway': 'Export anyway',
   'export.noData': 'No GTFS data to export. Please add some data first.',
   'export.preparing': 'Preparing GTFS export...',
+  'export.checking': 'Checking the feed...',
+  'export.errorsTitle_one': 'The feed has {count} error',
+  'export.errorsTitle_other': 'The feed has {count} errors',
+  'export.errorsBody':
+    'Consumers may reject a feed with errors. Open an issue to see its rows and fix them, or export as it is.',
   'export.done': 'GTFS data exported successfully!',
   'export.writing': 'Writing {file}...',
   'export.cancelled': 'Export cancelled.',

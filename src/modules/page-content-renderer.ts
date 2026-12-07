@@ -41,7 +41,7 @@ import {
   CLEANUP_KEYS,
   feedIssuesNeedRefresh,
   getFeedIssueGroups,
-  refreshFeedIssuesIfStale,
+  waitForCurrentFeedIssues,
 } from './feed-issues';
 import { openCheck } from './check-modal';
 import { ListBoxSlots } from './list-box-slots';
@@ -664,10 +664,7 @@ export class PageContentRenderer {
   private async fillHomeIssues(slot: HTMLElement): Promise<void> {
     const feedIsEmpty = slot.dataset.pending === 'empty';
     try {
-      // A pass discarded because the feed moved on leaves the issues stale.
-      do {
-        await refreshFeedIssuesIfStale();
-      } while (slot.isConnected && feedIssuesNeedRefresh());
+      await waitForCurrentFeedIssues(() => slot.isConnected);
     } catch (error) {
       console.error('[PageContentRenderer] home issues failed:', error);
       if (slot.isConnected) {
