@@ -96,4 +96,38 @@ export const issues = {
   'check.back': 'Back to Check',
   'check.scopedTo': 'Only {label}',
   'check.showAll': 'Show all ({count})',
+  'storage.export': 'Export size: {size}',
+  'storage.exportNote': 'Each file of the exported zip and its share',
+  'storage.exportNoteSaves':
+    'Each file of the exported zip and its share; cleanups save about {size}',
+  'storage.exportWhy':
+    "{zipped} as a zip, {bytes} uncompressed. Cleanup savings are estimated from each file's zipped bytes per row.",
+  'storage.rows_one': '{count} row',
+  'storage.rows_other': '{count} rows',
+  'storage.fileSize': '{zipped} zipped ({share}), {bytes} uncompressed',
+  'storage.saves': 'Saves about {size}: {rows} rows of {file}',
+  'storage.feeds': 'Saved feeds',
+  'storage.feedsUsage': 'Saved feeds: {usage} of {quota} used',
+  'storage.feedsNote':
+    'Feeds kept in this browser. Export one first to keep its edits.',
+  'storage.feedsWhy':
+    'This site uses {usage} of the {quota} the browser allows. Export a feed first to keep its edits.',
+  'storage.feedOpen': 'Open now',
+  'storage.notSaved': 'Not saved',
+  'storage.edits_one': '{count} edit',
+  'storage.edits_other': '{count} edits',
+  'storage.lastOpened': 'last opened {date}',
+  'storage.deleteChange': 'Delete',
+  'storage.delete': 'Delete feeds',
+  'storage.feedCount_one': '{count} feed',
+  'storage.feedCount_other': '{count} feeds',
+  'storage.deleteTitle': 'Delete {feeds}?',
+  'storage.deleteBody':
+    'They are removed from this browser. This cannot be undone.',
+  'storage.deleteBodyEdits_one':
+    '{count} of them has edits, lost unless exported. This cannot be undone.',
+  'storage.deleteBodyEdits_other':
+    '{count} of them have edits, lost unless exported. This cannot be undone.',
+  'storage.deleted': 'Deleted {feeds}',
+  'storage.deleteFailed': 'Could not delete {name}, see the console',
 } as const;

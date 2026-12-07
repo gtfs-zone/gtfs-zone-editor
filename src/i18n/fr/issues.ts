@@ -106,4 +106,38 @@ export const issues: Translation<typeof en> = {
   'check.back': 'Retour à la vérification',
   'check.scopedTo': 'Uniquement {label}',
   'check.showAll': 'Tout afficher ({count})',
+  'storage.export': "Taille de l'export : {size}",
+  'storage.exportNote': 'Chaque fichier du zip exporté et sa part',
+  'storage.exportNoteSaves':
+    'Chaque fichier du zip exporté et sa part ; les nettoyages économisent environ {size}',
+  'storage.exportWhy':
+    '{zipped} en zip, {bytes} non compressé. Les économies des nettoyages sont estimées à partir des octets compressés par ligne de chaque fichier.',
+  'storage.rows_one': '{count} ligne',
+  'storage.rows_other': '{count} lignes',
+  'storage.fileSize': '{zipped} compressé ({share}), {bytes} non compressé',
+  'storage.saves': 'Économise environ {size} : {rows} lignes de {file}',
+  'storage.feeds': 'Flux enregistrés',
+  'storage.feedsUsage': 'Flux enregistrés : {usage} utilisés sur {quota}',
+  'storage.feedsNote':
+    "Flux conservés dans ce navigateur. Exportez-en un d'abord pour garder ses modifications.",
+  'storage.feedsWhy':
+    "Ce site utilise {usage} sur les {quota} que le navigateur autorise. Exportez un flux d'abord pour garder ses modifications.",
+  'storage.feedOpen': 'Ouvert',
+  'storage.notSaved': 'Non enregistré',
+  'storage.edits_one': '{count} modification',
+  'storage.edits_other': '{count} modifications',
+  'storage.lastOpened': 'ouvert le {date}',
+  'storage.deleteChange': 'Supprimer',
+  'storage.delete': 'Supprimer les flux',
+  'storage.feedCount_one': '{count} flux',
+  'storage.feedCount_other': '{count} flux',
+  'storage.deleteTitle': 'Supprimer {feeds} ?',
+  'storage.deleteBody':
+    'Ils sont retirés de ce navigateur. Cette action est irréversible.',
+  'storage.deleteBodyEdits_one':
+    "{count} d'entre eux a des modifications, perdues si elles ne sont pas exportées. Cette action est irréversible.",
+  'storage.deleteBodyEdits_other':
+    "{count} d'entre eux ont des modifications, perdues si elles ne sont pas exportées. Cette action est irréversible.",
+  'storage.deleted': '{feeds} supprimé(s)',
+  'storage.deleteFailed': 'Impossible de supprimer {name}, voir la console',
 };

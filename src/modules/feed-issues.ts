@@ -115,6 +115,25 @@ export interface IssueKind {
   /** An instance's detail line; default `field: value`. */
   detail?(entity: ValidationEntity): string | undefined;
   fix?: IssueKindFix;
+  /** The rows the fix would delete across every entity, for Storage. */
+  removes?(entities: ValidationEntity[]): RowsRemoved;
+}
+
+/** Rows a cleanup would delete from one file. */
+interface RowsRemoved {
+  file: string;
+  rows: number;
+}
+
+/** calendar_dates rows a trim or extend deletes, from the sweep's proposal. */
+function serviceBoundRemoves(entities: ValidationEntity[]): RowsRemoved {
+  return {
+    file: 'calendar_dates.txt',
+    rows: entities.reduce(
+      (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
+      0
+    ),
+  };
 }
 
 /** Keys of the cleanup groups the bulk-tool buttons open Check on. */
@@ -350,6 +369,16 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
         distance: formatDistance(CONFIG.SHAPE_CLEANUP_TOLERANCE_M),
       }),
     detail: () => undefined,
+    removes: (entities) => ({
+      file: 'shapes.txt',
+      rows: entities.reduce(
+        (sum, entity) =>
+          sum +
+          Number(entity.value) -
+          Number(entity.cleanup?.after ?? entity.value),
+        0
+      ),
+    }),
     fix: {
       preview: (entities) =>
         entities.map((entity) => ({
@@ -382,6 +411,7 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
   SERVICE_STARTS_BEFORE_FEED: {
     label: () => t('issues.servicesBeforeStart'),
     note: () => t('issues.servicesBeforeStartNote'),
+    removes: serviceBoundRemoves,
     fix: {
       preview: serviceBoundPreview,
       actions: [serviceBoundAction('start_date')],
@@ -390,6 +420,7 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
   SERVICE_ENDS_BEFORE_FEED: {
     label: () => t('issues.servicesBeforeEnd'),
     note: () => t('issues.servicesBeforeEndNote'),
+    removes: serviceBoundRemoves,
     fix: {
       preview: serviceBoundPreview,
       actions: [serviceBoundAction('end_date')],
@@ -536,6 +567,11 @@ export function feedIssueGroupLabel(group: IssueGroup): {
 } {
   const kind = issueKind(group.code);
   return { label: kind.label(group), note: kind.note?.(group) };
+}
+
+/** The rows a group's fix would delete, or undefined when its kind has none. */
+export function feedIssueRemoves(group: IssueGroup): RowsRemoved | undefined {
+  return issueKind(group.code).removes?.(group.entities);
 }
 
 /** Spec anchor of a file's section, or nothing for a non-file group. */

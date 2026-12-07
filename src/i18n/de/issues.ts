@@ -103,4 +103,38 @@ export const issues: Translation<typeof en> = {
   'check.back': 'Zurück zur Prüfung',
   'check.scopedTo': 'Nur {label}',
   'check.showAll': 'Alle anzeigen ({count})',
+  'storage.export': 'Exportgröße: {size}',
+  'storage.exportNote': 'Jede Datei des exportierten Zips und ihr Anteil',
+  'storage.exportNoteSaves':
+    'Jede Datei des exportierten Zips und ihr Anteil; Bereinigungen sparen etwa {size}',
+  'storage.exportWhy':
+    '{zipped} als Zip, {bytes} unkomprimiert. Einsparungen der Bereinigungen sind aus den komprimierten Bytes pro Zeile jeder Datei geschätzt.',
+  'storage.rows_one': '{count} Zeile',
+  'storage.rows_other': '{count} Zeilen',
+  'storage.fileSize': '{zipped} komprimiert ({share}), {bytes} unkomprimiert',
+  'storage.saves': 'Spart etwa {size}: {rows} Zeilen von {file}',
+  'storage.feeds': 'Gespeicherte Feeds',
+  'storage.feedsUsage': 'Gespeicherte Feeds: {usage} von {quota} belegt',
+  'storage.feedsNote':
+    'Feeds in diesem Browser. Exportieren Sie einen zuerst, um seine Änderungen zu behalten.',
+  'storage.feedsWhy':
+    'Diese Seite belegt {usage} der {quota}, die der Browser erlaubt. Exportieren Sie einen Feed zuerst, um seine Änderungen zu behalten.',
+  'storage.feedOpen': 'Geöffnet',
+  'storage.notSaved': 'Nicht gespeichert',
+  'storage.edits_one': '{count} Änderung',
+  'storage.edits_other': '{count} Änderungen',
+  'storage.lastOpened': 'zuletzt geöffnet {date}',
+  'storage.deleteChange': 'Löschen',
+  'storage.delete': 'Feeds löschen',
+  'storage.feedCount_one': '{count} Feed',
+  'storage.feedCount_other': '{count} Feeds',
+  'storage.deleteTitle': '{feeds} löschen?',
+  'storage.deleteBody':
+    'Sie werden aus diesem Browser entfernt. Das kann nicht rückgängig gemacht werden.',
+  'storage.deleteBodyEdits_one':
+    '{count} davon hat Änderungen, die ohne Export verloren gehen. Das kann nicht rückgängig gemacht werden.',
+  'storage.deleteBodyEdits_other':
+    '{count} davon haben Änderungen, die ohne Export verloren gehen. Das kann nicht rückgängig gemacht werden.',
+  'storage.deleted': '{feeds} gelöscht',
+  'storage.deleteFailed': '{name} konnte nicht gelöscht werden, siehe Konsole',
 };
