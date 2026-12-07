@@ -93,6 +93,12 @@ export const issues: Translation<typeof en> = {
     '{services} bis feed_end_date verlängern? Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.moveAndDelete': '{from} -> {to}, {exceptions} löschen',
   'issues.deleteExceptions': '{exceptions} löschen',
+  'issues.routeTextContrast': 'Linien mit schwer lesbarer Textfarbe',
+  'issues.routeTextContrastNote':
+    'route_text_color hebt sich kaum von route_color ab, daher sind Liniennamen auf Plaketten und Schildern schwer zu lesen. Die Korrektur setzt sie auf Schwarz oder Weiß, je nachdem, was besser lesbar ist.',
+  'issues.setTextColor': 'Textfarbe setzen',
+  'issues.setTextColorConfirm':
+    'route_text_color von {routes} auf Schwarz oder Weiß setzen? Ein einziges Rückgängigmachen stellt alles wieder her.',
   'check.title': 'Prüfen',
   'check.errors_one': '{count} Fehler',
   'check.errors_other': '{count} Fehler',

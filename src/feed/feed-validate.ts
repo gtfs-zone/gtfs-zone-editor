@@ -60,6 +60,11 @@ import {
   frequencyRowProblem,
 } from '../utils/frequency-rules';
 import { generateCompositeKeyFromRecord } from '../utils/gtfs-primary-keys';
+import {
+  contrastRatio,
+  isGtfsHexColor,
+  legibleTextColor,
+} from '../utils/color-contrast';
 import { simplifyIndices } from '../utils/simplify-path';
 import { buildStopCoordResolver, hasValidCoords } from '../utils/stop-coords';
 import { TimeFormatter } from '../utils/time-formatter';
@@ -1875,6 +1880,7 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['references', references],
   ['shapeCleanup', shapeCleanup],
   ['serviceBounds', serviceBounds],
+  ['routeTextContrast', routeTextContrast],
 ];
 
 // ─── Cleanup ─────────────────────────────────────────────────────────────────
@@ -2060,6 +2066,46 @@ function* serviceBounds(c: Sweep): Pass {
       end,
       after,
       (row) => (row.end_date ?? '') < end
+    );
+  }
+}
+
+/**
+ * ROUTE_TEXT_CONTRAST: routes whose route_text_color is hard to read on their
+ * route_color, both taken with the spec's defaults (white fill, black text).
+ * The cleanup sets the text to black or white, whichever reads better. Colors
+ * that are not six hex digits are left to the format check.
+ */
+function routeTextContrast(c: Sweep): void {
+  for (const route of allRows(c.s, 'routes')) {
+    const color = (route.route_color ?? '').trim();
+    const text = (route.route_text_color ?? '').trim();
+    if (color === '' && text === '') {
+      continue;
+    }
+    const fill = color || 'FFFFFF';
+    const ink = text || '000000';
+    if (!isGtfsHexColor(fill) || !isGtfsHexColor(ink)) {
+      continue;
+    }
+    const ratio = contrastRatio(fill, ink);
+    if (ratio >= CONFIG.ROUTE_TEXT_MIN_CONTRAST) {
+      continue;
+    }
+    const id = rowId('routes', route);
+    c.push(
+      'cleanup',
+      `Route '${id}' text ${ink} on ${fill} has contrast ${ratio.toFixed(1)}:1`,
+      'ROUTE_TEXT_CONTRAST',
+      GTFS_TABLES.ROUTES,
+      null,
+      {
+        file: GTFS_TABLES.ROUTES,
+        id,
+        field: 'route_text_color',
+        value: route.route_text_color ?? '',
+        cleanup: { after: legibleTextColor(fill) },
+      }
     );
   }
 }

@@ -84,6 +84,11 @@ export const fields: Translation<typeof en> = {
   'fix.skippedConflict':
     "{count} lignes ignorées dont l'identifiant nettoyé est déjà pris",
   'fix.skippedMissing': "{count} lignes qui n'existent plus ignorées",
+  'fix.textColorLabel': 'Définir la couleur du texte de {count} lignes',
+  'fix.written_one': '{count} valeur modifiée',
+  'fix.written_other': '{count} valeurs modifiées',
+  'fix.skippedStale':
+    '{count} valeurs modifiées depuis la vérification ignorées',
   'bounds.trimLabel': 'Raccourcir {services} au début du flux',
   'bounds.extendLabel': "Prolonger {services} jusqu'à la fin du flux",
   'bounds.trimRemoveLabel':

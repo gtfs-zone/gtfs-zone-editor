@@ -96,6 +96,12 @@ export const issues: Translation<typeof en> = {
     "Prolonger {services} jusqu'à feed_end_date ? Une seule annulation suffit pour revenir en arrière.",
   'issues.moveAndDelete': '{from} -> {to}, supprimer {exceptions}',
   'issues.deleteExceptions': 'Supprimer {exceptions}',
+  'issues.routeTextContrast': 'Lignes dont la couleur de texte est peu lisible',
+  'issues.routeTextContrastNote':
+    'route_text_color se distingue à peine de route_color : les noms de ligne sur les pastilles et panneaux sont difficiles à lire. La correction le met en noir ou en blanc, selon ce qui se lit le mieux.',
+  'issues.setTextColor': 'Définir la couleur du texte',
+  'issues.setTextColorConfirm':
+    'Mettre route_text_color de {routes} en noir ou en blanc ? Une seule annulation suffit pour revenir en arrière.',
   'check.title': 'Vérifier',
   'check.errors_one': '{count} erreur',
   'check.errors_other': '{count} erreurs',

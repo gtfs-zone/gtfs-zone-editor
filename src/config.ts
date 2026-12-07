@@ -51,6 +51,9 @@ export const CONFIG = {
   // Tolerance of the "shapes that simplify" cleanup issue, in metres: the
   // Shapes modal slider's default.
   SHAPE_CLEANUP_TOLERANCE_M: 5,
+  // WCAG contrast below which a route's text color is a cleanup issue (3:1 is
+  // the large-text minimum).
+  ROUTE_TEXT_MIN_CONTRAST: 3,
   // Export in the worker: work per `exportStep` call, CSV rows encoded and
   // zipped at a time, and zip output gathered per Blob part.
   EXPORT_STEP_MS: 50,

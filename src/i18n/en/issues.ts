@@ -86,6 +86,12 @@ export const issues = {
     'Extend {services} to feed_end_date? This is one undo step.',
   'issues.moveAndDelete': '{from} -> {to}, delete {exceptions}',
   'issues.deleteExceptions': 'Delete {exceptions}',
+  'issues.routeTextContrast': 'Routes with hard-to-read text color',
+  'issues.routeTextContrastNote':
+    'route_text_color barely stands out from route_color, so route names on badges and signs are hard to read. The fix sets it to black or white, whichever reads better.',
+  'issues.setTextColor': 'Set text color',
+  'issues.setTextColorConfirm':
+    'Set route_text_color of {routes} to black or white? This is one undo step.',
   'check.title': 'Check',
   'check.errors_one': '{count} error',
   'check.errors_other': '{count} errors',

@@ -84,6 +84,10 @@ export const fields: Translation<typeof en> = {
   'fix.skippedConflict':
     '{count} Zeilen übersprungen, deren gekürzte ID bereits vergeben ist',
   'fix.skippedMissing': '{count} nicht mehr vorhandene Zeilen übersprungen',
+  'fix.textColorLabel': 'Textfarbe von {count} Linien setzen',
+  'fix.written_one': '{count} Wert geändert',
+  'fix.written_other': '{count} Werte geändert',
+  'fix.skippedStale': '{count} seit der Prüfung geänderte Werte übersprungen',
   'bounds.trimLabel': '{services} auf Feed-Beginn kürzen',
   'bounds.extendLabel': '{services} bis Feed-Ende verlängern',
   'bounds.trimRemoveLabel':

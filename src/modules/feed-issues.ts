@@ -46,6 +46,10 @@ import {
   feedBounds,
   trimOrExtendServices,
 } from '../utils/feed-bounds';
+import {
+  applyCleanupValues,
+  type CleanupValuesResult,
+} from '../utils/cleanup-values';
 import { getEntityDisplay, renderOptionLabel } from '../utils/entity-display';
 import { CONFIG } from '../config';
 import { runWhenIdle } from '../utils/run-when-idle';
@@ -199,6 +203,18 @@ function serviceBoundAction(field: 'start_date' | 'end_date'): IssueKindAction {
       );
     },
   };
+}
+
+/** The notification text after a cleanup wrote proposed values. */
+function describeCleanupValues(result: CleanupValuesResult): string {
+  const parts = [t('fix.written', { count: result.written })];
+  if (result.skippedStale > 0) {
+    parts.push(t('fix.skippedStale', { count: result.skippedStale }));
+  }
+  if (result.skippedMissing > 0) {
+    parts.push(t('fix.skippedMissing', { count: result.skippedMissing }));
+  }
+  return parts.join('; ');
 }
 
 /** `${file} rows ${text}`, the shape most labels take. */
@@ -402,6 +418,35 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
                 entities.map((entity) => entity.id),
                 deps.feed,
                 CONFIG.SHAPE_CLEANUP_TOLERANCE_M
+              )
+            ),
+        },
+      ],
+    },
+  },
+  ROUTE_TEXT_CONTRAST: {
+    label: () => t('issues.routeTextContrast'),
+    note: () => t('issues.routeTextContrastNote'),
+    fix: {
+      preview: (entities) =>
+        entities.map((entity) => ({
+          from: formatIssueValue(entity.value),
+          to: entity.cleanup?.after ?? entity.value,
+        })),
+      actions: [
+        {
+          id: 'route-text-color',
+          label: t('issues.setTextColor'),
+          confirm: (entities) =>
+            t('issues.setTextColorConfirm', {
+              routes: t('count.routes', { count: entities.length }),
+            }),
+          run: async (entities, deps) =>
+            describeCleanupValues(
+              await applyCleanupValues(
+                entities,
+                deps.feed,
+                t('fix.textColorLabel', { count: entities.length })
               )
             ),
         },

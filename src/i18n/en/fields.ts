@@ -80,6 +80,10 @@ export const fields = {
   'fix.skippedConflict':
     'skipped {count} rows whose trimmed id is already taken',
   'fix.skippedMissing': 'skipped {count} rows that no longer exist',
+  'fix.textColorLabel': 'Set text color of {count} routes',
+  'fix.written_one': 'Changed {count} value',
+  'fix.written_other': 'Changed {count} values',
+  'fix.skippedStale': 'skipped {count} values changed since the check',
   'bounds.trimLabel': 'Trim {services} to feed start',
   'bounds.extendLabel': 'Extend {services} to feed end',
   'bounds.trimRemoveLabel':
