@@ -15,11 +15,12 @@
  */
 
 import type { ValidationEntity, ValidationResults } from './gtfs-validator';
-import { renderIssueCard } from 'gtfs-zone-web-common/ui/issue-card';
-import type {
-  IssueListRow,
-  IssueSeverity,
+import {
+  severityLabel,
+  type IssueListRow,
+  type IssueSeverity,
 } from 'gtfs-zone-web-common/ui/issue-list';
+import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import type {
   InstanceChange,
   IssueInstance,
@@ -712,13 +713,21 @@ class RowIndex {
   }
 }
 
-// ─── Dangling references ──────────────────────────────────────────────────────
-// The use sites (entity fields, timetable trip properties) ask whether the
-// value they are about to render is one the last validation pass flagged. Keyed
-// two ways: by value for the read-only render, by row for the per-entity note.
+// ─── Issues by row ────────────────────────────────────────────────────────────
+// The use sites ask what the last pass raised on the row or value they are
+// about to render. Keyed two ways: by row (file + key) for the entity pages'
+// issue lines and field markers, by value for the timetable's references.
 
+/** One issue raised on a row, with the group the Check modal opens on. */
+export interface RowIssue {
+  key: string;
+  code: string;
+  severity: IssueGroup['severity'];
+  entity: ValidationEntity;
+}
+
+const issuesByRow = new Map<string, RowIssue[]>();
 const danglingByValue = new Set<string>();
-const danglingByRow = new Map<string, ValidationEntity[]>();
 
 /** Bumped by a publish that changes the set of dangling references. */
 let danglingVersion = 0;
@@ -732,25 +741,41 @@ function valueKey(file: string, field: string, value: string): string {
   return `${file}:${field}:${value}`;
 }
 
-/**
- * Publish the groups the Check modal lists, index the dangling references so
- * the use sites can colour them, and tell the listeners.
- */
-function publishFeedIssues(
-  results: ValidationResults,
-  source?: FeedIssueRowSource
-): void {
+function rowKey(file: string, id: string): string {
+  return `${file}:${id}`;
+}
+
+const SEVERITY_RANK: Record<RowIssue['severity'], number> = {
+  error: 0,
+  warning: 1,
+  cleanup: 2,
+};
+
+/** Index the groups' entities by row and the dangling references by value. */
+function indexRowIssues(groups: IssueGroup[]): void {
   const danglingBefore = new Set(danglingByValue);
   danglingByValue.clear();
-  danglingByRow.clear();
-  for (const message of results.errors) {
-    const entity = message.entity;
-    if (!entity || message.code !== 'INVALID_REFERENCE') {
-      continue;
+  issuesByRow.clear();
+  for (const group of groups) {
+    const key = groupKey(group);
+    for (const entity of group.entities) {
+      const row = rowKey(entity.file, entity.id);
+      const issue: RowIssue = {
+        key,
+        code: group.code,
+        severity: group.severity,
+        entity,
+      };
+      issuesByRow.set(row, [...(issuesByRow.get(row) ?? []), issue]);
+      if (group.code === 'INVALID_REFERENCE') {
+        danglingByValue.add(valueKey(entity.file, entity.field, entity.value));
+      }
     }
-    danglingByValue.add(valueKey(entity.file, entity.field, entity.value));
-    const key = `${entity.file}:${entity.id}`;
-    danglingByRow.set(key, [...(danglingByRow.get(key) ?? []), entity]);
+  }
+  for (const issues of issuesByRow.values()) {
+    issues.sort(
+      (a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]
+    );
   }
   if (
     danglingBefore.size !== danglingByValue.size ||
@@ -758,12 +783,22 @@ function publishFeedIssues(
   ) {
     danglingVersion += 1;
   }
+}
 
+/**
+ * Publish the groups the Check modal lists, index them by row and value so the
+ * use sites can mark them, and tell the listeners.
+ */
+function publishFeedIssues(
+  results: ValidationResults,
+  source?: FeedIssueRowSource
+): void {
   currentGroups = deriveFeedIssueGroups(results);
   groupsByKey.clear();
   for (const group of currentGroups) {
     groupsByKey.set(groupKey(group), group);
   }
+  indexRowIssues(currentGroups);
   publishedSource = source;
   validatedKey = revalidator?.getStalenessKey() ?? null;
   publishCount += 1;
@@ -948,47 +983,143 @@ export function markReferenceResolved(
   value: string
 ): void {
   danglingByValue.delete(valueKey(file, field, value));
-  for (const [key, entities] of danglingByRow) {
-    const kept = entities.filter(
-      (entity) =>
+  for (const [row, issues] of issuesByRow) {
+    const kept = issues.filter(
+      (issue) =>
         !(
-          entity.file === file &&
-          entity.field === field &&
-          entity.value === value
+          issue.code === 'INVALID_REFERENCE' &&
+          issue.entity.file === file &&
+          issue.entity.field === field &&
+          issue.entity.value === value
         )
     );
     if (kept.length === 0) {
-      danglingByRow.delete(key);
-    } else {
-      danglingByRow.set(key, kept);
+      issuesByRow.delete(row);
+    } else if (kept.length !== issues.length) {
+      issuesByRow.set(row, kept);
     }
   }
 }
 
-/** The dangling references on one row, for the note on its own page. */
-export function getRowDanglingRefs(
+/** Every issue the last pass raised on one row, errors first. */
+export function getRowIssues(file: string, recordId: string): RowIssue[] {
+  return issuesByRow.get(rowKey(file, recordId)) ?? [];
+}
+
+/** The issues on one field of one row, errors first. */
+export function getFieldIssues(
   file: string,
-  recordId: string
-): ValidationEntity[] {
-  return danglingByRow.get(`${file}:${recordId}`) ?? [];
+  recordId: string,
+  field: string
+): RowIssue[] {
+  return getRowIssues(file, recordId).filter(
+    (issue) => issue.entity.field === field
+  );
 }
 
 /**
- * The warning note an entity page carries when its own row has a broken
- * reference, so arriving from the Check modal lands on something that
- * explains itself.
+ * What a row's issue lines show, so a page can tell whether a publish changed
+ * them and it needs a redraw.
  */
-export function renderEntityIssueNote(file: string, recordId: string): string {
-  const refs = getRowDanglingRefs(file, recordId);
-  if (refs.length === 0) {
-    return '';
+export function rowIssueSignature(file: string, recordId: string): string {
+  return getRowIssues(file, recordId)
+    .map((issue) => `${issue.key}=${issue.entity.value}`)
+    .join('\n');
+}
+
+/** daisyUI classes per severity: badge, and a field box's border. */
+const SEVERITY_CLASSES: Record<
+  RowIssue['severity'],
+  { badge: string; field: string; line: string }
+> = {
+  error: {
+    badge: 'badge-error',
+    field: 'text-error border-error',
+    line: 'border-error/40 bg-error/10',
+  },
+  warning: {
+    badge: 'badge-warning',
+    field: 'border-warning',
+    line: 'border-warning/40 bg-warning/10',
+  },
+  cleanup: {
+    badge: 'badge-info',
+    field: 'border-info',
+    line: 'border-info/40 bg-info/10',
+  },
+};
+
+/** The attributes the Check link listener opens an issue's group by. */
+function checkLinkAttrs(issue: RowIssue): string {
+  return `data-check-issue="${escapeHtml(issue.key)}" data-check-row="${escapeHtml(issue.entity.id)}"`;
+}
+
+/** One issue line's detail: what is wrong with which field. */
+function rowIssueDetail(issue: RowIssue): string {
+  const { entity } = issue;
+  if (issue.code === 'INVALID_REFERENCE') {
+    return t('issues.danglingRef', {
+      field: entity.field,
+      value: formatIssueValue(entity.value),
+    });
   }
-  return renderIssueCard(
-    t('issues.recordTitle'),
-    refs.map((ref) => ({
-      label: t('issues.danglingRef', { field: ref.field, value: ref.value }),
-      count: 1,
-      note: t('issues.danglingNote'),
-    }))
-  );
+  const kind = issueKind(issue.code);
+  if (kind.detail) {
+    return kind.detail(entity) ?? '';
+  }
+  return entity.field
+    ? `${entity.field}: ${formatIssueValue(entity.value)}`
+    : '';
+}
+
+function rowIssueLabel(issue: RowIssue): string {
+  const group = getFeedIssueGroup(issue.key);
+  return group ? feedIssueGroupLabel(group).label : issue.code;
+}
+
+/**
+ * The issue lines at the top of an entity page: one per issue on its row, each
+ * opening Check on that issue, scoped to the row. Always renders its slot, so
+ * a publish that raises the first issue can tell the page is behind.
+ */
+export function renderRowIssues(file: string, recordId: string): string {
+  const lines = getRowIssues(file, recordId).map((issue) => {
+    const classes = SEVERITY_CLASSES[issue.severity];
+    const detail = rowIssueDetail(issue);
+    return `
+      <button type="button" class="flex w-full items-start gap-2 rounded-box border ${classes.line} px-2 py-1 text-left text-xs hover:brightness-95" ${checkLinkAttrs(issue)}>
+        <span class="badge badge-xs ${classes.badge} mt-0.5 shrink-0">${escapeHtml(severityLabel(issue.severity))}</span>
+        <span class="min-w-0">
+          <span class="block">${escapeHtml(rowIssueLabel(issue))}</span>
+          ${detail ? `<span class="block opacity-70 break-all">${escapeHtml(detail)}</span>` : ''}
+        </span>
+      </button>`;
+  });
+  return `<div class="space-y-1" data-row-issues data-file="${escapeHtml(file)}" data-row="${escapeHtml(recordId)}" data-sig="${escapeHtml(rowIssueSignature(file, recordId))}">${lines.join('')}</div>`;
+}
+
+/**
+ * A field's marker and its box's border classes, from its worst issue; empty
+ * when the field has none. The marker opens Check on that issue.
+ */
+export function fieldIssueMarker(
+  file: string,
+  recordId: string,
+  field: string
+): { marker: string; fieldClass: string } {
+  const issues = getFieldIssues(file, recordId, field);
+  if (issues.length === 0) {
+    return { marker: '', fieldClass: '' };
+  }
+  const worst = issues[0];
+  const classes = SEVERITY_CLASSES[worst.severity];
+  const title = issues
+    .map((issue) =>
+      [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': ')
+    )
+    .join('\n');
+  return {
+    marker: `<button type="button" class="badge badge-xs ${classes.badge} cursor-pointer" data-field-issue-marker ${checkLinkAttrs(worst)} title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">!</button>`,
+    fieldClass: classes.field,
+  };
 }

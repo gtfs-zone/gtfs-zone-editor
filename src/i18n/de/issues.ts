@@ -69,10 +69,7 @@ export const issues: Translation<typeof en> = {
   'issues.unknownFile': '{file} ist keine GTFS-Datei',
   'issues.unknownFileNote':
     'Wird nicht zum Bearbeiten geladen und unverändert exportiert.',
-  'issues.recordTitle': 'Probleme mit diesem Datensatz',
   'issues.danglingRef': '{field} verweist auf „{value}“, das nicht existiert',
-  'issues.danglingNote':
-    'Wählen Sie unten einen vorhandenen Wert oder legen Sie den Datensatz an, auf den verwiesen wird.',
   'issues.gone': 'Dieses Problem ist bereits behoben',
   'issues.confirmTitle': '{label}?',
   'issues.shapesSimplify': 'Shapes mit überflüssigen Punkten',
@@ -103,4 +100,6 @@ export const issues: Translation<typeof en> = {
   'check.warnings_other': '{count} Warnungen',
   'check.open': 'Prüfung öffnen',
   'check.actionFailed': '{label} fehlgeschlagen, siehe Konsole',
+  'check.scopedTo': 'Nur {label}',
+  'check.showAll': 'Alle anzeigen ({count})',
 };

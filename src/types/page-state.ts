@@ -67,6 +67,8 @@ export type PaneModalState = {
     type: T;
     /** Which pane a multi-table modal opens on. */
     table?: string;
+    /** A row the pane is scoped to (Check: one record's instances). */
+    row?: string;
   };
 }[PaneModalType];
 
@@ -88,6 +90,7 @@ export function isModalState(value: unknown): value is ModalState {
   const modal = value as {
     type?: unknown;
     table?: unknown;
+    row?: unknown;
     route_id?: unknown;
     service_id?: unknown;
     direction_id?: unknown;
@@ -117,7 +120,10 @@ export function isModalState(value: unknown): value is ModalState {
   if (modal.table !== undefined && typeof modal.table !== 'string') {
     return false;
   }
-  return Object.keys(modal).every((k) => k === 'type' || k === 'table');
+  if (modal.row !== undefined && typeof modal.row !== 'string') {
+    return false;
+  }
+  return Object.keys(modal).every((k) => ['type', 'table', 'row'].includes(k));
 }
 
 /**

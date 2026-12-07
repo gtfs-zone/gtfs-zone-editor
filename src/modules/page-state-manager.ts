@@ -58,9 +58,11 @@ function parseModalParams(params: URLSearchParams): ModalState | null {
     };
   }
   const table = params.get('modal_table');
+  const row = params.get('modal_row');
   return {
     type: type as PaneModalType,
     ...(table !== null && { table }),
+    ...(row !== null && { row }),
   };
 }
 
@@ -116,8 +118,13 @@ const pageStateCodec: PageStateCodec<PageState> = {
         if (modal.direction_id) {
           params.set('modal_direction', modal.direction_id);
         }
-      } else if (modal.table) {
-        params.set('modal_table', modal.table);
+      } else {
+        if (modal.table) {
+          params.set('modal_table', modal.table);
+        }
+        if (modal.row !== undefined) {
+          params.set('modal_row', modal.row);
+        }
       }
     }
 

@@ -4,7 +4,9 @@
  * Level 1 lists the issue groups by severity (`ui/issue-list`); a click opens
  * level 2, that group's instances (`ui/instance-list`), where the group's
  * actions run on the selected instances only. The open group lives in
- * `modal_table`, so Back/Forward moves between the levels. The modal follows
+ * `modal_table` and an optional row scope in `modal_row` (an entity page's
+ * issue line opens its group on that row only), so Back/Forward moves between
+ * the levels. The modal follows
  * every publish of the issues, so a fix drops its rows and the counts update.
  *
  * Also owns the navbar Check badge (open errors plus warnings).
@@ -35,6 +37,7 @@ import {
   groupKey,
   onFeedIssuesPublished,
   refreshFeedIssuesIfStale,
+  type FeedIssueInstance,
   type IssueGroup,
   type IssueNav,
 } from './feed-issues';
@@ -54,9 +57,37 @@ import { t } from '../i18n/messages';
 
 const BODY_ID = 'check-modal-body';
 
-/** Open the Check modal, on one group's instances when `key` is given. */
-export function openCheck(key?: string): void {
-  void openModal({ type: 'check', ...(key && { table: key }) });
+/**
+ * Open the Check modal, on one group's instances when `key` is given, and on
+ * that group's instances for one row when `row` is too.
+ */
+export function openCheck(key?: string, row?: string): void {
+  void openModal({
+    type: 'check',
+    ...(key && { table: key }),
+    ...(key && row !== undefined && { row }),
+  });
+}
+
+/**
+ * Open Check from the issue lines and field markers the entity pages and the
+ * timetable carry (`data-check-issue`, `data-check-row`).
+ */
+export function initCheckLinks(): void {
+  document.addEventListener('click', (event) => {
+    const link = (event.target as Element).closest<HTMLElement>(
+      '[data-check-issue]'
+    );
+    if (!link?.dataset.checkIssue) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    console.log(
+      `[CheckModal] opening ${link.dataset.checkIssue} for row ${link.dataset.checkRow ?? '(all)'}`
+    );
+    openCheck(link.dataset.checkIssue, link.dataset.checkRow);
+  });
 }
 
 /** Follow an instance's link. Navigating away closes the modal. */
@@ -174,14 +205,18 @@ async function runCheckAction(
 
 /**
  * The Check modal, opened by the modal router on `modal=check`. `initialKey`
- * is the group `modal_table` names, if any.
+ * is the group `modal_table` names, if any, and `initialRow` the row
+ * `modal_row` scopes it to.
  */
 export async function showCheckModal(
   deps: EditableTableDeps,
-  initialKey?: string
+  initialKey?: string,
+  initialRow?: string
 ): Promise<void> {
   /** The group level 2 shows; undefined on level 1. */
   let openKey: string | undefined;
+  /** The row level 2 is scoped to; undefined for the whole group. */
+  let openRow: string | undefined;
   let instanceList: InstanceListHandle | null = null;
   /** Re-reads the open group's instances after a publish (level 2 only). */
   let refreshItems: (() => void) | null = null;
@@ -198,12 +233,27 @@ export async function showCheckModal(
     root.innerHTML = `<div class="flex-1 min-h-0 overflow-y-auto space-y-4">${renderIssueList(rows)}</div>`;
   };
 
-  const renderLevel2 = (root: HTMLElement, group: IssueGroup): void => {
+  const renderLevel2 = (
+    root: HTMLElement,
+    group: IssueGroup,
+    scope: string | undefined
+  ): void => {
     const key = groupKey(group);
     const { label, note } = feedIssueGroupLabel(group);
     const row = feedIssueListRow(group);
-    let items = feedIssueInstances(group);
-    root.innerHTML = '<div class="flex-1 min-h-0" data-check-instances></div>';
+    const inScope = (all: FeedIssueInstance[]): FeedIssueInstance[] =>
+      scope === undefined
+        ? all
+        : all.filter((item) => item.entity?.id === scope);
+    let items = inScope(feedIssueInstances(group));
+    const scopeBar =
+      scope === undefined
+        ? ''
+        : `<div class="flex items-center justify-between gap-2 rounded-box bg-base-200 px-3 py-1.5 text-sm">
+            <span class="truncate">${escapeHtml(t('check.scopedTo', { label: items[0]?.instance.label ?? scope }))}</span>
+            <button type="button" class="btn btn-xs btn-ghost shrink-0" data-check-show-all>${escapeHtml(t('check.showAll', { count: group.count }))}</button>
+          </div>`;
+    root.innerHTML = `<div class="flex flex-col flex-1 min-h-0 gap-2">${scopeBar}<div class="flex-1 min-h-0" data-check-instances></div></div>`;
     instanceList = mountInstanceList(
       root.querySelector<HTMLElement>('[data-check-instances]')!,
       {
@@ -232,13 +282,13 @@ export async function showCheckModal(
     // Re-labels the open list from each publish, keeping the selection.
     refreshItems = () => {
       const fresh = getFeedIssueGroup(key);
-      items = fresh ? feedIssueInstances(fresh) : [];
+      items = fresh ? inScope(feedIssueInstances(fresh)) : [];
       instanceList?.setInstances(items.map((item) => item.instance));
     };
   };
 
-  /** Draws the level `key` names, from the last published issues. */
-  const show = (key: string | undefined): void => {
+  /** Draws the level `key` and `row` name, from the last published issues. */
+  const show = (key: string | undefined, row: string | undefined): void => {
     const root = body();
     if (!root) {
       return;
@@ -250,16 +300,22 @@ export async function showCheckModal(
       console.warn(`[CheckModal] no issue ${key}, showing the list`);
     }
     openKey = group ? key : undefined;
-    console.log(`[CheckModal] showing ${openKey ?? 'the issue list'}`);
+    openRow = group ? row : undefined;
+    console.log(
+      `[CheckModal] showing ${openKey ?? 'the issue list'}${openRow === undefined ? '' : ` for row ${openRow}`}`
+    );
     if (group) {
-      renderLevel2(root, group);
+      renderLevel2(root, group, openRow);
     } else {
       renderLevel1(root);
     }
   };
 
   /** Waits for a pass that describes the feed as it is, then draws. */
-  const showWhenCurrent = async (key: string | undefined): Promise<void> => {
+  const showWhenCurrent = async (
+    key: string | undefined,
+    row: string | undefined
+  ): Promise<void> => {
     const root = body();
     if (root && feedIssuesNeedRefresh()) {
       dropInstanceList();
@@ -269,13 +325,16 @@ export async function showCheckModal(
     do {
       await refreshFeedIssuesIfStale();
     } while (body() && feedIssuesNeedRefresh());
-    show(key);
+    show(key, row);
   };
 
   const onNavigate = (event: NavigationEvent<PageState>): void => {
     const modal = event.to.modal;
-    if (modal?.type === 'check' && modal.table !== openKey) {
-      show(modal.table);
+    if (
+      modal?.type === 'check' &&
+      (modal.table !== openKey || modal.row !== openRow)
+    ) {
+      show(modal.table, modal.row);
     }
   };
 
@@ -291,11 +350,14 @@ export async function showCheckModal(
   };
 
   const onClick = (event: Event): void => {
-    const row = (event.target as Element).closest<HTMLElement>(
-      '[data-issue-open]'
-    );
+    const target = event.target as Element;
+    const row = target.closest<HTMLElement>('[data-issue-open]');
     if (row?.dataset.issueOpen) {
       openCheck(row.dataset.issueOpen);
+      return;
+    }
+    if (target.closest('[data-check-show-all]') && openKey !== undefined) {
+      openCheck(openKey);
     }
   };
 
@@ -311,7 +373,7 @@ export async function showCheckModal(
       actions: [{ label: t('common.close'), onClick: () => {} }],
       onMount: () => {
         body()?.addEventListener('click', onClick);
-        void showWhenCurrent(initialKey).catch((error: unknown) => {
+        void showWhenCurrent(initialKey, initialRow).catch((error: unknown) => {
           console.error('[CheckModal] check failed:', error);
           const root = body();
           if (root) {

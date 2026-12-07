@@ -14,6 +14,8 @@ import {
 import { searchPlaces } from 'gtfs-zone-web-common/map/place-search';
 import { GTFSValidator } from './modules/gtfs-validator';
 import {
+  onFeedIssuesPublished,
+  rowIssueSignature,
   scheduleFeedIssuePass,
   setFeedIssueRevalidator,
 } from './modules/feed-issues';
@@ -69,6 +71,7 @@ import {
 import { showCalendarModal } from './modules/calendar-modal';
 import {
   initCheckBadge,
+  initCheckLinks,
   openCheck,
   showCheckModal,
 } from './modules/check-modal';
@@ -466,6 +469,25 @@ export class GTFSEditor {
         .getElementById('check-btn')
         ?.addEventListener('click', () => openCheck());
       initCheckBadge();
+      initCheckLinks();
+      // An entity page's issue lines and field markers come from the last
+      // pass, which lands after the edit's own redraw: redraw again when a
+      // pass changes what the open page's row shows.
+      onFeedIssuesPublished(() => {
+        const behind = [
+          ...document.querySelectorAll<HTMLElement>('[data-row-issues]'),
+        ].some(
+          (slot) =>
+            slot.dataset.sig !==
+            rowIssueSignature(slot.dataset.file ?? '', slot.dataset.row ?? '')
+        );
+        if (behind) {
+          console.log('[GTFSEditor] row issues changed, redrawing the page');
+          this.refreshBrowse().catch((err: unknown) =>
+            console.error('[GTFSEditor] redraw after issues failed:', err)
+          );
+        }
+      });
 
       // Wire up guide modal
       setHelpPages(HELP_PAGES, HELP_GROUP_ORDER);
@@ -830,7 +852,7 @@ export class GTFSEditor {
     );
 
     router.register('check', (modal) =>
-      showCheckModal({ feed: this.feed }, modal.table)
+      showCheckModal({ feed: this.feed }, modal.table, modal.row)
     );
 
     this.pageStateManager.addNavigationHandler((event) => {

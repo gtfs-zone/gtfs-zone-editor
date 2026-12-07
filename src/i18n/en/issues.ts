@@ -62,10 +62,7 @@ export const issues = {
   'issues.frequencyEnd': 'whose end_time lands on a departure',
   'issues.unknownFile': '{file} is not a GTFS file',
   'issues.unknownFileNote': 'Not loaded for editing; exported unchanged.',
-  'issues.recordTitle': 'Issues with this record',
   'issues.danglingRef': "{field} refers to '{value}', which does not exist",
-  'issues.danglingNote':
-    'Pick an existing value below, or create the record it refers to.',
   'issues.gone': 'This issue is already gone',
   'issues.confirmTitle': '{label}?',
   'issues.shapesSimplify': 'Shapes with redundant points',
@@ -96,4 +93,6 @@ export const issues = {
   'check.warnings_other': '{count} warnings',
   'check.open': 'Open Check',
   'check.actionFailed': '{label} failed, see the console',
+  'check.scopedTo': 'Only {label}',
+  'check.showAll': 'Show all ({count})',
 } as const;

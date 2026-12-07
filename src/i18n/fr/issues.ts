@@ -71,11 +71,8 @@ export const issues: Translation<typeof en> = {
   'issues.frequencyEnd': 'dont end_time tombe sur un départ',
   'issues.unknownFile': "{file} n'est pas un fichier GTFS",
   'issues.unknownFileNote': "Non chargé pour l'édition ; exporté tel quel.",
-  'issues.recordTitle': 'Problèmes de cet enregistrement',
   'issues.danglingRef':
     "{field} fait référence à « {value} », qui n'existe pas",
-  'issues.danglingNote':
-    "Choisissez une valeur existante ci-dessous, ou créez l'enregistrement auquel elle fait référence.",
   'issues.gone': 'Ce problème a déjà disparu',
   'issues.confirmTitle': '{label} ?',
   'issues.shapesSimplify': 'Tracés avec des points superflus',
@@ -106,4 +103,6 @@ export const issues: Translation<typeof en> = {
   'check.warnings_other': '{count} avertissements',
   'check.open': 'Ouvrir la vérification',
   'check.actionFailed': '{label} a échoué, voir la console',
+  'check.scopedTo': 'Uniquement {label}',
+  'check.showAll': 'Tout afficher ({count})',
 };

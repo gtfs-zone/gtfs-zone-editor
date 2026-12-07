@@ -20,10 +20,11 @@ import {
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { isOutsideTopModal } from 'gtfs-zone-web-common/ui/modal-utils';
 import {
+  fieldIssueMarker,
   formatIssueValue,
-  isDanglingReference,
+  getFieldIssues,
   markReferenceResolved,
-  renderEntityIssueNote,
+  renderRowIssues,
 } from '../modules/feed-issues';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { renderPickerTrigger, setPickerTriggerContent } from './picker-trigger';
@@ -276,8 +277,16 @@ export async function renderInlineEditableField(
     config.value === undefined || config.value === null
       ? ''
       : String(config.value);
-  const label = renderFieldLabel(config);
   const draft = config.draftId !== undefined;
+  // A field the last validation pass raised an issue on carries a marker
+  // beside its label that opens Check, and a border in the issue's colour.
+  const { marker, fieldClass } =
+    draft || config.recordId === undefined
+      ? { marker: '', fieldClass: '' }
+      : fieldIssueMarker(config.tableName ?? '', config.recordId, config.field);
+  const label = marker
+    ? `<div class="flex items-center gap-1">${renderFieldLabel(config)}${marker}</div>`
+    : renderFieldLabel(config);
 
   if (!spec || (!draft && (config.readonly || config.recordId === undefined))) {
     const trigger = renderIdTrigger(config, raw);
@@ -295,17 +304,10 @@ export async function renderInlineEditableField(
   const text = displayText(config, spec, foreignLabel);
   const placeholder = config.placeholder ?? '-';
 
-  // A reference the last validation pass could not resolve reads as an error,
-  // but stays editable: clicking it opens the picker that repoints it.
-  const dangling =
-    !draft && isDanglingReference(config.tableName ?? '', config.field, raw);
-  const danglingClass = dangling ? ' text-error border-error' : '';
-  const danglingTitle = dangling
-    ? ` title="${escapeHtml(`No record with ${config.field} ${formatIssueValue(raw)} exists`)}"`
-    : '';
-
-  const boxClass = `${FIELD_CLASS}${danglingClass} ${FIELD_BOX_CLASS}`;
-  const attrs = `${danglingTitle}
+  // A field with an issue stays editable: a dangling reference opens the
+  // picker that repoints it.
+  const boxClass = `${FIELD_CLASS}${fieldClass ? ` ${fieldClass}` : ''} ${FIELD_BOX_CLASS}`;
+  const attrs = `
         tabindex="0"
         role="button"
         data-table="${escapeHtml(config.tableName ?? '')}"
@@ -402,8 +404,9 @@ export async function renderInlineEntityFields(
     }
   }
 
-  const note = renderEntityIssueNote(tableName, recordId);
-  return `<div class="space-y-3">${note}${fieldsHtml.join('')}</div>`;
+  const issues =
+    draftId === undefined ? renderRowIssues(tableName, recordId) : '';
+  return `<div class="space-y-3">${issues}${fieldsHtml.join('')}</div>`;
 }
 
 // ─── Editing ──────────────────────────────────────────────────────────────────
@@ -684,10 +687,21 @@ async function commit(
   }
 
   // The old value was the broken one, so the row is no longer dangling on this
-  // field. Drop the red now rather than waiting for the next validation pass.
+  // field. Drop its marker now rather than waiting for the next validation
+  // pass; other issues on the field stay until that pass.
   markReferenceResolved(table, field, String(before));
-  span.classList.remove('text-error', 'border-error');
-  span.removeAttribute('title');
+  if (getFieldIssues(table, recordId, field).length === 0) {
+    span.classList.remove(
+      'text-error',
+      'border-error',
+      'border-warning',
+      'border-info'
+    );
+    span
+      .closest('fieldset')
+      ?.querySelector('[data-field-issue-marker]')
+      ?.remove();
+  }
 
   const store = specStoreName(table);
   console.log(`[InlineField] update ${store} ${recordId}.${field}`);
