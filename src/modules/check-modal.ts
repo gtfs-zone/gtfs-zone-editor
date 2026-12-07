@@ -74,20 +74,26 @@ export function openCheck(key?: string, row?: string): void {
  * timetable carry (`data-check-issue`, `data-check-row`).
  */
 export function initCheckLinks(): void {
-  document.addEventListener('click', (event) => {
-    const link = (event.target as Element).closest<HTMLElement>(
-      '[data-check-issue]'
-    );
-    if (!link?.dataset.checkIssue) {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    console.log(
-      `[CheckModal] opening ${link.dataset.checkIssue} for row ${link.dataset.checkRow ?? '(all)'}`
-    );
-    openCheck(link.dataset.checkIssue, link.dataset.checkRow);
-  });
+  document.addEventListener(
+    'click',
+    (event) => {
+      const link = (event.target as Element).closest<HTMLElement>(
+        '[data-check-issue]'
+      );
+      if (!link?.dataset.checkIssue) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      console.log(
+        `[CheckModal] opening ${link.dataset.checkIssue} for row ${link.dataset.checkRow ?? '(all)'}`
+      );
+      openCheck(link.dataset.checkIssue, link.dataset.checkRow);
+      // Capture phase, so a host's own click handler (a timetable cell, a field
+      // box) does not also act on the marker.
+    },
+    true
+  );
 }
 
 /** Follow an instance's link. Navigating away closes the modal. */

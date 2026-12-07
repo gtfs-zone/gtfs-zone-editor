@@ -19,7 +19,8 @@ import {
   renderStopTimeFieldIcon,
 } from './stop-time-icons';
 import { FieldPresence, stopTimeFieldPresence } from '../utils/flex-rules';
-import { formatIssueValue, isDanglingReference } from './feed-issues';
+import { fieldIssueMarker, rowIssueMarker } from './feed-issues';
+import { generateCompositeKeyFromRecord } from '../utils/gtfs-primary-keys';
 import { tooltipContentAttr } from 'gtfs-zone-web-common/ui/field-label';
 import { renderPickerTrigger } from '../utils/picker-trigger';
 import {
@@ -93,6 +94,14 @@ const EXPLICIT_SIZE_CLASS = 'text-xs h-6 leading-6';
 export type TimeOrderWarnings = ReadonlyMap<string, string>;
 
 const ORDERED_TIME_FIELDS = ['arrival_time', 'departure_time'] as const;
+
+/** A stop_time's primary key, as the validator keys its issues. */
+function stopTimeKey(trip_id: string, stop_sequence: string): string {
+  return generateCompositeKeyFromRecord('stop_times', {
+    trip_id,
+    stop_sequence,
+  });
+}
 
 function orderWarningKey(stopIndex: number, field: string): string {
   return `${stopIndex}:${field}`;
@@ -458,7 +467,13 @@ export class TimetableCellRenderer {
         ${tooltipContentAttr(escapeHtml(otherSet ? t('tt.moreFieldsSet') : t('tt.moreFields')))}
       >${renderMoreFieldsIcon()}</button>`;
 
-    return `<div class="order-3 flex items-center justify-center gap-0.5 h-4">${icons}${marker}</div>`;
+    // Any issue on this stop_time, on any field, opens Check on it.
+    const issueMarker = rowIssueMarker(
+      'stop_times.txt',
+      stopTimeKey(params.trip_id, stopSequence)
+    ).marker;
+
+    return `<div class="order-3 flex items-center justify-center gap-0.5 h-4">${icons}${marker}${issueMarker}</div>`;
   }
 
   /** One field's sub-row: a display span the click handler swaps for an editor. */
@@ -505,9 +520,13 @@ export class TimetableCellRenderer {
     // an existing record, and there is nothing to address it to without one.
     const editable = (record !== null || kind === 'time') && !forbiddenEmpty;
 
-    const dangling =
-      kind === 'booking_rule' &&
-      isDanglingReference('stop_times.txt', field, value);
+    const issues = record
+      ? fieldIssueMarker(
+          'stop_times.txt',
+          stopTimeKey(trip_id, stopSequence),
+          field
+        )
+      : undefined;
 
     const titleParts = [field];
     if (kind === 'time' && value && frequencyOrigin) {
@@ -522,10 +541,8 @@ export class TimetableCellRenderer {
     if (presence?.reason) {
       titleParts.push(presence.reason);
     }
-    if (dangling) {
-      titleParts.push(
-        t('tt.noRecord', { field, value: formatIssueValue(value) })
-      );
+    if (issues) {
+      titleParts.push(...issues.titles);
     }
     if (!editable && !forbiddenEmpty) {
       titleParts.push(t('tt.noStopTimeYet'));
@@ -542,11 +559,12 @@ export class TimetableCellRenderer {
     const classes = [
       `${inGrid ? 'time-span' : 'stop-time-popover-field'} field-tooltip-trigger font-mono ${sizeClass} rounded px-1 ${isPicker ? 'w-full align-top' : 'block truncate'}`,
       kind === 'time' && isWindowed ? 'text-info' : '',
-      // A forbidden value and a dangling reference read the same way: an error
-      // that is still editable, exactly as renderPropertyCell shows one.
-      (presence?.state === 'forbidden' && value !== '') || dangling
+      // A forbidden value reads as an error that is still editable, and a
+      // value with a validation issue in its colour, as renderPropertyCell
+      // shows them.
+      presence?.state === 'forbidden' && value !== ''
         ? 'text-error font-semibold'
-        : '',
+        : (issues?.textClass ?? ''),
       earlierThan ? 'text-error font-semibold bg-error/10' : '',
       presence?.state === 'required' ? 'text-warning' : '',
       forbiddenEmpty

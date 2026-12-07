@@ -714,9 +714,8 @@ class RowIndex {
 }
 
 // ─── Issues by row ────────────────────────────────────────────────────────────
-// The use sites ask what the last pass raised on the row or value they are
-// about to render. Keyed two ways: by row (file + key) for the entity pages'
-// issue lines and field markers, by value for the timetable's references.
+// The use sites (entity pages, the timetable) ask what the last pass raised
+// on the row they are about to render, by file and primary key.
 
 /** One issue raised on a row, with the group the Check modal opens on. */
 export interface RowIssue {
@@ -727,18 +726,18 @@ export interface RowIssue {
 }
 
 const issuesByRow = new Map<string, RowIssue[]>();
-const danglingByValue = new Set<string>();
 
-/** Bumped by a publish that changes the set of dangling references. */
-let danglingVersion = 0;
+/** The timetable's files: a publish that changes their issues redraws it. */
+const TIMETABLE_FILES = new Set(['trips.txt', 'stop_times.txt']);
 
-/** Moves when a publish changes which references are dangling. */
-export function getDanglingVersion(): number {
-  return danglingVersion;
-}
+let timetableIssueSig = '';
 
-function valueKey(file: string, field: string, value: string): string {
-  return `${file}:${field}:${value}`;
+/** Bumped by a publish that changes the issues on trips or stop_times rows. */
+let timetableIssuesVersion = 0;
+
+/** Moves when a publish changes the issues the timetable marks. */
+export function getTimetableIssuesVersion(): number {
+  return timetableIssuesVersion;
 }
 
 function rowKey(file: string, id: string): string {
@@ -751,11 +750,10 @@ const SEVERITY_RANK: Record<RowIssue['severity'], number> = {
   cleanup: 2,
 };
 
-/** Index the groups' entities by row and the dangling references by value. */
+/** Index the groups' entities by row. */
 function indexRowIssues(groups: IssueGroup[]): void {
-  const danglingBefore = new Set(danglingByValue);
-  danglingByValue.clear();
   issuesByRow.clear();
+  const timetableParts: string[] = [];
   for (const group of groups) {
     const key = groupKey(group);
     for (const entity of group.entities) {
@@ -767,8 +765,8 @@ function indexRowIssues(groups: IssueGroup[]): void {
         entity,
       };
       issuesByRow.set(row, [...(issuesByRow.get(row) ?? []), issue]);
-      if (group.code === 'INVALID_REFERENCE') {
-        danglingByValue.add(valueKey(entity.file, entity.field, entity.value));
+      if (TIMETABLE_FILES.has(entity.file)) {
+        timetableParts.push(`${key}|${entity.id}|${entity.value}`);
       }
     }
   }
@@ -777,17 +775,16 @@ function indexRowIssues(groups: IssueGroup[]): void {
       (a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]
     );
   }
-  if (
-    danglingBefore.size !== danglingByValue.size ||
-    [...danglingByValue].some((key) => !danglingBefore.has(key))
-  ) {
-    danglingVersion += 1;
+  const sig = timetableParts.join('\n');
+  if (sig !== timetableIssueSig) {
+    timetableIssueSig = sig;
+    timetableIssuesVersion += 1;
   }
 }
 
 /**
- * Publish the groups the Check modal lists, index them by row and value so the
- * use sites can mark them, and tell the listeners.
+ * Publish the groups the Check modal lists, index them by row so the use
+ * sites can mark them, and tell the listeners.
  */
 function publishFeedIssues(
   results: ValidationResults,
@@ -965,14 +962,6 @@ export async function waitForCurrentFeedIssues(
   }
 }
 
-export function isDanglingReference(
-  file: string,
-  field: string,
-  value: string
-): boolean {
-  return value !== '' && danglingByValue.has(valueKey(file, field, value));
-}
-
 /**
  * Drop a reference from the index once it has been repointed, so the use site
  * stops showing it as broken without waiting for the next validation pass.
@@ -982,7 +971,6 @@ export function markReferenceResolved(
   field: string,
   value: string
 ): void {
-  danglingByValue.delete(valueKey(file, field, value));
   for (const [row, issues] of issuesByRow) {
     const kept = issues.filter(
       (issue) =>
@@ -1030,21 +1018,24 @@ export function rowIssueSignature(file: string, recordId: string): string {
 /** daisyUI classes per severity: badge, and a field box's border. */
 const SEVERITY_CLASSES: Record<
   RowIssue['severity'],
-  { badge: string; field: string; line: string }
+  { badge: string; field: string; text: string; line: string }
 > = {
   error: {
     badge: 'badge-error',
     field: 'text-error border-error',
+    text: 'text-error font-semibold',
     line: 'border-error/40 bg-error/10',
   },
   warning: {
     badge: 'badge-warning',
     field: 'border-warning',
+    text: 'text-warning font-semibold',
     line: 'border-warning/40 bg-warning/10',
   },
   cleanup: {
     badge: 'badge-info',
     field: 'border-info',
+    text: 'text-info',
     line: 'border-info/40 bg-info/10',
   },
 };
@@ -1098,28 +1089,46 @@ export function renderRowIssues(file: string, recordId: string): string {
   return `<div class="space-y-1" data-row-issues data-file="${escapeHtml(file)}" data-row="${escapeHtml(recordId)}" data-sig="${escapeHtml(rowIssueSignature(file, recordId))}">${lines.join('')}</div>`;
 }
 
-/**
- * A field's marker and its box's border classes, from its worst issue; empty
- * when the field has none. The marker opens Check on that issue.
- */
+/** How a field or row with issues is marked; all empty without issues. */
+export interface IssueMarking {
+  /** A badge button opening Check on the worst issue. */
+  marker: string;
+  /** Border and text classes for an entity page's field box. */
+  fieldClass: string;
+  /** Text classes for a timetable value. */
+  textClass: string;
+  /** One line per issue: its label and detail. */
+  titles: string[];
+}
+
+function markIssues(issues: RowIssue[]): IssueMarking {
+  if (issues.length === 0) {
+    return { marker: '', fieldClass: '', textClass: '', titles: [] };
+  }
+  const worst = issues[0];
+  const classes = SEVERITY_CLASSES[worst.severity];
+  const titles = issues.map((issue) =>
+    [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': ')
+  );
+  const title = escapeHtml(titles.join('\n'));
+  return {
+    marker: `<button type="button" tabindex="-1" class="badge badge-xs ${classes.badge} cursor-pointer" data-field-issue-marker ${checkLinkAttrs(worst)} title="${title}" aria-label="${title}">!</button>`,
+    fieldClass: classes.field,
+    textClass: classes.text,
+    titles,
+  };
+}
+
+/** A field's marking, from its worst issue. */
 export function fieldIssueMarker(
   file: string,
   recordId: string,
   field: string
-): { marker: string; fieldClass: string } {
-  const issues = getFieldIssues(file, recordId, field);
-  if (issues.length === 0) {
-    return { marker: '', fieldClass: '' };
-  }
-  const worst = issues[0];
-  const classes = SEVERITY_CLASSES[worst.severity];
-  const title = issues
-    .map((issue) =>
-      [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': ')
-    )
-    .join('\n');
-  return {
-    marker: `<button type="button" class="badge badge-xs ${classes.badge} cursor-pointer" data-field-issue-marker ${checkLinkAttrs(worst)} title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">!</button>`,
-    fieldClass: classes.field,
-  };
+): IssueMarking {
+  return markIssues(getFieldIssues(file, recordId, field));
+}
+
+/** A whole row's marking, from its worst issue on any field. */
+export function rowIssueMarker(file: string, recordId: string): IssueMarking {
+  return markIssues(getRowIssues(file, recordId));
 }

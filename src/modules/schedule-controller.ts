@@ -9,8 +9,9 @@ import type { StopTimeRef } from 'gtfs-zone-web-common/gtfs/types';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import {
   formatIssueValue,
+  getFieldIssues,
   markReferenceResolved,
-  getDanglingVersion,
+  getTimetableIssuesVersion,
   onFeedIssuesPublished,
 } from './feed-issues';
 import type { EditorFeed } from '../feed/editor-feed';
@@ -103,6 +104,24 @@ const VIEW_MODE_STORAGE_KEY = 'timetable-view-mode';
 
 /** The compact popover, a child of the timetable modal so its clicks count. */
 const POPOVER_CLASS = 'stop-time-popover';
+
+/**
+ * Drop a repointed shape_id's issue styling and marker, unless the field still
+ * has other issues, which stay until the next validation pass.
+ */
+function clearResolvedShapeMarker(span: HTMLElement, tripId: string): void {
+  if (getFieldIssues('trips.txt', tripId, 'shape_id').length > 0) {
+    return;
+  }
+  span.classList.remove(
+    'text-error',
+    'text-warning',
+    'text-info',
+    'font-semibold'
+  );
+  span.removeAttribute('title');
+  span.parentElement?.querySelector('[data-field-issue-marker]')?.remove();
+}
 
 function readViewMode(): TimetableViewMode {
   try {
@@ -269,19 +288,19 @@ export class ScheduleController {
     // refresh, so the caches are clear by the time that refresh re-renders.
     feed.onEdit(() => this.invalidateCaches());
 
-    // The dangling-reference styling (e.g. a red shape_id) comes from the last
-    // validation pass, which lands after the edit that caused it. Redraw an
-    // open timetable only when a pass changes which references dangle.
-    let seenDangling = getDanglingVersion();
+    // The issue markers (e.g. a red shape_id) come from the last validation
+    // pass, which lands after the edit that caused it. Redraw an open
+    // timetable only when a pass changes the issues on trips or stop_times.
+    let seenIssues = getTimetableIssuesVersion();
     onFeedIssuesPublished(() => {
-      const version = getDanglingVersion();
-      if (version === seenDangling) {
+      const version = getTimetableIssuesVersion();
+      if (version === seenIssues) {
         return;
       }
-      seenDangling = version;
+      seenIssues = version;
       if (document.getElementById('schedule-view') && this.currentRouteId) {
         console.log(
-          '[ScheduleController] dangling references changed, redrawing timetable'
+          '[ScheduleController] timetable issues changed, redrawing timetable'
         );
         void this.refreshCurrentTimetable();
       }
@@ -1838,8 +1857,7 @@ export class ScheduleController {
       // The old value was the broken one, so drop the red without waiting for
       // the next validation pass.
       markReferenceResolved('trips.txt', 'shape_id', currentValue);
-      span.classList.remove('text-error', 'font-semibold');
-      span.removeAttribute('title');
+      clearResolvedShapeMarker(span, tripId);
       void this.updateTripProperty(tripId, 'shape_id', picked);
     }
   }
@@ -1875,8 +1893,7 @@ export class ScheduleController {
       setPickerTriggerContent(span, escapeHtml(shapeId) || '-');
       span.dataset.value = shapeId;
       markReferenceResolved('trips.txt', 'shape_id', currentShapeId);
-      span.classList.remove('text-error', 'font-semibold');
-      span.removeAttribute('title');
+      clearResolvedShapeMarker(span, tripId);
     }
 
     const uploadBtn = document.querySelector(
