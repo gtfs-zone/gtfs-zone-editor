@@ -63,6 +63,17 @@ export const help = {
     'Import that GPX file here in the Shapes manager. The same button also takes a GTFS feed, to copy one shape out of an existing feed.',
   'help.shapes.link': 'Link the shape',
   'help.shapes.linkText': 'Link the imported shape to your trips.',
+  'help.shapes.editLede':
+    'To redraw a shape that already exists, open its shape page.',
+  'help.shapes.find': 'Find the shape',
+  'help.shapes.findText':
+    'Every shape is listed on the feed page, and each route page lists the shapes its trips use. Search finds them by id too.',
+  'help.shapes.sequences': 'Pick a stop sequence',
+  'help.shapes.sequencesText':
+    'The shape page groups its trips by the stops they make. Click "Edit in BRouter" on a group to route those stops, then export the path as GPX.',
+  'help.shapes.replace': 'Replace from GPX',
+  'help.shapes.replaceText':
+    'Back on the shape page, "Replace from GPX" swaps in the new points. Every trip using the shape follows the new line, and Undo puts the old one back.',
   'help.fares.label': 'Fares',
   'help.fares.title': 'How to specify fares in your GTFS feed',
   'help.fares.lede':

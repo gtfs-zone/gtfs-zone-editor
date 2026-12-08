@@ -73,6 +73,17 @@ export const help: Translation<typeof en> = {
   'help.shapes.link': 'Den Linienverlauf verknüpfen',
   'help.shapes.linkText':
     'Verknüpfen Sie den importierten Linienverlauf mit Ihren Fahrten.',
+  'help.shapes.editLede':
+    'Um einen bestehenden Linienverlauf neu zu zeichnen, öffnen Sie seine Seite.',
+  'help.shapes.find': 'Den Linienverlauf finden',
+  'help.shapes.findText':
+    'Alle Linienverläufe stehen auf der Feed-Seite, und jede Linienseite listet die Verläufe ihrer Fahrten. Die Suche findet sie auch über ihre ID.',
+  'help.shapes.sequences': 'Eine Haltestellenfolge wählen',
+  'help.shapes.sequencesText':
+    'Die Seite des Linienverlaufs gruppiert seine Fahrten nach den bedienten Haltestellen. Klicken Sie bei einer Gruppe auf „In BRouter bearbeiten“, um diese Haltestellen zu verbinden, und exportieren Sie den Weg dann als GPX.',
+  'help.shapes.replace': 'Aus GPX ersetzen',
+  'help.shapes.replaceText':
+    'Zurück auf der Seite des Linienverlaufs setzt „Aus GPX ersetzen“ die neuen Punkte ein. Alle Fahrten mit diesem Verlauf folgen der neuen Linie, und Rückgängig stellt die alte wieder her.',
   'help.fares.label': 'Tarife',
   'help.fares.title': 'Tarife in Ihrem GTFS-Feed angeben',
   'help.fares.lede':

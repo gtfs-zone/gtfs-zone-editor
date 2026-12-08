@@ -232,6 +232,24 @@ const shapesPage: HelpPage = {
           description: t('help.shapes.linkText'),
         },
       ]),
+      lede(t('help.shapes.editLede')),
+      glyphList([
+        {
+          icon: ICON_ROUTE,
+          term: t('help.shapes.find'),
+          description: t('help.shapes.findText'),
+        },
+        {
+          icon: ICON_WAYPOINTS,
+          term: t('help.shapes.sequences'),
+          description: t('help.shapes.sequencesText'),
+        },
+        {
+          icon: ICON_LOAD,
+          term: t('help.shapes.replace'),
+          description: t('help.shapes.replaceText'),
+        },
+      ]),
       lede(specReference([['shapes.txt', t('help.spec.shapes')]])),
       footnote(t('help.revisit')),
     ].join(''),
