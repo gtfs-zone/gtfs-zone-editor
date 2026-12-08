@@ -66,6 +66,8 @@ export const views = {
   'view.zoneNoStopTimes': 'No stop_times reference this zone.',
   'view.groupNotFound': 'Location group not found.',
   'view.locationGroup': 'Location group',
+  'view.shape': 'Shape',
+  'view.shapeNotFound': 'Shape not found.',
   'view.memberStops': 'Member stops',
   'view.addMember': '+ Add stop...',
   'view.groupRoutes': 'Routes serving this group',

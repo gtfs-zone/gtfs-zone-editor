@@ -72,6 +72,8 @@ export const views: Translation<typeof en> = {
   'view.zoneNoStopTimes': 'Keine stop_times verweisen auf diese Zone.',
   'view.groupNotFound': 'Ortsgruppe nicht gefunden.',
   'view.locationGroup': 'Ortsgruppe',
+  'view.shape': 'Linienverlauf',
+  'view.shapeNotFound': 'Linienverlauf nicht gefunden.',
   'view.memberStops': 'Zugehörige Haltestellen',
   'view.addMember': '+ Haltestelle hinzufügen...',
   'view.groupRoutes': 'Linien, die diese Gruppe bedienen',

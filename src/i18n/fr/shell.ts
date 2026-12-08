@@ -54,6 +54,7 @@ export const shell: Translation<typeof en> = {
   'crumb.pathway': 'Cheminement',
   'crumb.zone': 'Zone',
   'crumb.locationGroup': "Groupe d'emplacements",
+  'crumb.shape': 'Tracé',
   'history.secondsAgo': 'il y a {n} s',
   'history.minutesAgo': 'il y a {n} min',
   'history.hoursAgo': 'il y a {n} h',

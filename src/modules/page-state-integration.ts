@@ -48,6 +48,10 @@ export function initializePageStateWithGTFS(
         return getZoneFeature(feed, state.location_id) !== null;
       case 'location_group':
         return feed.byKey('location_groups', state.location_group_id) !== null;
+      case 'shape':
+        return (
+          (await feed.findOne('shapes', 'shape_id', state.shape_id)) !== null
+        );
       default:
         return true;
     }

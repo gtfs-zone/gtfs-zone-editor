@@ -63,4 +63,6 @@ export const map = {
   'search.agencies': 'Agencies',
   'search.zones': 'Zones',
   'search.locationGroups': 'Location groups',
+  'search.shapes': 'Shapes',
+  'search.shapeTerms': 'shape',
 } as const;

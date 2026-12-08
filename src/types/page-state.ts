@@ -22,7 +22,8 @@ export type PageLocation =
   | { type: 'service'; service_id: string }
   | { type: 'pathway'; pathway_id: string }
   | { type: 'zone'; location_id: string }
-  | { type: 'location_group'; location_group_id: string };
+  | { type: 'location_group'; location_group_id: string }
+  | { type: 'shape'; shape_id: string };
 
 /**
  * The content modals that live in the URL hash, with `table` naming the pane
@@ -203,6 +204,14 @@ export function isPageState(value: unknown): value is PageState {
       return (
         Object.keys(state).length === 2 &&
         typeof groupState.location_group_id === 'string'
+      );
+    }
+
+    case 'shape': {
+      const shapeState = state as { type: string; shape_id?: string };
+      return (
+        Object.keys(state).length === 2 &&
+        typeof shapeState.shape_id === 'string'
       );
     }
 

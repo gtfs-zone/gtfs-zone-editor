@@ -31,6 +31,7 @@ import {
   LocationGroupViewController,
   LocationGroupViewDependencies,
 } from './location-group-view-controller';
+import { ShapeViewController } from './shape-view-controller';
 import {
   installInlineEditableFields,
   renderInlineEntityFields,
@@ -200,6 +201,7 @@ export class PageContentRenderer {
   private pathwayViewController: PathwayViewController;
   private zoneViewController: ZoneViewController;
   private locationGroupViewController: LocationGroupViewController;
+  private shapeViewController: ShapeViewController;
 
   // Time the last focusMap took, folded into the renderHome timing line.
   private lastMapFocusMs = 0;
@@ -265,6 +267,8 @@ export class PageContentRenderer {
     this.locationGroupViewController = new LocationGroupViewController(
       locationGroupViewDependencies
     );
+
+    this.shapeViewController = new ShapeViewController({ feed });
 
     // Initialize AgencyViewController with current dependencies
     const agencyViewDependencies: AgencyViewDependencies = {
@@ -349,7 +353,7 @@ export class PageContentRenderer {
         map.highlightLocationGroup(pageState.location_group_id);
         break;
       default:
-        // home and service: no single object to focus, frame the whole feed
+        // home, service and shape: no single object to focus, frame the whole feed
         map.focusFeed();
         break;
     }
@@ -392,6 +396,10 @@ export class PageContentRenderer {
           return await this.renderZone(pageState.location_id);
         case 'location_group':
           return await this.renderLocationGroup(pageState.location_group_id);
+        case 'shape':
+          return await this.shapeViewController.renderShapeView(
+            pageState.shape_id
+          );
         default:
           // TypeScript should prevent this, but fallback to home
           return await this.renderHome();

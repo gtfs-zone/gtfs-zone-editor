@@ -69,6 +69,8 @@ export const views: Translation<typeof en> = {
   'view.zoneNoStopTimes': 'Aucun stop_time ne fait référence à cette zone.',
   'view.groupNotFound': "Groupe d'emplacements introuvable.",
   'view.locationGroup': "Groupe d'emplacements",
+  'view.shape': 'Tracé',
+  'view.shapeNotFound': 'Tracé introuvable.',
   'view.memberStops': 'Arrêts membres',
   'view.addMember': '+ Ajouter un arrêt...',
   'view.groupRoutes': 'Lignes desservant ce groupe',

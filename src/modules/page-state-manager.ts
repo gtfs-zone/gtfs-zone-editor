@@ -3,7 +3,7 @@
  *
  * The editor's hash codec and its subclass of `gtfs-zone-web-common`'s generic
  * `PageStateManager`. The shared class owns the current state and the hash;
- * what is the editor's own is here: the codec for its eight page variants
+ * what is the editor's own is here: the codec for its nine page variants
  * and its routed content modals, the inline-edit flush before every
  * navigation, the same-page guard, breadcrumbs resolved against IndexedDB,
  * and the validated boot restore.
@@ -102,6 +102,10 @@ const pageStateCodec: PageStateCodec<PageState> = {
         params.set('location_group', pageState.location_group_id);
         break;
 
+      case 'shape':
+        params.set('shape', pageState.shape_id);
+        break;
+
       default:
         break;
     }
@@ -132,7 +136,7 @@ const pageStateCodec: PageStateCodec<PageState> = {
   },
 
   /**
-   * Priority: stop -> pathway -> zone -> location_group -> service (no
+   * Priority: stop -> pathway -> zone -> location_group -> shape -> service (no
    * route) -> route -> agency -> home. The `load=` command param is not page
    * state and is ignored with every other unknown param.
    */
@@ -158,6 +162,10 @@ const pageStateCodec: PageStateCodec<PageState> = {
         type: 'location_group',
         location_group_id: params.get('location_group')!,
       });
+    }
+
+    if (params.has('shape')) {
+      return withModal({ type: 'shape', shape_id: params.get('shape')! });
     }
 
     if (params.has('service') && !params.has('route')) {

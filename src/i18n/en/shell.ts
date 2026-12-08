@@ -49,6 +49,7 @@ export const shell = {
   'crumb.pathway': 'Pathway',
   'crumb.zone': 'Zone',
   'crumb.locationGroup': 'Location group',
+  'crumb.shape': 'Shape',
   'history.secondsAgo': '{n}s ago',
   'history.minutesAgo': '{n}m ago',
   'history.hoursAgo': '{n}h ago',
