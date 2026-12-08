@@ -56,6 +56,7 @@ import {
   deleteRedundantExceptions,
   describeRedundantDelete,
 } from '../utils/redundant-exceptions-delete';
+import { describeMerge, mergeDuplicates } from '../utils/merge-duplicates';
 import { formatGtfsDate } from '../utils/gtfs-date';
 import { getEntityDisplay, renderOptionLabel } from '../utils/entity-display';
 import { CONFIG } from '../config';
@@ -227,6 +228,62 @@ function describeCleanupValues(result: CleanupValuesResult): string {
 /** `${file} rows ${text}`, the shape most labels take. */
 function rowsLabel(text: string): IssueKind['label'] {
   return (group) => t('issues.rows', { file: group.file, text });
+}
+
+/**
+ * A duplicate-set cleanup: each instance is a kept row and the ids merged
+ * into it; `removedFile` is the file whose rows `cleanup.removes` counts.
+ */
+function duplicateKind(
+  label: IssueKind['label'],
+  note: IssueKind['note'],
+  removedFile: string
+): IssueKind {
+  return {
+    label,
+    note,
+    detail: (entity) => {
+      const ids = entity.cleanup?.members ?? [];
+      const shown = ids.slice(0, CONFIG.ISSUE_DETAIL_IDS).join(', ');
+      const more = ids.length - CONFIG.ISSUE_DETAIL_IDS;
+      return t('issues.copies', {
+        ids: more > 0 ? shown + t('delete.andMore', { count: more }) : shown,
+      });
+    },
+    removes: (entities) => ({
+      file: removedFile,
+      rows: entities.reduce(
+        (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
+        0
+      ),
+    }),
+    fix: {
+      preview: (entities) =>
+        entities.map((entity) => ({
+          text: t('issues.mergeInto', {
+            count: entity.cleanup?.members?.length ?? 0,
+            keep: entity.id,
+          }),
+        })),
+      actions: [
+        {
+          id: 'merge-duplicates',
+          label: t('issues.merge'),
+          destructive: true,
+          confirm: (entities) =>
+            t('issues.mergeConfirm', {
+              count: entities.reduce(
+                (sum, entity) => sum + (entity.cleanup?.members?.length ?? 0),
+                0
+              ),
+              file: entities[0]?.file ?? '',
+            }),
+          run: async (entities, deps) =>
+            describeMerge(await mergeDuplicates(entities, deps.feed)),
+        },
+      ],
+    },
+  };
 }
 
 const ISSUE_KINDS: Record<string, IssueKind> = {
@@ -546,6 +603,16 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
       ],
     },
   },
+  DUPLICATE_SHAPE: duplicateKind(
+    () => t('issues.duplicateShapes'),
+    () => t('issues.duplicateShapesNote'),
+    'shapes.txt'
+  ),
+  DUPLICATE_SERVICE: duplicateKind(
+    () => t('issues.duplicateServices'),
+    () => t('issues.duplicateServicesNote'),
+    'calendar_dates.txt'
+  ),
   FEED_INFO_NARROWER_THAN_SERVICE: {
     label: (group) =>
       t(

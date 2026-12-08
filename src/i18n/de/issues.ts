@@ -123,6 +123,20 @@ export const issues: Translation<typeof en> = {
   'issues.widenFeedDates': 'Auf Services erweitern',
   'issues.widenFeedDatesConfirm':
     '{field} auf den Rand des Betriebszeitraums setzen? Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.duplicateShapes': 'Identische Shapes',
+  'issues.duplicateShapesNote':
+    'Diese Shapes haben dieselben Punkte und dasselbe shape_dist_traveled in derselben Reihenfolge. Zusammenführen verweist ihre Fahrten auf die erste Shape jeder Gruppe und löscht die anderen, jede Fahrt zeichnet also dieselbe Linie.',
+  'issues.duplicateServices': 'Services mit denselben Verkehrstagen',
+  'issues.duplicateServicesNote':
+    'Diese Services haben dieselbe calendar-Zeile (Wochentage und Zeitraum, oder keine) und dieselben calendar_dates-Zeilen. Zusammenführen verweist ihre Fahrten und Timeframes auf den ersten Service jeder Gruppe und löscht die anderen, jede Fahrt verkehrt also an denselben Tagen.',
+  'issues.copies': 'Kopien: {ids}',
+  'issues.mergeInto_one': '{count} Kopie in {keep} zusammenführen',
+  'issues.mergeInto_other': '{count} Kopien in {keep} zusammenführen',
+  'issues.merge': 'Zusammenführen',
+  'issues.mergeConfirm_one':
+    '{count} Kopie aus {file} mit der Zeile zusammenführen, die sie dupliziert? Zeilen, die sie nennen, verweisen danach auf diese Zeile. Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.mergeConfirm_other':
+    '{count} Kopien aus {file} mit den Zeilen zusammenführen, die sie duplizieren? Zeilen, die sie nennen, verweisen danach auf diese Zeilen. Ein einziges Rückgängigmachen stellt alles wieder her.',
   'check.title': 'Prüfen',
   'check.errors_one': '{count} Fehler',
   'check.errors_other': '{count} Fehler',

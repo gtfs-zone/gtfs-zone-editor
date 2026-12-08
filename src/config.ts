@@ -56,6 +56,8 @@ export const CONFIG = {
   ROUTE_TEXT_MIN_CONTRAST: 3,
   // Dates an issue instance lists before "and n more".
   ISSUE_DETAIL_DATES: 5,
+  // Ids a duplicate set lists before "and n more".
+  ISSUE_DETAIL_IDS: 5,
   // Export in the worker: work per `exportStep` call, CSV rows encoded and
   // zipped at a time, and zip output gathered per Blob part.
   EXPORT_STEP_MS: 50,

@@ -126,6 +126,20 @@ export const issues: Translation<typeof en> = {
   'issues.widenFeedDates': 'Élargir aux services',
   'issues.widenFeedDatesConfirm':
     'Placer {field} au bord de la période de service ? Une seule annulation suffit pour revenir en arrière.',
+  'issues.duplicateShapes': 'Tracés identiques',
+  'issues.duplicateShapesNote':
+    'Ces tracés ont les mêmes points et le même shape_dist_traveled dans le même ordre. Fusionner fait pointer leurs trajets vers le premier tracé de chaque groupe et supprime les autres : chaque trajet dessine la même ligne.',
+  'issues.duplicateServices': 'Services qui circulent aux mêmes dates',
+  'issues.duplicateServicesNote':
+    'Ces services ont la même ligne calendar (jours et période, ou aucune) et les mêmes lignes calendar_dates. Fusionner fait pointer leurs trajets et timeframes vers le premier service de chaque groupe et supprime les autres : chaque trajet circule aux mêmes dates.',
+  'issues.copies': 'Copies : {ids}',
+  'issues.mergeInto_one': 'Fusionner {count} copie dans {keep}',
+  'issues.mergeInto_other': 'Fusionner {count} copies dans {keep}',
+  'issues.merge': 'Fusionner',
+  'issues.mergeConfirm_one':
+    "Fusionner {count} copie de {file} dans la ligne qu'elle duplique ? Les lignes qui la nomment pointeront vers cette ligne. Une seule annulation suffit pour revenir en arrière.",
+  'issues.mergeConfirm_other':
+    "Fusionner {count} copies de {file} dans les lignes qu'elles dupliquent ? Les lignes qui les nomment pointeront vers ces lignes. Une seule annulation suffit pour revenir en arrière.",
   'check.title': 'Vérifier',
   'check.errors_one': '{count} erreur',
   'check.errors_other': '{count} erreurs',

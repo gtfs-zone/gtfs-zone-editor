@@ -115,6 +115,20 @@ export const issues = {
   'issues.widenFeedDates': 'Widen to services',
   'issues.widenFeedDatesConfirm':
     'Move {field} to the edge of the service window? This is one undo step.',
+  'issues.duplicateShapes': 'Identical shapes',
+  'issues.duplicateShapesNote':
+    'These shapes have the same points and shape_dist_traveled in the same order. Merging points their trips at the first shape of each set and deletes the others, so every trip draws the same line.',
+  'issues.duplicateServices': 'Services that run on the same dates',
+  'issues.duplicateServicesNote':
+    'These services have the same calendar row (days and date range, or none) and the same calendar_dates rows. Merging points their trips and timeframes at the first service of each set and deletes the others, so every trip runs on the same dates.',
+  'issues.copies': 'Copies: {ids}',
+  'issues.mergeInto_one': 'Merge {count} copy into {keep}',
+  'issues.mergeInto_other': 'Merge {count} copies into {keep}',
+  'issues.merge': 'Merge',
+  'issues.mergeConfirm_one':
+    'Merge {count} {file} copy into the row it duplicates? Rows naming it are pointed at that row. This is one undo step.',
+  'issues.mergeConfirm_other':
+    'Merge {count} {file} copies into the rows they duplicate? Rows naming them are pointed at those rows. This is one undo step.',
   'check.title': 'Check',
   'check.errors_one': '{count} error',
   'check.errors_other': '{count} errors',

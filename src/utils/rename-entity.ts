@@ -67,7 +67,7 @@ function tableNameForFile(fileName: string): string {
  * `all_fields` tables key on every column, so any change re-keys. `none` is a
  * single-row table (feed_info, locations), whose key is a constant.
  */
-function fieldIsPartOfKey(table: string, field: string): boolean {
+export function fieldIsPartOfKey(table: string, field: string): boolean {
   const config = getGTFSPrimaryKey(table);
   if (!config) {
     return false;

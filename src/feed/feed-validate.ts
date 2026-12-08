@@ -67,6 +67,13 @@ import {
 } from '../utils/color-contrast';
 import { simplifyIndices } from '../utils/simplify-path';
 import { UNUSED_TARGETS, usageRefs } from '../utils/unused-rows';
+import {
+  type DuplicateSet,
+  duplicateSets,
+  hashNumbers,
+  serviceSignature,
+  splitEqual,
+} from '../utils/duplicate-sets';
 import { isRedundantException } from '../utils/redundant-exceptions';
 import {
   type ServiceWindow,
@@ -90,8 +97,11 @@ export interface ValidationEntity {
   field: string;
   /** Value of that field. */
   value: string;
-  /** A cleanup's proposal: the value it writes and rows it deletes with it. */
-  cleanup?: { after: string; removes?: number };
+  /**
+   * A cleanup's proposal: the value it writes, rows it deletes with it, and
+   * for a merge the ids merged into the row.
+   */
+  cleanup?: { after: string; removes?: number; members?: string[] };
 }
 
 export interface ValidationMessage {
@@ -1890,6 +1900,8 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['unusedRows', unusedRows],
   ['redundantExceptions', redundantExceptions],
   ['feedInfoWindow', feedInfoWindow],
+  ['duplicateShapes', duplicateShapes],
+  ['duplicateServices', duplicateServices],
 ];
 
 // ─── Cleanup ─────────────────────────────────────────────────────────────────
@@ -2298,6 +2310,128 @@ function* feedInfoWindow(c: Sweep): Pass {
     (date) => date > window.start!
   );
   report('feed_end_date', endRow, window.end, (date) => date < window.end!);
+}
+
+/**
+ * One DUPLICATE_SHAPE or DUPLICATE_SERVICE instance per set: the row kept, the
+ * ids merged into it (`cleanup.members`) and the rows the merge deletes.
+ */
+function pushDuplicateSet(
+  c: Sweep,
+  code: string,
+  file: string,
+  field: string,
+  set: DuplicateSet,
+  removes: number
+): void {
+  c.push(
+    'cleanup',
+    `${file} '${set.keep}' has ${set.members.length} identical copies: ${set.members.join(', ')}`,
+    code,
+    file,
+    null,
+    {
+      file,
+      id: set.keep,
+      field,
+      value: set.members.join(', '),
+      cleanup: { after: set.keep, removes, members: set.members },
+    }
+  );
+}
+
+/**
+ * DUPLICATE_SHAPE: shapes with the same points and shape_dist_traveled, in
+ * sequence order. Shapes are bucketed by point count and a hash, then
+ * compared exactly within a bucket.
+ */
+function* duplicateShapes(c: Sweep): Pass {
+  const s = c.s;
+  if (!c.has('shapes')) {
+    return;
+  }
+  const buckets = new Map<string, string[]>();
+  let points = 0;
+  for (const id of s.shapeIds()) {
+    const coords = s.shapeCoords(id);
+    const key = `${coords.length}:${hashNumbers(coords, s.shapeDists(id))}`;
+    const bucket = buckets.get(key);
+    if (bucket) {
+      bucket.push(id);
+    } else {
+      buckets.set(key, [id]);
+    }
+    points += coords.length / 2;
+    if (points >= CONFIG.VALIDATE_CHUNK_ROWS) {
+      points = 0;
+      yield;
+    }
+  }
+  const runs: string[][] = [];
+  for (const ids of buckets.values()) {
+    if (ids.length > 1) {
+      runs.push(
+        ...splitEqual(ids, (id) => [s.shapeCoords(id), s.shapeDists(id)])
+      );
+    }
+  }
+  for (const set of duplicateSets(runs)) {
+    const removes = set.members.reduce(
+      (sum, id) => sum + s.shapeCoords(id).length / 2,
+      0
+    );
+    pushDuplicateSet(c, 'DUPLICATE_SHAPE', SHAPES, 'shape_id', set, removes);
+  }
+}
+
+/**
+ * DUPLICATE_SERVICE: services with the same calendar row (days and range, or
+ * none) and the same calendar_dates rows (`serviceSignature`), so they run on
+ * the same dates. `cleanup.removes` counts the merged services' calendar_dates
+ * rows.
+ */
+function* duplicateServices(c: Sweep): Pass {
+  const calendars = new Map<string, Row>();
+  for (const row of allRows(c.s, 'calendar')) {
+    calendars.set(row.service_id ?? '', row);
+  }
+  const dates = new Map<string, Row[]>();
+  yield* eachRow(c.s, 'calendar_dates', (row) => {
+    const sid = row.service_id ?? '';
+    const list = dates.get(sid);
+    if (list) {
+      list.push(row);
+    } else {
+      dates.set(sid, [row]);
+    }
+  });
+  const bySignature = new Map<string, string[]>();
+  for (const sid of new Set([...calendars.keys(), ...dates.keys()])) {
+    if (sid === '') {
+      continue;
+    }
+    const key = serviceSignature(calendars.get(sid), dates.get(sid) ?? []);
+    const ids = bySignature.get(key);
+    if (ids) {
+      ids.push(sid);
+    } else {
+      bySignature.set(key, [sid]);
+    }
+  }
+  for (const set of duplicateSets(bySignature.values())) {
+    const removes = set.members.reduce(
+      (sum, id) => sum + (dates.get(id)?.length ?? 0),
+      0
+    );
+    pushDuplicateSet(
+      c,
+      'DUPLICATE_SERVICE',
+      GTFS_TABLES.CALENDAR,
+      'service_id',
+      set,
+      removes
+    );
+  }
 }
 
 /** The whole sweep; yields the running pass's name at each chunk boundary. */
