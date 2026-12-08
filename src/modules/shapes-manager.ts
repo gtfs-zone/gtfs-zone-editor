@@ -293,7 +293,7 @@ function renumberPoints(points: Shapes[], shapeId: string): Shapes[] {
 }
 
 /** Turn `[lon, lat]` pairs into shape rows numbered 1..n. */
-function pointsToShapeRows(
+export function pointsToShapeRows(
   shapeId: string,
   points: Array<[number, number]>
 ): Shapes[] {
@@ -767,6 +767,104 @@ function renderBody(view: ShapesView, needle: string): string {
   `;
 }
 
+/** One shape's rows, in shape_pt_sequence order. */
+export async function readShapeRows(
+  feed: EditorFeed,
+  shapeId: string
+): Promise<Shapes[]> {
+  const rows = (await feed.read('shapeRows', shapeId)) as unknown as Shapes[];
+  return rows.sort(
+    (a, b) => Number(a.shape_pt_sequence) - Number(b.shape_pt_sequence)
+  );
+}
+
+/**
+ * Swap every row of `shapeId` for `newRows`, as one undo step.
+ *
+ * One batch with the deletes ordered first: the renumbered points reuse
+ * the old composite keys, so no step may hold two rows on one key.
+ */
+export async function replaceShapeRows(
+  feed: EditorFeed,
+  shapeId: string,
+  newRows: Shapes[],
+  label: string
+): Promise<void> {
+  const toDelete = await readShapeRows(feed, shapeId);
+  await feed.apply(
+    [
+      ...toDelete.map((r) => deleteOp('shapes', r)),
+      ...newRows.map((r) => insertOp('shapes', r)),
+    ],
+    label
+  );
+  console.log(
+    `[ShapesManager] Replaced shape ${shapeId}: ${toDelete.length} -> ${newRows.length} points`
+  );
+}
+
+/**
+ * Confirm, then delete a shape's points and clear shape_id on the trips using
+ * it, as one patch. The confirm states the point and trip counts.
+ *
+ * @returns true once deleted, false on cancel.
+ */
+export async function deleteShape(
+  feed: EditorFeed,
+  shapeId: string
+): Promise<boolean> {
+  const [points, trips] = await Promise.all([
+    readShapeRows(feed, shapeId),
+    feed.where('trips', [{ col: 'shape_id', eq: shapeId }]),
+  ]);
+  const id = `<strong class="font-mono">${escapeHtml(shapeId)}</strong>`;
+  const pointCount = t('shapes.points', { count: points.length });
+  let confirmed = false;
+  await showModal({
+    title: t('shapes.deleteShape'),
+    body: `<p>${
+      trips.length === 0
+        ? t('shapes.deleteBody', { id, points: pointCount })
+        : t('shapes.deleteBodyTrips', {
+            id,
+            points: pointCount,
+            count: trips.length,
+          })
+    }</p>`,
+    escapeAction: 1,
+    actions: [
+      {
+        label: t('common.delete'),
+        className: 'btn-error',
+        onClick: () => {
+          confirmed = true;
+        },
+      },
+      { label: t('common.cancel'), onClick: () => {} },
+    ],
+  });
+  if (!confirmed) {
+    return false;
+  }
+
+  await feed.apply(
+    [
+      ...trips.map((trip) => updateOp('trips', trip, { shape_id: '' })),
+      ...points.map((r) => deleteOp('shapes', r)),
+    ],
+    trips.length === 0
+      ? t('shapes.labelDelete', { id: shapeId })
+      : t('shapes.labelDeleteTrips', {
+          id: shapeId,
+          trips: t('count.trips', { count: trips.length }),
+        })
+  );
+  console.log(
+    `[ShapesManager] Deleted shape ${shapeId} (${points.length} points), cleared shape_id on ${trips.length} trips`
+  );
+  return true;
+}
+
 export class ShapesManager {
   constructor(private readonly feed: EditorFeed) {}
 
@@ -950,10 +1048,7 @@ export class ShapesManager {
           const shapeId = btn.dataset.shapeId ?? '';
 
           if (action === 'delete' && shapeId) {
-            void this.deleteShape(
-              shapeId,
-              view.shapes.get(shapeId)?.pointCount ?? 0
-            ).then(refreshPanel);
+            void deleteShape(this.feed, shapeId).then(refreshPanel);
           } else if (action === 'replace' && shapeId) {
             void this.replaceShape(shapeId).then(refreshPanel);
           } else if (action === 'geojson-io' && shapeId) {
@@ -985,78 +1080,6 @@ export class ShapesManager {
     });
   }
 
-  private async deleteShape(
-    shapeId: string,
-    pointCount: number
-  ): Promise<void> {
-    let confirmed = false;
-    await showModal({
-      title: t('shapes.deleteShape'),
-      body: `<p>${t('shapes.deleteBody', {
-        id: `<strong class="font-mono">${escapeHtml(shapeId)}</strong>`,
-        points: t('shapes.points', { count: pointCount }),
-      })}</p>`,
-      escapeAction: 1,
-      actions: [
-        {
-          label: t('common.delete'),
-          className: 'btn-error',
-          onClick: () => {
-            confirmed = true;
-          },
-        },
-        { label: t('common.cancel'), onClick: () => {} },
-      ],
-    });
-    if (!confirmed) {
-      return;
-    }
-
-    const toDelete = await this.getShapeRows(shapeId);
-    await this.feed.apply(
-      toDelete.map((r) => deleteOp('shapes', r)),
-      t('shapes.labelDelete', { id: shapeId })
-    );
-    console.log(
-      `[ShapesManager] Deleted shape ${shapeId} (${toDelete.length} points)`
-    );
-  }
-
-  /** One shape's rows, in shape_pt_sequence order. */
-  private async getShapeRows(shapeId: string): Promise<Shapes[]> {
-    const rows = (await this.feed.read(
-      'shapeRows',
-      shapeId
-    )) as unknown as Shapes[];
-    return rows.sort(
-      (a, b) => Number(a.shape_pt_sequence) - Number(b.shape_pt_sequence)
-    );
-  }
-
-  /**
-   * Swap every row of `shapeId` for `newRows`, as one undo step.
-   *
-   * One batch with the deletes ordered first: the renumbered points reuse
-   * the old composite keys, so no step may hold two rows on one key.
-   */
-  private async replaceShapeRows(
-    shapeId: string,
-    newRows: Shapes[],
-    label: string
-  ): Promise<void> {
-    const toDelete = await this.getShapeRows(shapeId);
-    await this.feed.apply(
-      [
-        ...toDelete.map((r) => deleteOp('shapes', r)),
-        ...newRows.map((r) => insertOp('shapes', r)),
-      ],
-      label
-    );
-    console.log(
-      `[ShapesManager] Replaced shape ${shapeId}: ${toDelete.length} -> ${newRows.length} points`
-    );
-  }
-
   private async replaceShape(shapeId: string): Promise<void> {
     const source = await pickShapeSource();
     if (!source) {
@@ -1073,7 +1096,8 @@ export class ShapesManager {
       return;
     }
 
-    await this.replaceShapeRows(
+    await replaceShapeRows(
+      this.feed,
       shapeId,
       newRows,
       t('shapes.labelReplace', { id: shapeId, count: newRows.length })
@@ -1088,7 +1112,7 @@ export class ShapesManager {
    * trip the popup blocker.
    */
   private async editShapeGeojson(shapeId: string): Promise<void> {
-    const rows = await this.getShapeRows(shapeId);
+    const rows = await readShapeRows(this.feed, shapeId);
     if (rows.length === 0) {
       await showModal({
         title: t('shapes.editGeojsonIo'),
@@ -1125,7 +1149,8 @@ export class ShapesManager {
           prepare: (f) => ({ ...f, id: shapeId }),
           onApply: async (edited) => {
             const points = shapeFeatureToPoints(edited);
-            await this.replaceShapeRows(
+            await replaceShapeRows(
+              this.feed,
               shapeId,
               pointsToShapeRows(shapeId, points),
               t('shapes.labelEdit', {
@@ -1152,7 +1177,7 @@ export class ShapesManager {
    * one mixed batch (deletes first) so a single undo restores the shape.
    */
   private async simplifyShape(shapeId: string): Promise<void> {
-    const rows = await this.getShapeRows(shapeId);
+    const rows = await readShapeRows(this.feed, shapeId);
 
     if (rows.length <= 2) {
       await showModal({
@@ -1290,7 +1315,8 @@ export class ShapesManager {
         }
         // The id is unchanged, so no trips update: the delete-then-insert of
         // the points is the whole edit, and one undo takes it back.
-        await this.replaceShapeRows(
+        await replaceShapeRows(
+          this.feed,
           currentShapeId,
           newRows,
           t('shapes.labelReplace', {

@@ -65,6 +65,12 @@ export const shapes: Translation<typeof en> = {
   'shapes.points_one': '{count} point',
   'shapes.points_other': '{count} points',
   'shapes.labelDelete': 'Suppression du tracé {id}',
+  'shapes.deleteBodyTrips_one':
+    "Supprimer le tracé {id} et ses {points} ? {count} voyage l'utilise et n'aura plus de shape_id.",
+  'shapes.deleteBodyTrips_other':
+    "Supprimer le tracé {id} et ses {points} ? {count} voyages l'utilisent et n'auront plus de shape_id.",
+  'shapes.labelDeleteTrips':
+    'Suppression du tracé {id} (shape_id vidé sur {trips})',
   'shapes.labelReplace': 'Remplacement du tracé {id} ({count} pts)',
   'shapes.noPoints': "Le tracé {id} n'a aucun point.",
   'shapes.editTitle': 'Modifier le tracé {id}',

@@ -60,6 +60,11 @@ export const shapes = {
   'shapes.points_one': '{count} point',
   'shapes.points_other': '{count} points',
   'shapes.labelDelete': 'Delete shape {id}',
+  'shapes.deleteBodyTrips_one':
+    'Delete shape {id} and all {points}? {count} trip uses it and will have no shape_id.',
+  'shapes.deleteBodyTrips_other':
+    'Delete shape {id} and all {points}? {count} trips use it and will have no shape_id.',
+  'shapes.labelDeleteTrips': 'Delete shape {id} (shape_id cleared on {trips})',
   'shapes.labelReplace': 'Replace shape {id} ({count} pts)',
   'shapes.noPoints': 'Shape {id} has no points.',
   'shapes.editTitle': 'Edit shape {id}',

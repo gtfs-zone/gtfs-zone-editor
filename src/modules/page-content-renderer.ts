@@ -1412,6 +1412,7 @@ export class PageContentRenderer {
     // Add zone and location group event listeners
     this.zoneViewController.addEventListeners(container);
     this.locationGroupViewController.addEventListeners(container);
+    this.shapeViewController.addEventListeners(container);
 
     // Add AgencyViewController event listeners
     // It will only attach to agency fields (data-table="agency.txt")
