@@ -9,6 +9,7 @@ export const pages = {
   'page.agencies': 'Agencies',
   'page.newAgency': '+ New agency',
   'page.noAgencies': 'No agencies found in GTFS data.',
+  'page.shapes': 'Shapes',
   'page.services': 'Services',
   'page.newService': '+ New service',
   'page.servicesActiveToday': '{count} running today',

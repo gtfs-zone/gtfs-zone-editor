@@ -13,6 +13,7 @@ export const pages: Translation<typeof en> = {
   'page.agencies': 'Agences',
   'page.newAgency': '+ Nouvelle agence',
   'page.noAgencies': 'Aucune agence dans les données GTFS.',
+  'page.shapes': 'Tracés',
   'page.services': 'Services',
   'page.newService': '+ Nouveau service',
   'page.servicesActiveToday': "{count} en circulation aujourd'hui",

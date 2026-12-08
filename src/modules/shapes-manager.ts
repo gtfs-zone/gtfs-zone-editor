@@ -21,7 +21,8 @@ import {
 } from '../utils/entity-display';
 import { renderEntityChip } from '../utils/entity-references';
 import { routeColor } from 'gtfs-zone-web-common/gtfs/route-colors';
-import { openTimetable } from './navigation-actions';
+import { navigateToShape, openTimetable } from './navigation-actions';
+import { pageStateHref } from './page-state-manager';
 import { formatDistance, simplifyShapeRows } from '../utils/shape-simplify';
 import { SIMPLIFY_LEVELS, shapeToleranceLevel } from '../utils/shape-tolerance';
 import { openCheck } from './check-modal';
@@ -705,7 +706,7 @@ function renderRow(shapeId: string, usage: ShapeUsage): string {
     '<span class="loading loading-spinner loading-xs opacity-50"></span>';
   return `
     <tr data-shape-row="${escapeHtml(shapeId)}">
-      <td class="font-mono text-sm break-all">${escapeHtml(shapeId)}</td>
+      <td class="font-mono text-sm break-all"><a class="link link-hover" href="${escapeHtml(pageStateHref({ type: 'shape', shape_id: shapeId }))}" data-action="open" data-shape-id="${escapeHtml(shapeId)}">${escapeHtml(shapeId)}</a></td>
       <td>${formatNumber(usage.pointCount)}</td>
       <td>${formatNumber(usage.tripCount)}</td>
       <td class="text-sm" data-runs>${usage.tripCount > 0 ? pending : renderEndpoints({ timetables: [] })}</td>
@@ -963,6 +964,10 @@ export class ShapesManager {
             openCheck(CLEANUP_KEYS.simplifyShapes);
           } else if (action === 'new') {
             void this.newShape(view.shapes).then(refreshPanel);
+          } else if (action === 'open' && shapeId) {
+            // The page state carries no modal, so the router closes this one.
+            e.preventDefault();
+            void navigateToShape(shapeId);
           } else if (action === 'timetable') {
             // Navigating behind an open modal would leave the timetable
             // hidden, so the modal goes first.

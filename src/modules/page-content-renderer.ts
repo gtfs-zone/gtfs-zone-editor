@@ -79,6 +79,7 @@ import {
   getCurrentPageState,
   navigateToHome,
   navigateToLocationGroup,
+  navigateToShape,
   navigateToZone,
 } from './navigation-actions';
 import type { EditorFeed, FeedRow } from '../feed/editor-feed';
@@ -113,7 +114,9 @@ import { CONFIG } from '../config';
 import { normalizeAgencyId } from '../utils/agency-helpers';
 import {
   renderAgencyReference,
+  renderShapeReference,
   AGENCY_REF_ROW,
+  SHAPE_REF_ROW,
   PATHWAY_REF_ROW,
   ENTITY_REF_BTN,
   TIMETABLE_REF_ROW,
@@ -512,6 +515,33 @@ export class PageContentRenderer {
       }
     );
 
+    // shapes.txt is not mirrored: ids and counts come from the worker.
+    const shapeSummary = await feed.shapeSummary();
+    const shapeIds = Object.keys(shapeSummary).sort((a, b) =>
+      a.localeCompare(b)
+    );
+    const tShapes = performance.now();
+    const shapesBox = this.listBoxes.slot(
+      'home-shapes',
+      {
+        name: 'home shapes',
+        items: shapeIds,
+        row: (shape_id) =>
+          `<li>${renderShapeReference(shape_id, shapeSummary[shape_id])}</li>`,
+        searchText: (shape_id) => shape_id,
+        empty: t('shapes.none'),
+      },
+      {
+        selector: `.${SHAPE_REF_ROW}`,
+        onClick: (row) => {
+          const shape_id = row.dataset.shapeId;
+          if (shape_id !== undefined) {
+            void navigateToShape(shape_id);
+          }
+        },
+      }
+    );
+
     const tTimelineStart = performance.now();
     const servicesHtml =
       serviceCount === 0
@@ -592,6 +622,19 @@ export class PageContentRenderer {
           }
         </div>
 
+        ${
+          shapeIds.length === 0
+            ? ''
+            : `<div class="space-y-4">
+                <h2 class="text-lg font-semibold">${t('page.shapes')}</h2>
+                <div class="card bg-base-100 shadow-lg">
+                  <div class="card-body p-4">
+                    ${shapesBox}
+                  </div>
+                </div>
+              </div>`
+        }
+
       </div>
     `;
 
@@ -600,10 +643,12 @@ export class PageContentRenderer {
         `meta=${Math.round(tMeta - t0)}ms ` +
         `services=${Math.round(tServices - tMeta)}ms ` +
         `tripCounts=${Math.round(tTripCounts - tServices)}ms ` +
+        `shapes=${Math.round(tShapes - tTripCounts)}ms ` +
         `timeline=${Math.round(tTimeline - tTimelineStart)}ms ` +
         `mapFocus=${Math.round(this.lastMapFocusMs)}ms ` +
         `total=${Math.round(performance.now() - t0)}ms ` +
         `services=${serviceCount} agencies=${agencies.length} ` +
+        `shapes=${shapeIds.length} ` +
         `issues=${issuesPending ? 'pending' : 'current'} ` +
         `html=${Math.round(html.length / 1024)}kb`
     );

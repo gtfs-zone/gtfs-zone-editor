@@ -15,6 +15,7 @@ export const pages: Translation<typeof en> = {
   'page.agencies': 'Verkehrsunternehmen',
   'page.newAgency': '+ Neues Verkehrsunternehmen',
   'page.noAgencies': 'Keine Verkehrsunternehmen in den GTFS-Daten gefunden.',
+  'page.shapes': 'Linienverläufe',
   'page.services': 'Services',
   'page.newService': '+ Neuer Service',
   'page.servicesActiveToday': '{count} heute in Betrieb',
