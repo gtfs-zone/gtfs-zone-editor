@@ -92,6 +92,16 @@ export const issues = {
   'issues.setTextColor': 'Set text color',
   'issues.setTextColorConfirm':
     'Set route_text_color of {routes} to black or white? This is one undo step.',
+  'issues.unused': 'no other row uses',
+  'issues.unusedNote':
+    "Nothing refers to these rows (checked: {refs}), so they only add to the feed's size. Deleting one also deletes the rows that only describe it: a shape's points, a service's calendar_dates, a route's route_networks, and translations of the row.",
+  'issues.unusedStopsNote':
+    'Only stops and stations are listed: entrances, nodes and boarding areas belong to their station. A stop whose zone_id fare_rules uses is kept.',
+  'issues.deleteUnused': 'Delete rows',
+  'issues.deleteUnusedConfirm_one':
+    'Delete {count} unused {file} row and the rows that only describe it? This is one undo step.',
+  'issues.deleteUnusedConfirm_other':
+    'Delete {count} unused {file} rows and the rows that only describe them? This is one undo step.',
   'check.title': 'Check',
   'check.errors_one': '{count} error',
   'check.errors_other': '{count} errors',

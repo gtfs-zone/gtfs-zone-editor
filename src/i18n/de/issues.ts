@@ -99,6 +99,16 @@ export const issues: Translation<typeof en> = {
   'issues.setTextColor': 'Textfarbe setzen',
   'issues.setTextColorConfirm':
     'route_text_color von {routes} auf Schwarz oder Weiß setzen? Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.unused': 'die keine andere Zeile verwendet',
+  'issues.unusedNote':
+    'Nichts verweist auf diese Zeilen (geprüft: {refs}), sie vergrößern nur den Feed. Beim Löschen werden auch die Zeilen gelöscht, die nur sie beschreiben: die Punkte eines Linienverlaufs, die calendar_dates eines Verkehrstags, die route_networks einer Linie und Übersetzungen der Zeile.',
+  'issues.unusedStopsNote':
+    'Nur Haltestellen und Stationen werden aufgeführt: Eingänge, Knoten und Einstiegsbereiche gehören zu ihrer Station. Eine Haltestelle, deren zone_id fare_rules verwendet, bleibt erhalten.',
+  'issues.deleteUnused': 'Zeilen löschen',
+  'issues.deleteUnusedConfirm_one':
+    '{count} unbenutzte Zeile aus {file} und die Zeilen löschen, die nur sie beschreiben? Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.deleteUnusedConfirm_other':
+    '{count} unbenutzte Zeilen aus {file} und die Zeilen löschen, die nur sie beschreiben? Ein einziges Rückgängigmachen stellt alles wieder her.',
   'check.title': 'Prüfen',
   'check.errors_one': '{count} Fehler',
   'check.errors_other': '{count} Fehler',

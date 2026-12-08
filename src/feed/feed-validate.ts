@@ -66,6 +66,7 @@ import {
   legibleTextColor,
 } from '../utils/color-contrast';
 import { simplifyIndices } from '../utils/simplify-path';
+import { UNUSED_TARGETS, usageRefs } from '../utils/unused-rows';
 import { buildStopCoordResolver, hasValidCoords } from '../utils/stop-coords';
 import { TimeFormatter } from '../utils/time-formatter';
 import {
@@ -1881,6 +1882,7 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['shapeCleanup', shapeCleanup],
   ['serviceBounds', serviceBounds],
   ['routeTextContrast', routeTextContrast],
+  ['unusedRows', unusedRows],
 ];
 
 // ─── Cleanup ─────────────────────────────────────────────────────────────────
@@ -2107,6 +2109,90 @@ function routeTextContrast(c: Sweep): void {
         cleanup: { after: legibleTextColor(fill) },
       }
     );
+  }
+}
+
+/**
+ * UNUSED_ROW: shapes, services, routes, agencies, levels and stops no other row
+ * refers to (`usageRefs`), one group per file. Only stops and stations count
+ * (entrances, nodes and boarding areas belong to their station), and not a
+ * stop whose zone_id fare_rules uses. A feed's only agency stays: routes may
+ * leave agency_id blank. `cleanup.removes` is the rows of the entity's own
+ * file the delete takes: a shape's points, a service's calendar row.
+ */
+function* unusedRows(c: Sweep): Pass {
+  for (const target of UNUSED_TARGETS) {
+    const { table, field } = target;
+    const file = `${table}.txt`;
+    const used = usageRefs(target).map((ref) => c.values(ref.table, ref.field));
+    const isUsed = (id: string) => used.some((values) => values.has(id));
+    const report = (id: string, removes: number) => {
+      c.push(
+        'cleanup',
+        `${file} row '${id}' is not used by any other row`,
+        'UNUSED_ROW',
+        file,
+        null,
+        {
+          file,
+          id,
+          field,
+          value: id,
+          cleanup: { after: '', removes },
+        }
+      );
+    };
+
+    if (table === 'shapes') {
+      for (const id of c.values('shapes', 'shape_id')) {
+        if (!isUsed(id)) {
+          report(id, c.s.shapeCoords(id).length / 2);
+        }
+      }
+    } else if (table === 'calendar') {
+      const inCalendar = c.values('calendar', 'service_id');
+      const ids = new Set([
+        ...inCalendar,
+        ...c.values('calendar_dates', 'service_id'),
+      ]);
+      for (const id of ids) {
+        if (!isUsed(id)) {
+          report(id, inCalendar.has(id) ? 1 : 0);
+        }
+      }
+    } else if (table === 'stops') {
+      const fareZones = new Set([
+        ...c.values('fare_rules', 'origin_id'),
+        ...c.values('fare_rules', 'destination_id'),
+        ...c.values('fare_rules', 'contains_id'),
+      ]);
+      for (const stop of allRows(c.s, 'stops')) {
+        const id = stop.stop_id ?? '';
+        const locType = (stop.location_type ?? '').trim() || '0';
+        if (
+          id === '' ||
+          (locType !== '0' && locType !== '1') ||
+          fareZones.has(stop.zone_id ?? '') ||
+          isUsed(id)
+        ) {
+          continue;
+        }
+        report(id, 1);
+      }
+    } else {
+      const rows = allRows(c.s, table);
+      if (table === 'agency' && rows.length <= 1) {
+        yield;
+        continue;
+      }
+      for (const row of rows) {
+        const id = row[field] ?? '';
+        if (id !== '' && !isUsed(id)) {
+          report(id, 1);
+        }
+      }
+    }
+    yield;
   }
 }
 

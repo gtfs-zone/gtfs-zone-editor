@@ -50,6 +50,8 @@ import {
   applyCleanupValues,
   type CleanupValuesResult,
 } from '../utils/cleanup-values';
+import { deleteUnusedRows, describeUnusedDelete } from '../utils/unused-delete';
+import { unusedTarget, usageRefs } from '../utils/unused-rows';
 import { getEntityDisplay, renderOptionLabel } from '../utils/entity-display';
 import { CONFIG } from '../config';
 import { runWhenIdle } from '../utils/run-when-idle';
@@ -449,6 +451,47 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
                 t('fix.textColorLabel', { count: entities.length })
               )
             ),
+        },
+      ],
+    },
+  },
+  UNUSED_ROW: {
+    label: rowsLabel(t('issues.unused')),
+    note: (group) => {
+      const target = unusedTarget(group.file);
+      if (!target) {
+        throw new Error(`[FeedIssues] UNUSED_ROW on ${group.file}`);
+      }
+      const refs = usageRefs(target)
+        .map((ref) => `${ref.table}.${ref.field}`)
+        .join(', ');
+      const note = t('issues.unusedNote', { refs });
+      return group.file === 'stops.txt'
+        ? `${note} ${t('issues.unusedStopsNote')}`
+        : note;
+    },
+    detail: () => undefined,
+    removes: (entities) => ({
+      file: entities[0]?.file ?? 'feed',
+      rows: entities.reduce(
+        (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
+        0
+      ),
+    }),
+    fix: {
+      preview: (entities) => entities.map(() => ({ text: t('issues.delete') })),
+      actions: [
+        {
+          id: 'delete-unused',
+          label: t('issues.deleteUnused'),
+          destructive: true,
+          confirm: (entities) =>
+            t('issues.deleteUnusedConfirm', {
+              count: entities.length,
+              file: entities[0]?.file ?? '',
+            }),
+          run: async (entities, deps) =>
+            describeUnusedDelete(await deleteUnusedRows(entities, deps.feed)),
         },
       ],
     },

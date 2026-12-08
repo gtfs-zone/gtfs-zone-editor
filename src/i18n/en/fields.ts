@@ -80,6 +80,10 @@ export const fields = {
   'fix.skippedConflict':
     'skipped {count} rows whose trimmed id is already taken',
   'fix.skippedMissing': 'skipped {count} rows that no longer exist',
+  'fix.deleteUnusedLabel': 'Delete {count} unused {file} rows',
+  'fix.deletedUnused_one': 'Deleted {count} row',
+  'fix.deletedUnused_other': 'Deleted {count} rows',
+  'fix.removedAttached': 'removed {count} linked rows with them',
   'fix.textColorLabel': 'Set text color of {count} routes',
   'fix.written_one': 'Changed {count} value',
   'fix.written_other': 'Changed {count} values',

@@ -84,6 +84,10 @@ export const fields: Translation<typeof en> = {
   'fix.skippedConflict':
     '{count} Zeilen übersprungen, deren gekürzte ID bereits vergeben ist',
   'fix.skippedMissing': '{count} nicht mehr vorhandene Zeilen übersprungen',
+  'fix.deleteUnusedLabel': '{count} unbenutzte Zeilen aus {file} löschen',
+  'fix.deletedUnused_one': '{count} Zeile gelöscht',
+  'fix.deletedUnused_other': '{count} Zeilen gelöscht',
+  'fix.removedAttached': '{count} verknüpfte Zeilen mit ihnen entfernt',
   'fix.textColorLabel': 'Textfarbe von {count} Linien setzen',
   'fix.written_one': '{count} Wert geändert',
   'fix.written_other': '{count} Werte geändert',

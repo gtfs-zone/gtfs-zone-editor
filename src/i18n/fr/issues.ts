@@ -102,6 +102,16 @@ export const issues: Translation<typeof en> = {
   'issues.setTextColor': 'Définir la couleur du texte',
   'issues.setTextColorConfirm':
     'Mettre route_text_color de {routes} en noir ou en blanc ? Une seule annulation suffit pour revenir en arrière.',
+  'issues.unused': "qu'aucune autre ligne n'utilise",
+  'issues.unusedNote':
+    "Rien ne fait référence à ces lignes (vérifié : {refs}) : elles ne font qu'alourdir le flux. Supprimer une ligne supprime aussi celles qui ne font que la décrire : les points d'un tracé, les calendar_dates d'un service, les route_networks d'une ligne et les traductions de la ligne.",
+  'issues.unusedStopsNote':
+    "Seuls les arrêts et les gares sont listés : entrées, nœuds et zones d'embarquement appartiennent à leur gare. Un arrêt dont fare_rules utilise le zone_id est conservé.",
+  'issues.deleteUnused': 'Supprimer les lignes',
+  'issues.deleteUnusedConfirm_one':
+    'Supprimer {count} ligne inutilisée de {file} et les lignes qui ne font que la décrire ? Une seule annulation suffit pour revenir en arrière.',
+  'issues.deleteUnusedConfirm_other':
+    'Supprimer {count} lignes inutilisées de {file} et les lignes qui ne font que les décrire ? Une seule annulation suffit pour revenir en arrière.',
   'check.title': 'Vérifier',
   'check.errors_one': '{count} erreur',
   'check.errors_other': '{count} erreurs',

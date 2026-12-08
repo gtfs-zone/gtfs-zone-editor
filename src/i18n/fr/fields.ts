@@ -84,6 +84,10 @@ export const fields: Translation<typeof en> = {
   'fix.skippedConflict':
     "{count} lignes ignorées dont l'identifiant nettoyé est déjà pris",
   'fix.skippedMissing': "{count} lignes qui n'existent plus ignorées",
+  'fix.deleteUnusedLabel': 'Supprimer {count} lignes inutilisées de {file}',
+  'fix.deletedUnused_one': '{count} ligne supprimée',
+  'fix.deletedUnused_other': '{count} lignes supprimées',
+  'fix.removedAttached': '{count} lignes liées supprimées avec elles',
   'fix.textColorLabel': 'Définir la couleur du texte de {count} lignes',
   'fix.written_one': '{count} valeur modifiée',
   'fix.written_other': '{count} valeurs modifiées',
