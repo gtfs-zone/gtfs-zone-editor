@@ -121,6 +121,9 @@ export const issues = {
   'issues.duplicateServices': 'Services that run on the same dates',
   'issues.duplicateServicesNote':
     'These services have the same calendar row (days and date range, or none) and the same calendar_dates rows. Merging points their trips and timeframes at the first service of each set and deletes the others, so every trip runs on the same dates.',
+  'issues.duplicateStops': 'Stops with the same name close together',
+  'issues.duplicateStopsNote':
+    'These stops share stop_name, location_type, parent_station, platform_code, stop_code and level_id and lie within {radius} m of each other. Merging points their stop_times, transfers and child stops at the first stop of each set and deletes the others. Check each set: stops for opposite directions can share a name.',
   'issues.copies': 'Copies: {ids}',
   'issues.mergeInto_one': 'Merge {count} copy into {keep}',
   'issues.mergeInto_other': 'Merge {count} copies into {keep}',

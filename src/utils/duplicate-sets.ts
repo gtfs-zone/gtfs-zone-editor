@@ -1,7 +1,8 @@
 /**
- * Which shapes and services are duplicates: shapes with the same points
- * (coordinates and shape_dist_traveled, in sequence order) and services that
- * run on the same dates by the same calendar row and calendar_dates rows.
+ * Which shapes, services and stops are duplicates: shapes with the same points
+ * (coordinates and shape_dist_traveled, in sequence order), services that run
+ * on the same dates by the same calendar row and calendar_dates rows, and
+ * stops with the same name and identifying fields within a few metres.
  * Each set keeps its first id in sort order; the others merge into it.
  */
 
@@ -135,4 +136,142 @@ export function serviceSignature(
     )
     .sort();
   return `${days}|${exceptions.join(',')}`;
+}
+
+const EARTH_RADIUS_M = 6_371_008.8;
+const RAD = Math.PI / 180;
+
+/** Metres between two points, equirectangular (exact enough under 1 km). */
+export function stopDistanceM(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const x = (lon2 - lon1) * RAD * Math.cos(((lat1 + lat2) / 2) * RAD);
+  const y = (lat2 - lat1) * RAD;
+  return Math.hypot(x, y) * EARTH_RADIUS_M;
+}
+
+/**
+ * The fields two stops must share to be duplicates: the name (trimmed, inner
+ * whitespace collapsed, case ignored), location_type, parent_station,
+ * platform_code, stop_code and level_id. Null for a stop with no name.
+ */
+export function stopMatchKey(row: Row): string | null {
+  const name = (row.stop_name ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  if (name === '') {
+    return null;
+  }
+  const field = (f: string) => (row[f] ?? '').trim();
+  return [
+    name,
+    field('location_type') || '0',
+    field('parent_station'),
+    field('platform_code'),
+    field('stop_code'),
+    field('level_id'),
+  ].join('\u0000');
+}
+
+/** A stop's coordinates, or null when either is missing or not a number. */
+export function stopPoint(row: Row): [number, number] | null {
+  const lat = parseFloat(row.stop_lat ?? '');
+  const lon = parseFloat(row.stop_lon ?? '');
+  return Number.isFinite(lat) && Number.isFinite(lon) ? [lat, lon] : null;
+}
+
+/** Whether two stops match by `stopMatchKey` and lie within `radiusM`. */
+export function sameStop(a: Row, b: Row, radiusM: number): boolean {
+  const key = stopMatchKey(a);
+  const pa = stopPoint(a);
+  const pb = stopPoint(b);
+  return (
+    key !== null &&
+    key === stopMatchKey(b) &&
+    pa !== null &&
+    pb !== null &&
+    stopDistanceM(pa[0], pa[1], pb[0], pb[1]) <= radiusM
+  );
+}
+
+interface StopPoint {
+  id: string;
+  lat: number;
+  lon: number;
+}
+
+/**
+ * Sets of stops with the same `stopMatchKey` within `radiusM` of the kept
+ * stop. Ids are taken in sort order: each one not yet in a set keeps every
+ * later free stop within the radius, so every member is near its kept stop
+ * (no chaining). Neighbours are searched in a latitude window.
+ */
+export function nearStopSets(stops: Row[], radiusM: number): DuplicateSet[] {
+  const groups = new Map<string, StopPoint[]>();
+  for (const row of stops) {
+    const id = row.stop_id ?? '';
+    const key = stopMatchKey(row);
+    const point = stopPoint(row);
+    if (id === '' || key === null || point === null) {
+      continue;
+    }
+    const group = groups.get(key);
+    const entry = { id, lat: point[0], lon: point[1] };
+    if (group) {
+      group.push(entry);
+    } else {
+      groups.set(key, [entry]);
+    }
+  }
+
+  const window = radiusM / (EARTH_RADIUS_M * RAD);
+  const out: DuplicateSet[] = [];
+  for (const group of groups.values()) {
+    if (group.length < 2) {
+      continue;
+    }
+    const byLat = [...group].sort((a, b) => a.lat - b.lat);
+    const byId = [...group].sort((a, b) =>
+      a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+    );
+    const taken = new Set<string>();
+    for (const keep of byId) {
+      if (taken.has(keep.id)) {
+        continue;
+      }
+      // First index at or above keep.lat - window.
+      let lo = 0;
+      let hi = byLat.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (byLat[mid].lat < keep.lat - window) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      const members: string[] = [];
+      for (let i = lo; i < byLat.length; i++) {
+        const other = byLat[i];
+        if (other.lat > keep.lat + window) {
+          break;
+        }
+        if (
+          other.id !== keep.id &&
+          !taken.has(other.id) &&
+          stopDistanceM(keep.lat, keep.lon, other.lat, other.lon) <= radiusM
+        ) {
+          members.push(other.id);
+        }
+      }
+      if (members.length === 0) {
+        continue;
+      }
+      taken.add(keep.id);
+      members.forEach((id) => taken.add(id));
+      out.push({ keep: keep.id, members: members.sort() });
+    }
+  }
+  return out.sort((a, b) => (a.keep < b.keep ? -1 : a.keep > b.keep ? 1 : 0));
 }

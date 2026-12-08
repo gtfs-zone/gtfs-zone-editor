@@ -613,6 +613,14 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
     () => t('issues.duplicateServicesNote'),
     'calendar_dates.txt'
   ),
+  DUPLICATE_STOP: duplicateKind(
+    () => t('issues.duplicateStops'),
+    () =>
+      t('issues.duplicateStopsNote', {
+        radius: CONFIG.DUPLICATE_STOP_RADIUS_M,
+      }),
+    'stops.txt'
+  ),
   FEED_INFO_NARROWER_THAN_SERVICE: {
     label: (group) =>
       t(

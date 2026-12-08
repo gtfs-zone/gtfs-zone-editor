@@ -1,9 +1,10 @@
 /**
- * Merges the duplicate sets the DUPLICATE_SHAPE and DUPLICATE_SERVICE
- * cleanups found, as one patch: every row naming a merged id names the kept
- * one instead, then the merged ids' own rows (a shape's points, a service's
- * calendar and calendar_dates rows) and translations are deleted. Each member
- * is read again and merged only if it still matches the kept row.
+ * Merges the duplicate sets the DUPLICATE_SHAPE, DUPLICATE_SERVICE and
+ * DUPLICATE_STOP cleanups found, as one patch: every row naming a merged id
+ * names the kept one instead, then the merged ids' own rows (a shape's points,
+ * a service's calendar and calendar_dates rows, a stop's row) and
+ * translations are deleted. Each member is read again and merged only if it
+ * still matches the kept row.
  */
 
 import type { ValidationEntity } from '../modules/gtfs-validator';
@@ -11,7 +12,8 @@ import type { EditorFeed, FeedRow } from '../feed/editor-feed';
 import { deleteOp, insertOp, updateOp } from '../feed/patch-build';
 import type { SingleGTFSPatch } from '../types/patch';
 import { t } from '../i18n/messages';
-import { sameShape, serviceSignature } from './duplicate-sets';
+import { CONFIG } from '../config';
+import { sameShape, sameStop, serviceSignature } from './duplicate-sets';
 import { generateCompositeKeyFromRecord } from './gtfs-primary-keys';
 import { fieldIsPartOfKey } from './rename-entity';
 import { unusedTarget, usageRefs } from './unused-rows';
@@ -37,6 +39,10 @@ async function ownRows(
     const points = (await feed.read('shapeRows', id)) as FeedRow[];
     return points.map((row) => ({ table, row }));
   }
+  if (table === 'stops') {
+    const [stop] = await feed.byKeys('stops', [id]);
+    return stop ? [{ table, row: stop }] : [];
+  }
   const [calendar] = await feed.byKeys('calendar', [id]);
   const dates = await feed.where('calendar_dates', [
     { col: 'service_id', eq: id },
@@ -47,7 +53,7 @@ async function ownRows(
   ];
 }
 
-/** Whether two ids' own rows describe the same shape or the same dates. */
+/** Whether two ids' own rows describe the same shape, dates or stop. */
 function sameRows(table: string, a: OwnRows, b: OwnRows): boolean {
   if (a.length === 0 || b.length === 0) {
     return false;
@@ -57,6 +63,9 @@ function sameRows(table: string, a: OwnRows, b: OwnRows): boolean {
       a.map((r) => r.row),
       b.map((r) => r.row)
     );
+  }
+  if (table === 'stops') {
+    return sameStop(a[0].row, b[0].row, CONFIG.DUPLICATE_STOP_RADIUS_M);
   }
   const signature = (rows: OwnRows) =>
     serviceSignature(
@@ -73,7 +82,12 @@ export async function mergeDuplicates(
   const result: MergeResult = { merged: 0, repointed: 0, stale: 0 };
   const file = entities[0]?.file ?? '';
   const target = unusedTarget(file);
-  if (!target || (target.table !== 'shapes' && target.table !== 'calendar')) {
+  if (
+    !target ||
+    (target.table !== 'shapes' &&
+      target.table !== 'calendar' &&
+      target.table !== 'stops')
+  ) {
     throw new Error(`[MergeDuplicates] cannot merge ${file}`);
   }
   const { table } = target;
@@ -118,6 +132,11 @@ export async function mergeDuplicates(
     }
     const rekeys = fieldIsPartOfKey(ref.table, ref.field);
     for (const row of rows) {
+      // A merged stop that names another merged stop (parent_station) is
+      // deleted, not repointed.
+      if (ref.table === table && keepOf.has(row[target.field] ?? '')) {
+        continue;
+      }
       const after = { ...row, [ref.field]: keepOf.get(row[ref.field] ?? '')! };
       result.repointed += 1;
       if (!rekeys) {

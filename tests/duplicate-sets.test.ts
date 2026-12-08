@@ -1,16 +1,20 @@
 /**
- * Duplicate sets: the DUPLICATE_SHAPE and DUPLICATE_SERVICE cleanups merge
- * only shapes with the same points and distances, and only services that run
- * on the same dates, into the first id of each set.
+ * Duplicate sets: the DUPLICATE_SHAPE, DUPLICATE_SERVICE and DUPLICATE_STOP
+ * cleanups merge only shapes with the same points and distances, services
+ * that run on the same dates, and same-named stops within the radius of the
+ * kept stop, into the first id of each set.
  * https://gtfs.org/documentation/schedule/reference/#shapestxt
  * https://gtfs.org/documentation/schedule/reference/#calendartxt
+ * https://gtfs.org/documentation/schedule/reference/#stopstxt
  */
 
 import { describe, expect, it } from 'vitest';
 import {
   duplicateSets,
   hashNumbers,
+  nearStopSets,
   sameShape,
+  sameStop,
   serviceSignature,
   splitEqual,
 } from '../src/utils/duplicate-sets';
@@ -90,5 +94,66 @@ describe('serviceSignature', () => {
       serviceSignature(weekdays, [{ date: '20260704', exception_type: '2' }])
     ).not.toBe(base);
     expect(serviceSignature(null, [])).not.toBe(base);
+  });
+});
+
+// 0.00009 degrees of latitude is about 10 m.
+const stop = (id: string, name: string, lat: number, extra = {}) => ({
+  stop_id: id,
+  stop_name: name,
+  stop_lat: String(lat),
+  stop_lon: '7',
+  ...extra,
+});
+
+describe('nearStopSets', () => {
+  it('groups same-named stops within the radius, ignoring case and spaces', () => {
+    const stops = [
+      stop('b', 'Main  St', 46.00005),
+      stop('a', 'main st', 46),
+      stop('c', 'Main St', 46.01),
+    ];
+    expect(nearStopSets(stops, 10)).toEqual([{ keep: 'a', members: ['b'] }]);
+  });
+
+  it('measures every member from the kept stop, without chaining', () => {
+    const stops = [
+      stop('a', 'X', 46),
+      stop('b', 'X', 46.00006),
+      stop('c', 'X', 46.00012),
+    ];
+    expect(nearStopSets(stops, 10)).toEqual([{ keep: 'a', members: ['b'] }]);
+  });
+
+  it('keeps apart other names, codes, platforms, parents, types and no-name stops', () => {
+    const stops = [
+      stop('a', 'X', 46),
+      stop('b', 'Y', 46),
+      stop('c', 'X', 46, { stop_code: '2' }),
+      stop('d', 'X', 46, { platform_code: '1' }),
+      stop('e', 'X', 46, { parent_station: 'S' }),
+      stop('f', 'X', 46, { location_type: '1' }),
+      stop('g', '', 46),
+      stop('h', '', 46),
+    ];
+    expect(nearStopSets(stops, 10)).toEqual([]);
+  });
+
+  it('treats an empty location_type as 0 and skips stops without coordinates', () => {
+    const stops = [
+      stop('a', 'X', 46, { location_type: '0' }),
+      stop('b', 'X', 46),
+      { stop_id: 'c', stop_name: 'X', stop_lat: '', stop_lon: '' },
+    ];
+    expect(nearStopSets(stops, 10)).toEqual([{ keep: 'a', members: ['b'] }]);
+  });
+
+  it('re-checks a pair by name and distance', () => {
+    expect(sameStop(stop('a', 'X', 46), stop('b', 'X', 46.00005), 10)).toBe(
+      true
+    );
+    expect(sameStop(stop('a', 'X', 46), stop('b', 'X', 46.0002), 10)).toBe(
+      false
+    );
   });
 });

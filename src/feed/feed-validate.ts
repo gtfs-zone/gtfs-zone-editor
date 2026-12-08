@@ -71,6 +71,7 @@ import {
   type DuplicateSet,
   duplicateSets,
   hashNumbers,
+  nearStopSets,
   serviceSignature,
   splitEqual,
 } from '../utils/duplicate-sets';
@@ -1902,6 +1903,7 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['feedInfoWindow', feedInfoWindow],
   ['duplicateShapes', duplicateShapes],
   ['duplicateServices', duplicateServices],
+  ['duplicateStops', duplicateStops],
 ];
 
 // ─── Cleanup ─────────────────────────────────────────────────────────────────
@@ -2430,6 +2432,39 @@ function* duplicateServices(c: Sweep): Pass {
       'service_id',
       set,
       removes
+    );
+  }
+}
+
+/**
+ * DUPLICATE_STOP: stops with the same name, location_type, parent_station,
+ * platform_code, stop_code and level_id within
+ * `CONFIG.DUPLICATE_STOP_RADIUS_M` of the set's kept stop (`nearStopSets`).
+ */
+function* duplicateStops(c: Sweep): Pass {
+  const stops: Row[] = [];
+  yield* eachRow(c.s, GTFS_TABLES.STOPS, (row) => {
+    stops.push(row);
+  });
+  const radius = CONFIG.DUPLICATE_STOP_RADIUS_M;
+  for (const set of nearStopSets(stops, radius)) {
+    c.push(
+      'cleanup',
+      `stops.txt '${set.keep}' has ${set.members.length} stops with the same name within ${radius} m: ${set.members.join(', ')}`,
+      'DUPLICATE_STOP',
+      GTFS_TABLES.STOPS,
+      null,
+      {
+        file: GTFS_TABLES.STOPS,
+        id: set.keep,
+        field: 'stop_id',
+        value: set.members.join(', '),
+        cleanup: {
+          after: set.keep,
+          removes: set.members.length,
+          members: set.members,
+        },
+      }
     );
   }
 }

@@ -132,6 +132,9 @@ export const issues: Translation<typeof en> = {
   'issues.duplicateServices': 'Services qui circulent aux mêmes dates',
   'issues.duplicateServicesNote':
     'Ces services ont la même ligne calendar (jours et période, ou aucune) et les mêmes lignes calendar_dates. Fusionner fait pointer leurs trajets et timeframes vers le premier service de chaque groupe et supprime les autres : chaque trajet circule aux mêmes dates.',
+  'issues.duplicateStops': 'Arrêts de même nom très proches',
+  'issues.duplicateStopsNote':
+    "Ces arrêts ont les mêmes stop_name, location_type, parent_station, platform_code, stop_code et level_id et sont à moins de {radius} m l'un de l'autre. Fusionner fait pointer leurs stop_times, transfers et arrêts enfants vers le premier arrêt de chaque groupe et supprime les autres. Vérifiez chaque groupe : des arrêts de sens opposés peuvent porter le même nom.",
   'issues.copies': 'Copies : {ids}',
   'issues.mergeInto_one': 'Fusionner {count} copie dans {keep}',
   'issues.mergeInto_other': 'Fusionner {count} copies dans {keep}',

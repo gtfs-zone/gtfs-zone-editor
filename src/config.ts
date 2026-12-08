@@ -54,6 +54,10 @@ export const CONFIG = {
   // WCAG contrast below which a route's text color is a cleanup issue (3:1 is
   // the large-text minimum).
   ROUTE_TEXT_MIN_CONTRAST: 3,
+  // Stops with the same name and identifying fields this close, in metres,
+  // are a duplicate-stop cleanup issue. Kept small: stops on opposite sides
+  // of a street often share a name and sit 15 to 30 m apart.
+  DUPLICATE_STOP_RADIUS_M: 10,
   // Dates an issue instance lists before "and n more".
   ISSUE_DETAIL_DATES: 5,
   // Ids a duplicate set lists before "and n more".

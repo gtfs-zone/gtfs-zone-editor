@@ -129,6 +129,9 @@ export const issues: Translation<typeof en> = {
   'issues.duplicateServices': 'Services mit denselben Verkehrstagen',
   'issues.duplicateServicesNote':
     'Diese Services haben dieselbe calendar-Zeile (Wochentage und Zeitraum, oder keine) und dieselben calendar_dates-Zeilen. Zusammenführen verweist ihre Fahrten und Timeframes auf den ersten Service jeder Gruppe und löscht die anderen, jede Fahrt verkehrt also an denselben Tagen.',
+  'issues.duplicateStops': 'Nahe Haltestellen mit gleichem Namen',
+  'issues.duplicateStopsNote':
+    'Diese Haltestellen haben dieselben stop_name, location_type, parent_station, platform_code, stop_code und level_id und liegen höchstens {radius} m auseinander. Zusammenführen verweist ihre stop_times, transfers und Unterhaltestellen auf die erste Haltestelle jeder Gruppe und löscht die anderen. Prüfen Sie jede Gruppe: Haltestellen für entgegengesetzte Richtungen können denselben Namen tragen.',
   'issues.copies': 'Kopien: {ids}',
   'issues.mergeInto_one': '{count} Kopie in {keep} zusammenführen',
   'issues.mergeInto_other': '{count} Kopien in {keep} zusammenführen',
