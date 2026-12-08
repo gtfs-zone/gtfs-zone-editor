@@ -98,4 +98,18 @@ export const validation = {
   'coords.invalid': 'Invalid coordinates: lat={lat}, lng={lng}',
   'coords.lat': 'Invalid latitude: {lat}. Must be between -90 and 90',
   'coords.lng': 'Invalid longitude: {lng}. Must be between -180 and 180',
+  'stopRule.stationWithParent':
+    "a station (location_type=1) must not have a parent_station, found '{parent}'",
+  'stopRule.parentRequired':
+    'parent_station is required for location_type={type}',
+  'stopRule.wrongParentType':
+    "parent_station '{parent}' has location_type={parentType}; a location_type={type} needs a parent of location_type={expected}",
+  'stopRule.accessIncorrectLocation':
+    'stop_access is forbidden for location_type={type}',
+  'stopRule.accessNoParent':
+    'stop_access is forbidden when parent_station is empty',
+  'stopRule.unexpectedStopTime':
+    'stop_times names this location_type={type} location; only stops and platforms (0) may have stop times',
+  'stopRule.missingLevel':
+    'level_id is required for a stop an elevator pathway (pathway_mode=5) connects',
 } as const;

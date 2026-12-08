@@ -78,6 +78,12 @@ import {
 } from '../utils/duplicate-sets';
 import { isRedundantException } from '../utils/redundant-exceptions';
 import {
+  elevatorEndpoints,
+  missingLevelProblem,
+  stopHierarchyProblems,
+  unexpectedStopTimeProblem,
+} from '../utils/stop-rules';
+import {
   type ServiceWindow,
   widenServiceWindow,
 } from '../utils/service-window';
@@ -622,10 +628,20 @@ function* stops(c: Sweep): Pass {
   // them and inherit position from their parent_station. Missing coords are
   // accepted for any location_type as long as a coord-having ancestor exists;
   // otherwise an error (0/1/2) or a warning (3/4).
+  const pathways = allRows(c.s, 'pathways');
   const resolveCoord = buildStopCoordResolver(
     rows as unknown as Stops[],
-    allRows(c.s, 'pathways') as unknown as Pathways[]
+    pathways as unknown as Pathways[]
   );
+  const byId = new Map<string, Row>();
+  for (const row of rows) {
+    const id = (row.stop_id ?? '').trim();
+    if (id !== '' && !byId.has(id)) {
+      byId.set(id, row);
+    }
+  }
+  const elevatorStopIds = elevatorEndpoints(pathways);
+  const stopTimeStopIds = c.values('stop_times', 'stop_id');
   const ids = new Set<string>();
   for (let index = 0; index < rows.length; index++) {
     if (index > 0 && index % CONFIG.VALIDATE_CHUNK_ROWS === 0) {
@@ -707,6 +723,28 @@ function* stops(c: Sweep): Pass {
           file,
           rowNum,
           { file, id: rowId('stops', stop), field: 'stop_lat', value: '' }
+        );
+      }
+    }
+
+    const parent = byId.get((stop.parent_station ?? '').trim());
+    for (const problem of [
+      ...stopHierarchyProblems(stop, parent),
+      unexpectedStopTimeProblem(stop, stopTimeStopIds),
+      missingLevelProblem(stop, elevatorStopIds),
+    ]) {
+      if (problem) {
+        c.error(
+          `Row ${rowNum}: ${problem.message}`,
+          problem.code,
+          file,
+          rowNum,
+          {
+            file,
+            id: rowId('stops', stop),
+            field: problem.field,
+            value: stop[problem.field] ?? '',
+          }
         );
       }
     }

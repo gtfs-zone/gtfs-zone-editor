@@ -49,6 +49,15 @@ export const issues = {
   'issues.routeNameMissing': 'without route_short_name or route_long_name',
   'issues.missingStopName': 'without a stop_name',
   'issues.stopWithoutLocation': 'without coordinates',
+  'issues.stationWithParent': 'that are stations with a parent_station',
+  'issues.parentRequired': 'without a required parent_station',
+  'issues.wrongParentType': 'whose parent_station has the wrong location_type',
+  'issues.accessIncorrectLocation':
+    'with stop_access on a location that is not a stop',
+  'issues.accessNoParent': 'with stop_access but no parent_station',
+  'issues.unexpectedStopTime':
+    'that stop_times names but are not stops or platforms',
+  'issues.missingLevel': 'on an elevator pathway without a level_id',
   'issues.duplicateGeographyId':
     'whose location_group_id is already a stop or zone id',
   'issues.outOfRange': 'with a number out of range',

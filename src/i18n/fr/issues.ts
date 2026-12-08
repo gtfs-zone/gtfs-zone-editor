@@ -57,6 +57,15 @@ export const issues: Translation<typeof en> = {
   'issues.routeNameMissing': 'sans route_short_name ni route_long_name',
   'issues.missingStopName': 'sans stop_name',
   'issues.stopWithoutLocation': 'sans coordonnées',
+  'issues.stationWithParent': 'qui sont des stations avec un parent_station',
+  'issues.parentRequired': 'sans le parent_station obligatoire',
+  'issues.wrongParentType': 'dont le parent_station a le mauvais location_type',
+  'issues.accessIncorrectLocation':
+    "avec stop_access sur un lieu qui n'est pas un arrêt",
+  'issues.accessNoParent': 'avec stop_access mais sans parent_station',
+  'issues.unexpectedStopTime':
+    'que stop_times nomme mais qui ne sont ni arrêts ni quais',
+  'issues.missingLevel': 'sur un ascenseur sans level_id',
   'issues.duplicateGeographyId':
     "dont le location_group_id est déjà l'id d'un arrêt ou d'une zone",
   'issues.outOfRange': 'avec un nombre hors limites',

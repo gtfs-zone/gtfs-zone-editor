@@ -34,9 +34,9 @@ deprecated ones.
 
 | Status | Notices |
 | --- | --- |
-| covered | 43 |
+| covered | 50 |
 | partly | 23 |
-| not covered | 114 |
+| not covered | 107 |
 | not covered (import) | 10 |
 | can't run | 6 |
 | **total** | **196** |
@@ -45,7 +45,7 @@ Open work (partly or not covered) by severity and cost:
 
 | Severity | Cheap | Heavy |
 | --- | --- | --- |
-| error | 73 | 1 |
+| error | 66 | 1 |
 | warning | 46 | 10 |
 | info | 17 | 0 |
 
@@ -150,14 +150,14 @@ Open work (partly or not covered) by severity and cost:
 | [`missing_stop_name`](https://gtfs-validator.mobilitydata.org/rules.html#missing_stop_name-rule) | error | `missing_stop_name` | covered | cheap | |
 | [`same_name_and_description_for_stop`](https://gtfs-validator.mobilitydata.org/rules.html#same_name_and_description_for_stop-rule) | warning |  | not covered | cheap |  |
 | [`stop_without_location`](https://gtfs-validator.mobilitydata.org/rules.html#stop_without_location-rule) | error | `stop_without_location`, `missing_coords_inherited` | partly | cheap | ours accepts coordinates inherited from a parent station (as a warning); the spec does not |
-| [`location_without_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#location_without_parent_station-rule) | error |  | not covered | cheap |  |
+| [`location_without_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#location_without_parent_station-rule) | error | `location_without_parent_station` | covered | cheap |  |
 | [`platform_without_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#platform_without_parent_station-rule) | info |  | not covered | cheap |  |
-| [`station_with_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#station_with_parent_station-rule) | error |  | not covered | cheap |  |
-| [`wrong_parent_location_type`](https://gtfs-validator.mobilitydata.org/rules.html#wrong_parent_location_type-rule) | error |  | not covered | cheap |  |
+| [`station_with_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#station_with_parent_station-rule) | error | `station_with_parent_station` | covered | cheap |  |
+| [`wrong_parent_location_type`](https://gtfs-validator.mobilitydata.org/rules.html#wrong_parent_location_type-rule) | error | `wrong_parent_location_type` | covered | cheap |  |
 | [`parent_station_missing_timezone`](https://gtfs-validator.mobilitydata.org/rules.html#parent_station_missing_timezone-rule) | info |  | not covered | cheap |  |
-| [`missing_level_id`](https://gtfs-validator.mobilitydata.org/rules.html#missing_level_id-rule) | error |  | not covered | cheap |  |
-| [`stop_access_specified_for_incorrect_location`](https://gtfs-validator.mobilitydata.org/rules.html#stop_access_specified_for_incorrect_location-rule) | error |  | not covered | cheap |  |
-| [`stop_access_specified_for_stop_with_no_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#stop_access_specified_for_stop_with_no_parent_station-rule) | error |  | not covered | cheap |  |
+| [`missing_level_id`](https://gtfs-validator.mobilitydata.org/rules.html#missing_level_id-rule) | error | `missing_level_id` | covered | cheap |  |
+| [`stop_access_specified_for_incorrect_location`](https://gtfs-validator.mobilitydata.org/rules.html#stop_access_specified_for_incorrect_location-rule) | error | `stop_access_specified_for_incorrect_location` | covered | cheap |  |
+| [`stop_access_specified_for_stop_with_no_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#stop_access_specified_for_stop_with_no_parent_station-rule) | error | `stop_access_specified_for_stop_with_no_parent_station` | covered | cheap |  |
 | [`child_stop_far_from_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#child_stop_far_from_parent_station-rule) | info |  | not covered | cheap |  |
 | [`child_stop_too_far_from_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#child_stop_too_far_from_parent_station-rule) | warning |  | not covered | cheap |  |
 | [`stops_too_close`](https://gtfs-validator.mobilitydata.org/rules.html#stops_too_close-rule) | warning |  | not covered | heavy | pairwise distance over all stops; needs a spatial index |
@@ -165,7 +165,7 @@ Open work (partly or not covered) by severity and cost:
 | [`stop_too_close_to_non_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#stop_too_close_to_non_parent_station-rule) | warning |  | not covered | heavy | pairwise distance, stops against stations |
 | [`unused_station`](https://gtfs-validator.mobilitydata.org/rules.html#unused_station-rule) | warning | `unused_station` | covered | cheap | ours is a cleanup with a delete fix |
 | [`stop_without_stop_time`](https://gtfs-validator.mobilitydata.org/rules.html#stop_without_stop_time-rule) | warning | `stop_without_stop_time` | partly | cheap | ours skips a stop any other file names (transfers, stop_areas, ...); theirs looks at stop_times only |
-| [`location_with_unexpected_stop_time`](https://gtfs-validator.mobilitydata.org/rules.html#location_with_unexpected_stop_time-rule) | error |  | not covered | cheap | stop_times.stop_id pointing at a station, entrance, node or boarding area |
+| [`location_with_unexpected_stop_time`](https://gtfs-validator.mobilitydata.org/rules.html#location_with_unexpected_stop_time-rule) | error | `location_with_unexpected_stop_time` | covered | cheap | stop_times.stop_id pointing at a station, entrance, node or boarding area |
 | [`stop_without_zone_id`](https://gtfs-validator.mobilitydata.org/rules.html#stop_without_zone_id-rule) | info |  | not covered | cheap | fare_rules zone fares only |
 
 ### Trips and stop_times

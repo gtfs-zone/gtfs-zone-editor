@@ -109,4 +109,18 @@ export const validation: Translation<typeof en> = {
     'Ungültiger Breitengrad: {lat}. Muss zwischen -90 und 90 liegen',
   'coords.lng':
     'Ungültiger Längengrad: {lng}. Muss zwischen -180 und 180 liegen',
+  'stopRule.stationWithParent':
+    "eine Station (location_type=1) darf keine parent_station haben, gefunden '{parent}'",
+  'stopRule.parentRequired':
+    'parent_station ist für location_type={type} erforderlich',
+  'stopRule.wrongParentType':
+    "parent_station '{parent}' hat location_type={parentType}; ein location_type={type} braucht ein Elternteil mit location_type={expected}",
+  'stopRule.accessIncorrectLocation':
+    'stop_access ist für location_type={type} verboten',
+  'stopRule.accessNoParent':
+    'stop_access ist verboten, wenn parent_station leer ist',
+  'stopRule.unexpectedStopTime':
+    'stop_times nennt diesen Ort mit location_type={type}; nur Haltestellen und Bahnsteige (0) dürfen Fahrzeiten haben',
+  'stopRule.missingLevel':
+    'level_id ist für eine Haltestelle an einem Aufzug-Pathway (pathway_mode=5) erforderlich',
 };

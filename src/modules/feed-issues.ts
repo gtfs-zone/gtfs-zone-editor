@@ -440,6 +440,25 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   stop_without_location: {
     label: rowsLabel(t('issues.stopWithoutLocation')),
   },
+  station_with_parent_station: {
+    label: rowsLabel(t('issues.stationWithParent')),
+  },
+  location_without_parent_station: {
+    label: rowsLabel(t('issues.parentRequired')),
+  },
+  wrong_parent_location_type: {
+    label: rowsLabel(t('issues.wrongParentType')),
+  },
+  stop_access_specified_for_incorrect_location: {
+    label: rowsLabel(t('issues.accessIncorrectLocation')),
+  },
+  stop_access_specified_for_stop_with_no_parent_station: {
+    label: rowsLabel(t('issues.accessNoParent')),
+  },
+  location_with_unexpected_stop_time: {
+    label: rowsLabel(t('issues.unexpectedStopTime')),
+  },
+  missing_level_id: { label: rowsLabel(t('issues.missingLevel')) },
   missing_required_element: missingNamedKind('id'),
   missing_required_file: { label: rowsLabel(t('issues.missingRequiredFile')) },
   missing_calendar_and_calendar_date_files: {
