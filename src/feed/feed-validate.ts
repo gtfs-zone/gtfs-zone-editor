@@ -60,7 +60,12 @@ import {
   frequencyRowProblem,
 } from '../utils/frequency-rules';
 import { generateCompositeKeyFromRecord } from '../utils/gtfs-primary-keys';
-import type { InfoCode, IssueCode, RuleProblem } from '../utils/issue-codes';
+import type {
+  FeedLevelCode,
+  InfoCode,
+  IssueCode,
+  RuleProblem,
+} from '../utils/issue-codes';
 import {
   contrastRatio,
   isGtfsHexColor,
@@ -200,7 +205,7 @@ interface RowIssue {
   level: 'error' | 'warning';
   code: IssueCode;
   text: string;
-  entity?: { field: string; value: string };
+  entity: { field: string; value: string };
 }
 
 /** What one sweep reads and writes. */
@@ -228,7 +233,7 @@ class Sweep {
       try {
         collection = JSON.parse(new TextDecoder().decode(bytes));
       } catch (err) {
-        this.error(
+        this.feedError(
           `locations.geojson is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
           'malformed_json',
           GTFS_TABLES.LOCATIONS_GEOJSON
@@ -248,13 +253,14 @@ class Sweep {
     return (this.counts[table] ?? 0) > 0;
   }
 
+  /** A problem of one row (or one file, for unknown_file), named by `entity`. */
   push(
     level: MessageLevel,
     message: string,
     code: IssueCode,
-    file: string | null = null,
-    line: number | null = null,
-    entity: ValidationEntity | null = null
+    file: string | null,
+    line: number | null,
+    entity: ValidationEntity
   ): void {
     const list =
       level === 'error'
@@ -268,17 +274,17 @@ class Sweep {
       code,
       file: file || undefined,
       line: line || undefined,
-      field: entity?.field,
-      entity: entity || undefined,
+      field: entity.field,
+      entity,
     });
   }
 
   error(
     message: string,
     code: IssueCode,
-    file: string | null = null,
-    line: number | null = null,
-    entity: ValidationEntity | null = null
+    file: string | null,
+    line: number | null,
+    entity: ValidationEntity
   ): void {
     this.push('error', message, code, file, line, entity);
   }
@@ -286,11 +292,25 @@ class Sweep {
   warning(
     message: string,
     code: IssueCode,
-    file: string | null = null,
-    line: number | null = null,
-    entity: ValidationEntity | null = null
+    file: string | null,
+    line: number | null,
+    entity: ValidationEntity
   ): void {
     this.push('warning', message, code, file, line, entity);
+  }
+
+  /** A problem with no row to name, only a file or the feed as a whole. */
+  feedError(
+    message: string,
+    code: FeedLevelCode,
+    file: string | null = null
+  ): void {
+    this.errors.push({
+      level: 'error',
+      message,
+      code,
+      file: file || undefined,
+    });
   }
 
   addInfo(message: string, code: InfoCode): void {
@@ -451,13 +471,13 @@ function requiredFiles(c: Sweep): void {
   ];
   for (const table of required) {
     if (!c.s.hasTable(table)) {
-      c.error(
+      c.feedError(
         `Required file ${table}.txt is missing`,
         'missing_required_file',
         `${table}.txt`
       );
     } else if (!c.has(table)) {
-      c.error(
+      c.feedError(
         `Required file ${table}.txt has no rows`,
         'empty_required_file',
         `${table}.txt`
@@ -465,7 +485,7 @@ function requiredFiles(c: Sweep): void {
     }
   }
   if (!c.has('calendar') && !c.has('calendar_dates')) {
-    c.error(
+    c.feedError(
       'At least one calendar file is required: calendar.txt or calendar_dates.txt',
       'missing_calendar_and_calendar_date_files'
     );
@@ -504,7 +524,13 @@ function agencies(c: Sweep): void {
         `Row ${rowNum}: agency_name is required`,
         'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('agency', agency),
+          field: 'agency_name',
+          value: agency.agency_name ?? '',
+        }
       );
     }
     if ((agency.agency_url ?? '').trim() === '') {
@@ -512,14 +538,26 @@ function agencies(c: Sweep): void {
         `Row ${rowNum}: agency_url is required`,
         'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('agency', agency),
+          field: 'agency_url',
+          value: agency.agency_url ?? '',
+        }
       );
     } else if (!isValidUrl(agency.agency_url ?? '')) {
       c.error(
         `Row ${rowNum}: agency_url is not a valid URL`,
         'invalid_url',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('agency', agency),
+          field: 'agency_url',
+          value: agency.agency_url ?? '',
+        }
       );
     }
     if ((agency.agency_timezone ?? '').trim() === '') {
@@ -527,7 +565,13 @@ function agencies(c: Sweep): void {
         `Row ${rowNum}: agency_timezone is required`,
         'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('agency', agency),
+          field: 'agency_timezone',
+          value: agency.agency_timezone ?? '',
+        }
       );
     }
     const id = agency.agency_id ?? '';
@@ -537,7 +581,13 @@ function agencies(c: Sweep): void {
           `Row ${rowNum}: Duplicate agency_id '${id}'`,
           'duplicate_key',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('agency', agency),
+            field: 'agency_id',
+            value: agency.agency_id ?? '',
+          }
         );
       }
       ids.add(id);
@@ -546,7 +596,13 @@ function agencies(c: Sweep): void {
         `Row ${rowNum}: agency_id is required when multiple agencies exist`,
         'missing_required_agency_id',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('agency', agency),
+          field: 'agency_id',
+          value: agency.agency_id ?? '',
+        }
       );
     }
   });
@@ -571,7 +627,13 @@ function routes(c: Sweep): void {
         `Row ${rowNum}: route_id is required`,
         'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('routes', route),
+          field: 'route_id',
+          value: route.route_id ?? '',
+        }
       );
     } else {
       if (ids.has(id)) {
@@ -579,7 +641,13 @@ function routes(c: Sweep): void {
           `Row ${rowNum}: Duplicate route_id '${id}'`,
           'duplicate_key',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('routes', route),
+            field: 'route_id',
+            value: route.route_id ?? '',
+          }
         );
       }
       ids.add(id);
@@ -589,7 +657,13 @@ function routes(c: Sweep): void {
         `Row ${rowNum}: Either route_short_name or route_long_name is required`,
         'route_both_short_and_long_name_missing',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('routes', route),
+          field: 'route_short_name',
+          value: route.route_short_name ?? '',
+        }
       );
     }
     if (!route.route_type) {
@@ -597,7 +671,13 @@ function routes(c: Sweep): void {
         `Row ${rowNum}: route_type is required`,
         'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('routes', route),
+          field: 'route_type',
+          value: route.route_type ?? '',
+        }
       );
     } else if (!validRouteTypes.has(route.route_type)) {
       c.warning(
@@ -655,7 +735,13 @@ function* stops(c: Sweep): Pass {
         `Row ${rowNum}: stop_id is required`,
         'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('stops', stop),
+          field: 'stop_id',
+          value: stop.stop_id ?? '',
+        }
       );
     } else {
       if (ids.has(id)) {
@@ -663,7 +749,13 @@ function* stops(c: Sweep): Pass {
           `Row ${rowNum}: Duplicate stop_id '${id}'`,
           'duplicate_key',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('stops', stop),
+            field: 'stop_id',
+            value: stop.stop_id ?? '',
+          }
         );
       }
       ids.add(id);
@@ -677,7 +769,13 @@ function* stops(c: Sweep): Pass {
         `Row ${rowNum}: stop_name is required for location_type=${locType}`,
         'missing_stop_name',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('stops', stop),
+          field: 'stop_name',
+          value: stop.stop_name ?? '',
+        }
       );
     }
 
@@ -688,7 +786,13 @@ function* stops(c: Sweep): Pass {
         `Row ${rowNum}: stop_lat must be between -90.0 and 90.0`,
         'number_out_of_range',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('stops', stop),
+          field: 'stop_lat',
+          value: stop.stop_lat ?? '',
+        }
       );
     }
     if (lon !== '' && !isValidLongitude(lon)) {
@@ -696,7 +800,13 @@ function* stops(c: Sweep): Pass {
         `Row ${rowNum}: stop_lon must be between -180.0 and 180.0`,
         'number_out_of_range',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('stops', stop),
+          field: 'stop_lon',
+          value: stop.stop_lon ?? '',
+        }
       );
     }
 
@@ -707,14 +817,26 @@ function* stops(c: Sweep): Pass {
           `Row ${rowNum}: stop_lat/stop_lon are required for location_type=${locType} (no coord-having parent_station)`,
           'stop_without_location',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('stops', stop),
+            field: 'stop_lat',
+            value: stop.stop_lat ?? '',
+          }
         );
       } else if (coordRequiredByType) {
         c.warning(
           `Row ${rowNum}: stop_lat/stop_lon missing for location_type=${locType}; rendering via parent_station coords`,
           'missing_coords_inherited',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('stops', stop),
+            field: 'stop_lat',
+            value: stop.stop_lat ?? '',
+          }
         );
       } else if (!hasAncestorCoords) {
         c.warning(
@@ -781,7 +903,13 @@ function* trips(c: Sweep): Pass {
         `Row ${rowNum}: trip_id is required`,
         'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('trips', trip),
+          field: 'trip_id',
+          value: trip.trip_id ?? '',
+        }
       );
     } else {
       if (ids.has(id)) {
@@ -789,7 +917,13 @@ function* trips(c: Sweep): Pass {
           `Row ${rowNum}: Duplicate trip_id '${id}'`,
           'duplicate_key',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('trips', trip),
+            field: 'trip_id',
+            value: trip.trip_id ?? '',
+          }
         );
       }
       ids.add(id);
@@ -800,7 +934,13 @@ function* trips(c: Sweep): Pass {
           `Row ${rowNum}: ${field} is required`,
           'missing_required_field',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('trips', trip),
+            field,
+            value: trip[field] ?? '',
+          }
         );
       }
     }
@@ -882,6 +1022,7 @@ function timeIssues(field: string, value: string, out: RowIssue[]): void {
       level: 'error',
       code: 'invalid_time',
       text: `${field} format is invalid`,
+      entity: { field, value },
     });
   }
   if (UNCLEAN_VALUE.test(value)) {
@@ -923,7 +1064,7 @@ function* stopTimes(c: Sweep): Pass {
       issue.code,
       file,
       null,
-      issue.entity ? { file, id, ...issue.entity } : null
+      { file, id, ...issue.entity }
     );
   };
 
@@ -935,12 +1076,14 @@ function* stopTimes(c: Sweep): Pass {
         level: 'error',
         code: 'missing_required_field',
         text: 'stop_sequence is required',
+        entity: { field: 'stop_sequence', value: '' },
       });
     } else if (isNaN(parseInt(seq))) {
       out.push({
         level: 'error',
         code: 'invalid_integer',
         text: 'stop_sequence must be a number',
+        entity: { field: 'stop_sequence', value: seq },
       });
     }
     if (withFlex) {
@@ -971,6 +1114,7 @@ function* stopTimes(c: Sweep): Pass {
         level: 'error',
         code: 'missing_required_field',
         text: 'trip_id is required',
+        entity: { field: 'trip_id', value: trip },
       });
     } else if (tripCheck && !tripCheck.known.has(trip)) {
       out.push({
@@ -1108,7 +1252,12 @@ function* stopTimes(c: Sweep): Pass {
 function conditionalIssue(row: Row, out: RowIssue[]): void {
   const problem = flexStopTimeProblem(row);
   if (problem) {
-    out.push({ level: 'error', code: problem.code, text: problem.message });
+    out.push({
+      level: 'error',
+      code: problem.code,
+      text: problem.message,
+      entity: { field: problem.field, value: row[problem.field] ?? '' },
+    });
   }
 }
 
@@ -1194,6 +1343,7 @@ function shapeRowIssues(row: Row, out: RowIssue[]): void {
       level: 'error',
       code: 'missing_required_field',
       text: `${field} is required`,
+      entity: { field, value: row[field] ?? '' },
     });
   if ((row.shape_id ?? '').trim() === '') {
     required('shape_id');
@@ -1206,6 +1356,7 @@ function shapeRowIssues(row: Row, out: RowIssue[]): void {
       level: 'error',
       code: 'number_out_of_range',
       text: 'shape_pt_lat must be between -90.0 and 90.0',
+      entity: { field: 'shape_pt_lat', value: lat },
     });
   }
   const lon = row.shape_pt_lon ?? '';
@@ -1216,6 +1367,7 @@ function shapeRowIssues(row: Row, out: RowIssue[]): void {
       level: 'error',
       code: 'number_out_of_range',
       text: 'shape_pt_lon must be between -180.0 and 180.0',
+      entity: { field: 'shape_pt_lon', value: lon },
     });
   }
   const seq = row.shape_pt_sequence ?? '';
@@ -1226,6 +1378,7 @@ function shapeRowIssues(row: Row, out: RowIssue[]): void {
       level: 'error',
       code: 'invalid_integer',
       text: 'shape_pt_sequence must be a number',
+      entity: { field: 'shape_pt_sequence', value: seq },
     });
   }
   whitespaceIssues(row, out);
@@ -1271,13 +1424,11 @@ function* shapes(c: Sweep): Pass {
       issue.code,
       file,
       null,
-      issue.entity
-        ? {
-            file,
-            id: rowId('shapes', { shape_id: shapeId, shape_pt_sequence: seq }),
-            ...issue.entity,
-          }
-        : null
+      {
+        file,
+        id: rowId('shapes', { shape_id: shapeId, shape_pt_sequence: seq }),
+        ...issue.entity,
+      }
     );
   };
   const edited = s.editedShapeIds();
@@ -1314,7 +1465,13 @@ function* calendar(c: Sweep): Pass {
         `Row ${rowNum}: service_id is required`,
         'missing_required_field',
         calFile,
-        rowNum
+        rowNum,
+        {
+          file: calFile,
+          id: rowId('calendar', service),
+          field: 'service_id',
+          value: service.service_id ?? '',
+        }
       );
     }
     for (const field of ['start_date', 'end_date']) {
@@ -1339,7 +1496,13 @@ function* calendar(c: Sweep): Pass {
         `Row ${rowNum}: service_id is required`,
         'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('calendar_dates', exception),
+          field: 'service_id',
+          value: exception.service_id ?? '',
+        }
       );
     }
     const date = exception.date ?? '';
@@ -1354,7 +1517,13 @@ function* calendar(c: Sweep): Pass {
         `Row ${rowNum}: date is required`,
         'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('calendar_dates', exception),
+          field: 'date',
+          value: exception.date ?? '',
+        }
       );
     } else if (!isValidDate(date)) {
       c.error(
@@ -1371,7 +1540,13 @@ function* calendar(c: Sweep): Pass {
         `Row ${rowNum}: exception_type is required`,
         'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('calendar_dates', exception),
+          field: 'exception_type',
+          value: exception.exception_type ?? '',
+        }
       );
     } else if (type !== '1' && type !== '2') {
       c.error(
@@ -1420,19 +1595,18 @@ function networks(c: Sweep): void {
   if (!c.has('networks') && !c.has('route_networks')) {
     return;
   }
-  let inline = 0;
-  c.s.scan('routes', ['network_id'], ([id]) => {
-    if (id.trim() !== '') {
-      inline++;
+  const file = GTFS_TABLES.ROUTES;
+  c.s.scan('routes', ['route_id', 'network_id'], ([routeId, networkId]) => {
+    if (networkId.trim() !== '') {
+      c.error(
+        `Route '${routeId}' sets network_id '${networkId}', which is forbidden when networks.txt or route_networks.txt is present. The value is ignored and will not be exported.`,
+        'route_networks_specified_in_more_than_one_file',
+        file,
+        null,
+        { file, id: routeId, field: 'network_id', value: networkId }
+      );
     }
   });
-  if (inline > 0) {
-    c.error(
-      `network_id is set on ${inline} route(s) in routes.txt, which is forbidden when networks.txt or route_networks.txt is present. Those values are ignored and will not be exported.`,
-      'route_networks_specified_in_more_than_one_file',
-      GTFS_TABLES.ROUTES
-    );
-  }
 }
 
 /**
@@ -1461,7 +1635,13 @@ function stopAreas(c: Sweep): void {
         `Row ${index + 1}: stop '${stopId}' has location_type ${locationType}, which cannot be assigned to an area`,
         'invalid_area_assignment',
         GTFS_TABLES.STOP_AREAS,
-        index + 1
+        index + 1,
+        {
+          file: GTFS_TABLES.STOP_AREAS,
+          id: rowId('stop_areas', row),
+          field: 'stop_id',
+          value: row.stop_id ?? '',
+        }
       );
     }
   });
@@ -1581,7 +1761,13 @@ function* conditionalPresence(c: Sweep): Pass {
           `Row ${index + 1}: ${problem.message}`,
           problem.code,
           file,
-          index + 1
+          index + 1,
+          {
+            file: file,
+            id: rowId(tableOf(file), row),
+            field: problem.field,
+            value: row[problem.field] ?? '',
+          }
         );
       }
     });
@@ -1693,29 +1879,45 @@ function riderCategoryDefaults(c: Sweep): void {
       (row.is_default_fare_category ?? '').trim() === '1',
     ])
   );
-  const categoriesByProduct = new Map<string, Set<string>>();
+  const rowsByProduct = new Map<string, Row[]>();
   for (const product of allRows(c.s, 'fare_products')) {
     const productId = product.fare_product_id ?? '';
     const categoryId = (product.rider_category_id ?? '').trim();
     if (productId === '' || categoryId === '') {
       continue;
     }
-    const set = categoriesByProduct.get(productId) ?? new Set<string>();
-    set.add(categoryId);
-    categoriesByProduct.set(productId, set);
+    const rows = rowsByProduct.get(productId) ?? [];
+    rows.push(product);
+    rowsByProduct.set(productId, rows);
   }
-  for (const [productId, eligible] of categoriesByProduct) {
+  const file = GTFS_TABLES.FARE_PRODUCTS;
+  for (const [productId, rows] of rowsByProduct) {
+    const eligible = new Set(
+      rows.map((row) => (row.rider_category_id ?? '').trim())
+    );
     if (eligible.size < 2) {
       continue;
     }
     const defaults = [...eligible].filter((id) => isDefault.get(id) === true);
-    if (defaults.length !== 1) {
+    if (defaults.length === 1) {
+      continue;
+    }
+    // One instance per fare_products row naming one of the categories.
+    for (const row of rows) {
+      const categoryId = row.rider_category_id ?? '';
       c.error(
         `fare_product_id '${productId}' is eligible for ${eligible.size} rider categories but ${defaults.length} of them are marked is_default_fare_category=1; exactly one is required`,
         defaults.length > 1
           ? 'fare_product_with_multiple_default_rider_categories'
           : 'fare_product_without_default_rider_category',
-        GTFS_TABLES.RIDER_CATEGORIES
+        file,
+        null,
+        {
+          file,
+          id: rowId('fare_products', row),
+          field: 'rider_category_id',
+          value: categoryId,
+        }
       );
     }
   }

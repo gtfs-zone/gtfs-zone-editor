@@ -105,6 +105,19 @@ export const ISSUE_CODES = {
 
 export type IssueCode = keyof typeof ISSUE_CODES;
 
+/**
+ * Codes raised with no row to name: a missing, empty or unreadable file, or
+ * neither calendar file. Every other code is raised with its row.
+ */
+export const FEED_LEVEL_CODES = [
+  'missing_required_file',
+  'empty_required_file',
+  'missing_calendar_and_calendar_date_files',
+  'malformed_json',
+] as const satisfies readonly IssueCode[];
+
+export type FeedLevelCode = (typeof FEED_LEVEL_CODES)[number];
+
 /** The validator's rule page for a `validator` code; undefined for `editor` ones. */
 export function validatorRuleUrl(code: IssueCode): string | undefined {
   return ISSUE_CODES[code] === 'validator'
@@ -121,8 +134,12 @@ export type InfoCode =
   | 'stop_time_count'
   | 'shape_point_count';
 
-/** One broken rule: the code it reports under and the message for the row. */
+/**
+ * One broken rule: the code it reports under, the field it blames (the
+ * issue entity's field) and the message for the row.
+ */
 export interface RuleProblem {
   code: IssueCode;
+  field: string;
   message: string;
 }

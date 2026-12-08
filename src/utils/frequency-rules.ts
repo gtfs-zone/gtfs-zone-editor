@@ -29,15 +29,6 @@ export function frequencyPeriodKey(row: Record<string, unknown>): string {
 }
 
 /**
- * One violation, with its issue code and the field it blames. The feed
- * validator needs both; the timetable's commit gate only needs the message.
- */
-export interface FrequencyProblem extends RuleProblem {
-  /** The field the rule blames, for the issue entity. */
-  field: string;
-}
-
-/**
  * Required fields, value formats, ordering, and overlap against the trip's
  * other periods.
  *
@@ -48,12 +39,12 @@ export interface FrequencyProblem extends RuleProblem {
 export function frequencyRowProblem(
   row: Record<string, unknown>,
   siblings: Record<string, unknown>[] = []
-): FrequencyProblem | null {
+): RuleProblem | null {
   const problem = (
     code: IssueCode,
     field: string,
     message: string
-  ): FrequencyProblem => ({ code, field, message });
+  ): RuleProblem => ({ code, field, message });
   const required = (field: string) =>
     problem('missing_required_field', field, t('freq.required', { field }));
 

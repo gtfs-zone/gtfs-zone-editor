@@ -25,10 +25,11 @@ function cell(row: Record<string, unknown>, field: string): string {
 export function flexStopTimeProblem(
   row: Record<string, unknown>
 ): RuleProblem | null {
-  const problem = (code: IssueCode, message: string): RuleProblem => ({
-    code,
-    message,
-  });
+  const problem = (
+    code: IssueCode,
+    field: string,
+    message: string
+  ): RuleProblem => ({ code, field, message });
   const stop_id = cell(row, 'stop_id');
   const location_group_id = cell(row, 'location_group_id');
   const location_id = cell(row, 'location_id');
@@ -40,11 +41,12 @@ export function flexStopTimeProblem(
   ].filter(([, value]) => value !== '');
 
   if (named.length === 0) {
-    return problem('conditional_presence', t('flexRule.oneOf'));
+    return problem('conditional_presence', 'stop_id', t('flexRule.oneOf'));
   }
   if (named.length > 1) {
     return problem(
       'forbidden_geography_id',
+      named[named.length - 1][0],
       t('flexRule.exclusive', {
         fields: named.map(([field]) => field).join(t('flexRule.and')),
       })
@@ -58,6 +60,9 @@ export function flexStopTimeProblem(
   if ((start === '') !== (end === '')) {
     return problem(
       'missing_pickup_or_drop_off_window',
+      start === ''
+        ? 'start_pickup_drop_off_window'
+        : 'end_pickup_drop_off_window',
       t('rule.bothOrNeither', {
         a: 'start_pickup_drop_off_window',
         b: 'end_pickup_drop_off_window',
@@ -67,6 +72,7 @@ export function flexStopTimeProblem(
   if (!hasWindow && (location_group_id !== '' || location_id !== '')) {
     return problem(
       'missing_pickup_or_drop_off_window',
+      'start_pickup_drop_off_window',
       t('flexRule.windowRequired', {
         field: location_group_id !== '' ? 'location_group_id' : 'location_id',
       })
@@ -81,6 +87,7 @@ export function flexStopTimeProblem(
   if (arrival !== '' || departure !== '') {
     return problem(
       'forbidden_arrival_or_departure_time',
+      arrival !== '' ? 'arrival_time' : 'departure_time',
       t('flexRule.windowForbidden')
     );
   }
@@ -88,18 +95,30 @@ export function flexStopTimeProblem(
   const startSecs = TimeFormatter.timeToSeconds(start);
   const endSecs = TimeFormatter.timeToSeconds(end);
   if (startSecs !== null && endSecs !== null && startSecs > endSecs) {
-    return problem('invalid_pickup_drop_off_window', t('flexRule.windowOrder'));
+    return problem(
+      'invalid_pickup_drop_off_window',
+      'end_pickup_drop_off_window',
+      t('flexRule.windowOrder')
+    );
   }
 
   // Empty is equivalent to 0 for both, and 0 is forbidden under a window, so an
   // empty value is a violation rather than something to skip.
   const pickup_type = cell(row, 'pickup_type');
   if (pickup_type !== '1' && pickup_type !== '2') {
-    return problem('forbidden_pickup_type', t('flexRule.pickupType'));
+    return problem(
+      'forbidden_pickup_type',
+      'pickup_type',
+      t('flexRule.pickupType')
+    );
   }
   const drop_off_type = cell(row, 'drop_off_type');
   if (drop_off_type !== '1' && drop_off_type !== '2' && drop_off_type !== '3') {
-    return problem('forbidden_drop_off_type', t('flexRule.dropOffType'));
+    return problem(
+      'forbidden_drop_off_type',
+      'drop_off_type',
+      t('flexRule.dropOffType')
+    );
   }
 
   for (const field of ['continuous_pickup', 'continuous_drop_off']) {
@@ -107,6 +126,7 @@ export function flexStopTimeProblem(
     if (value !== '' && value !== '1') {
       return problem(
         'forbidden_continuous_pickup_drop_off',
+        field,
         t('flexRule.continuous', { field })
       );
     }
@@ -299,6 +319,7 @@ export function bookingRuleProblem(
     BOOKING_FORBIDDEN[booking_type] ?? 'conditional_presence';
   const forbidden = (field: string): RuleProblem => ({
     code: forbiddenCode,
+    field,
     message: t('booking.forbiddenFor', { field, type: booking_type }),
   });
 
@@ -314,6 +335,7 @@ export function bookingRuleProblem(
     if (duration_min === '') {
       return {
         code: 'missing_prior_notice_duration_min',
+        field: 'prior_notice_duration_min',
         message: t('booking.requiredFor', {
           field: 'prior_notice_duration_min',
           type: '1',
@@ -332,6 +354,7 @@ export function bookingRuleProblem(
     if (last_day === '') {
       return {
         code: 'missing_prior_notice_last_day',
+        field: 'prior_notice_last_day',
         message: t('booking.requiredFor', {
           field: 'prior_notice_last_day',
           type: '2',
@@ -346,6 +369,7 @@ export function bookingRuleProblem(
     // A last_time alone is only reachable for a type that forbids last_day.
     return {
       code: last_time === '' ? 'missing_prior_notice_last_time' : forbiddenCode,
+      field: 'prior_notice_last_time',
       message: t('rule.bothOrNeither', {
         a: 'prior_notice_last_day',
         b: 'prior_notice_last_time',
@@ -360,6 +384,7 @@ export function bookingRuleProblem(
     if (booking_type === '1' && duration_max !== '') {
       return {
         code: 'forbidden_prior_notice_start_day',
+        field: 'prior_notice_start_day',
         message: t('booking.startDayMax'),
       };
     }
@@ -371,6 +396,7 @@ export function bookingRuleProblem(
         start_time === ''
           ? 'missing_prior_notice_start_time'
           : 'forbidden_prior_notice_start_time',
+      field: 'prior_notice_start_time',
       message: t('rule.bothOrNeither', {
         a: 'prior_notice_start_day',
         b: 'prior_notice_start_time',
@@ -381,6 +407,7 @@ export function bookingRuleProblem(
   if (service_id !== '' && booking_type !== '2') {
     return {
       code: forbiddenCode,
+      field: 'prior_notice_service_id',
       message: t('booking.serviceOnly2', { type: booking_type }),
     };
   }

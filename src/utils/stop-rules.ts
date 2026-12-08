@@ -13,11 +13,6 @@ import type { IssueCode, RuleProblem } from './issue-codes';
 
 type StopRow = Record<string, string | undefined>;
 
-/** One violation, with the stops.txt field it blames. */
-export interface StopProblem extends RuleProblem {
-  field: string;
-}
-
 function cell(row: StopRow, field: string): string {
   return (row[field] ?? '').trim();
 }
@@ -44,8 +39,8 @@ function expectedParentType(locationType: string): string | null {
 export function stopHierarchyProblems(
   row: StopRow,
   parent: StopRow | undefined
-): StopProblem[] {
-  const out: StopProblem[] = [];
+): RuleProblem[] {
+  const out: RuleProblem[] = [];
   const problem = (code: IssueCode, field: string, message: string) =>
     out.push({ code, field, message });
   const type = locationTypeOf(row);
@@ -107,7 +102,7 @@ export function stopHierarchyProblems(
 export function unexpectedStopTimeProblem(
   row: StopRow,
   stopTimeStopIds: ReadonlySet<string>
-): StopProblem | null {
+): RuleProblem | null {
   const type = locationTypeOf(row);
   if (type === '0' || !stopTimeStopIds.has(cell(row, 'stop_id'))) {
     return null;
@@ -139,7 +134,7 @@ export function elevatorEndpoints(pathways: StopRow[]): Set<string> {
 export function missingLevelProblem(
   row: StopRow,
   elevatorStopIds: ReadonlySet<string>
-): StopProblem | null {
+): RuleProblem | null {
   if (
     cell(row, 'level_id') !== '' ||
     !elevatorStopIds.has(cell(row, 'stop_id'))

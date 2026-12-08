@@ -47,6 +47,7 @@ Invariants (details in [docs/architecture.md](docs/architecture.md)):
 - [No IndexedDB request is awaited without a timeout](docs/architecture.md#indexeddb-requests), and no connection blocks another tab's upgrade.
 - [Never yield with `setTimeout` on a long job](docs/architecture.md#yielding-on-long-jobs); use `yieldToEventLoop`.
 - [Feed-scoped caches key on `feedGeneration` or subscribe to `onFeedReplaced`](docs/architecture.md#feed-scoped-caches).
+- [Every Check issue names its row](docs/architecture.md#check-issues); only `FEED_LEVEL_CODES` are raised without one.
 
 ## Conventions
 

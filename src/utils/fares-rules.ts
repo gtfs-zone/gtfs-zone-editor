@@ -32,6 +32,7 @@ export function timeframeProblem(
   if ((start === '') !== (end === '')) {
     return {
       code: 'timeframe_only_start_or_end_time_specified',
+      field: start === '' ? 'start_time' : 'end_time',
       message: t('rule.bothOrNeither', { a: 'start_time', b: 'end_time' }),
     };
   }
@@ -44,11 +45,16 @@ export function timeframeProblem(
     }
     const seconds = localTimeSeconds(value);
     if (seconds === null) {
-      return { code: 'invalid_time', message: t('rule.wallClock', { field }) };
+      return {
+        code: 'invalid_time',
+        field,
+        message: t('rule.wallClock', { field }),
+      };
     }
     if (seconds > DAY_SECONDS) {
       return {
         code: 'timeframe_start_or_end_time_greater_than_twenty_four_hours',
+        field,
         message: t('rule.notAfter24', { field }),
       };
     }
@@ -70,6 +76,7 @@ export function fareLegJoinRuleProblem(
   if ((from === '') !== (to === '')) {
     return {
       code: 'conditional_presence',
+      field: from === '' ? 'from_stop_id' : 'to_stop_id',
       message: t('rule.bothOrNeither', { a: 'from_stop_id', b: 'to_stop_id' }),
     };
   }
@@ -93,6 +100,7 @@ export function fareTransferRuleProblem(
         type === ''
           ? 'fare_transfer_rule_duration_limit_without_type'
           : 'fare_transfer_rule_duration_limit_type_without_duration_limit',
+      field: type === '' ? 'duration_limit_type' : 'duration_limit',
       message: t('rule.bothOrNeither', {
         a: 'duration_limit',
         b: 'duration_limit_type',
@@ -122,6 +130,7 @@ export function transferProblem(
       if (cell(row, field) === '') {
         return {
           code: 'conditional_presence',
+          field,
           message: t('rule.requiredWhen', {
             field,
             condition: t('cond.transferType', { type: transferType }),
@@ -135,6 +144,7 @@ export function transferProblem(
     if (cell(row, field) === '') {
       return {
         code: 'conditional_presence',
+        field,
         message: t('rule.requiredWhen', {
           field,
           condition: t('cond.transferTypeStops'),
