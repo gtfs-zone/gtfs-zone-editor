@@ -41,6 +41,7 @@ export class BrowseNavigation {
     highlightPathway: (pathway_id: string) => void;
     highlightZone: (location_id: string) => void;
     highlightLocationGroup: (location_group_id: string) => void;
+    highlightShape: (shape_id: string) => void;
     hoverStop: (stop_id: string | null) => void;
     hoverTransfer: (
       edge: { from_stop_id: string; to_stop_id: string } | null
@@ -77,6 +78,7 @@ export class BrowseNavigation {
       highlightPathway: (pathway_id: string) => void;
       highlightZone: (location_id: string) => void;
       highlightLocationGroup: (location_group_id: string) => void;
+      highlightShape: (shape_id: string) => void;
       hoverStop: (stop_id: string | null) => void;
       hoverTransfer: (
         edge: { from_stop_id: string; to_stop_id: string } | null
@@ -167,6 +169,8 @@ export class BrowseNavigation {
           this.mapController.highlightZone(location_id),
         highlightLocationGroup: (location_group_id: string) =>
           this.mapController.highlightLocationGroup(location_group_id),
+        highlightShape: (shape_id: string) =>
+          this.mapController.highlightShape(shape_id),
         hoverStop: (stop_id: string | null) =>
           this.mapController.hoverStop(stop_id),
         hoverTransfer: (

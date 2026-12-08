@@ -168,6 +168,7 @@ export interface ContentRendererDependencies {
     highlightPathway: (pathway_id: string) => void;
     highlightZone: (location_id: string) => void;
     highlightLocationGroup: (location_group_id: string) => void;
+    highlightShape: (shape_id: string) => void;
     hoverStop: (stop_id: string | null) => void;
     hoverTransfer: (
       edge: { from_stop_id: string; to_stop_id: string } | null
@@ -355,8 +356,11 @@ export class PageContentRenderer {
       case 'location_group':
         map.highlightLocationGroup(pageState.location_group_id);
         break;
+      case 'shape':
+        map.highlightShape(pageState.shape_id);
+        break;
       default:
-        // home, service and shape: no single object to focus, frame the whole feed
+        // home and service: no single object to focus, frame the whole feed
         map.focusFeed();
         break;
     }

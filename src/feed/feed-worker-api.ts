@@ -398,6 +398,43 @@ function shapeDetails(
   return out;
 }
 
+/** The routes and stops of the trips using one shape, for its page's map. */
+export interface ShapeStops {
+  route_ids: string[];
+  /** Distinct stop_ids over every trip's stops, in first-seen order. */
+  stop_ids: string[];
+}
+
+/** Routes and stops of the trips using `shapeId`; trips sharing a stop list are read once. */
+function shapeStops(s: FeedStore, shapeId: string): ShapeStops {
+  const routes = new Set<string>();
+  const stops = new Set<string>();
+  if (!s.hasTable('trips')) {
+    return { route_ids: [], stop_ids: [] };
+  }
+  const lists = new Set<string>();
+  const withTimes = s.hasTable('stop_times');
+  for (const { row } of s.find('trips', 'shape_id', shapeId)) {
+    const trip = row.trip_id ?? '';
+    routes.add(row.route_id ?? '');
+    if (!withTimes) {
+      continue;
+    }
+    const key = s.stopListKey(trip);
+    if (key === null || lists.has(key)) {
+      continue;
+    }
+    lists.add(key);
+    for (const stop of s.tripStops(trip)) {
+      if (stop.stop_id) {
+        stops.add(stop.stop_id);
+      }
+    }
+  }
+  routes.delete('');
+  return { route_ids: [...routes], stop_ids: [...stops] };
+}
+
 /** How far `recover` brought the store towards the stored version. */
 /** A non-table entry parsed as CSV, for a read-only view. */
 export interface FileTable {
@@ -1053,6 +1090,10 @@ export function feedWorkerApi(ctx: StoreContext) {
     /** Timetables and endpoints of the named shapes. */
     shapeDetails: (ids: string[]): Record<string, ShapeDetail> =>
       shapeDetails(ctx.store(), ids),
+
+    /** Routes and stops of the trips using one shape. */
+    shapeStops: (shapeId: string): ShapeStops =>
+      shapeStops(ctx.store(), shapeId),
 
     /** Re-index the map's route lines; returns each route's bounds. */
     mapRoutes: (): MapRoutesBuilt => mapTiles.buildRoutes(ctx.store()),

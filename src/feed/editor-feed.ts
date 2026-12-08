@@ -48,6 +48,7 @@ import type {
   Persistence,
   RouteRefs,
   ShapeDetail,
+  ShapeStops,
   ShapeSummary,
   Versions,
 } from './feed-worker-api';
@@ -400,6 +401,11 @@ export class EditorFeed {
   /** Timetables and endpoints of the named shapes (built in the worker). */
   shapeDetails(ids: string[]): Promise<Record<string, ShapeDetail>> {
     return this.requireClient().call('shapeDetails', ids);
+  }
+
+  /** Routes and stops of the trips using one shape (built in the worker). */
+  shapeStops(shapeId: string): Promise<ShapeStops> {
+    return this.requireClient().call('shapeStops', shapeId);
   }
 
   /** Re-index the map's route lines in the worker; each route's bounds. */

@@ -38,6 +38,7 @@ import {
   type PlacePayload,
 } from 'gtfs-zone-web-common/map/place-search';
 import { t } from '../i18n/messages';
+import { routeColor } from 'gtfs-zone-web-common/gtfs/route-colors';
 
 // Map interaction modes
 export enum MapMode {
@@ -51,6 +52,7 @@ export type FocusedObject =
   | { type: 'pathway'; id: string }
   | { type: 'route'; id: string }
   | { type: 'zone'; id: string }
+  | { type: 'shape'; id: string }
   | { type: 'none' };
 
 // Callback interfaces
@@ -104,6 +106,14 @@ export class MapController {
   private resizeTimeout: NodeJS.Timeout | null = null;
   private basemapChangeHandlerSet = false;
   private focusedObject: FocusedObject = { type: 'none' };
+  /** The shape page's line, kept to redraw it after a basemap switch. */
+  private focusedShape: {
+    coordinates: [number, number][];
+    color: string | null;
+    stop_ids: string[];
+  } | null = null;
+  /** Bumped per shape focus, so a fetch that lands late is dropped. */
+  private shapeSeq = 0;
   // Rings the place picked from search until cleared; made on first pick.
   private placeMarker: SearchPlaceMarker | null = null;
   // Sole owner of the route spotlight (line dimming + revealed stops). Null when cleared.
@@ -159,6 +169,9 @@ export class MapController {
         break;
       case 'zone':
         this.fitToZone(this.focusedObject.id);
+        break;
+      case 'shape':
+        this.fitToShape();
         break;
       default:
         this.fitMapToData();
@@ -437,6 +450,7 @@ export class MapController {
           // Re-apply whatever spotlight was active before the basemap swap,
           // regardless of which focus type produced it.
           this.applySpotlight(this.spotlightRouteIds);
+          this.drawFocusedShape();
           if (obj.type === 'stop') {
             // The new source dropped every feature state and the transfer
             // layers went with the old style, so the additive half of the stop
@@ -521,6 +535,8 @@ export class MapController {
       return;
     }
     this.focusedObject = { type: 'none' };
+    this.focusedShape = null;
+    this.shapeSeq++;
     this.focusedTransfers = { stop_id: '', rows: [] };
     this.transferSeq++;
     this.spotlightRouteIds = null;
@@ -538,6 +554,8 @@ export class MapController {
 
     // Reset focus state when feed changes
     this.focusedObject = { type: 'none' };
+    this.focusedShape = null;
+    this.shapeSeq++;
     this.spotlightRouteIds = null;
     this.appliedStopsFilterKey = '';
     this.layerManager?.setStopsFilter(null);
@@ -857,7 +875,11 @@ export class MapController {
     keepVisible: string[] = []
   ): void {
     const oldStation = this.deriveExpandedStation();
+    const leavingShape = this.focusedObject.type === 'shape';
     this.focusedObject = obj;
+    if (obj.type !== 'shape' && (leavingShape || this.focusedShape)) {
+      this.clearFocusedShape();
+    }
     const newStation = this.deriveExpandedStation();
     this.layerManager?.setFocusedStop(obj.type === 'stop' ? obj.id : null);
     this.layerManager?.setFocusedZone(obj.type === 'zone' ? obj.id : null);
@@ -1212,6 +1234,95 @@ export class MapController {
     this.fitToZone(location_id);
 
     console.log(`Highlighted zone: ${location_id}`);
+  }
+
+  /**
+   * Draw one shape alone: every route dimmed, the shape's line in its first
+   * route's color, its trips' stops revealed, and the camera fit to the line.
+   */
+  public highlightShape(shape_id: string): void {
+    this.interactionHandler?.setHighlightedStop(null);
+    this.layerManager?.clearHighlights();
+    this.applySpotlight(null);
+    this.applyFocusedObject({ type: 'shape', id: shape_id });
+    this.clearFocusedShape();
+
+    const feed = this.feed;
+    if (!feed?.isOpen) {
+      return;
+    }
+    const seq = ++this.shapeSeq;
+    Promise.all([feed.read('shapeRows', shape_id), feed.shapeStops(shape_id)])
+      .then(([rows, uses]) => {
+        if (seq !== this.shapeSeq) {
+          console.log(`[MapController] shape ${shape_id} superseded`);
+          return;
+        }
+        const coordinates = (rows as FeedRowList)
+          .map((r) => ({
+            seq: Number(r.shape_pt_sequence),
+            lon: Number(r.shape_pt_lon),
+            lat: Number(r.shape_pt_lat),
+          }))
+          .filter((p) => isFinite(p.lon) && isFinite(p.lat))
+          .sort((a, b) => a.seq - b.seq)
+          .map((p) => [p.lon, p.lat] as [number, number]);
+        const route = uses.route_ids
+          .map((id) => feed.byKey('routes', id))
+          .find((r) => r !== null);
+        this.focusedShape = {
+          coordinates,
+          color: route ? routeColor(route.route_id, route.route_color) : null,
+          stop_ids: [...this.withAncestors(new Set(uses.stop_ids))],
+        };
+        this.drawFocusedShape();
+        this.fitToShape();
+        console.log(
+          `Highlighted shape: ${shape_id} (${coordinates.length} points, ${uses.stop_ids.length} stops)`
+        );
+      })
+      .catch((err: unknown) =>
+        console.error(`[MapController] shape ${shape_id} failed:`, err)
+      );
+  }
+
+  /** Draw `focusedShape` over dimmed routes, with its stops revealed. */
+  private drawFocusedShape(): void {
+    const shape = this.focusedShape;
+    if (!shape) {
+      return;
+    }
+    this.routeRenderer?.dimAllRoutes();
+    this.layerManager?.showShapeLine(shape.coordinates, shape.color);
+    this.layerManager?.setRouteStops(shape.stop_ids);
+  }
+
+  /** Drop the shape page's line and undo its dimming. */
+  private clearFocusedShape(): void {
+    this.shapeSeq++;
+    if (!this.focusedShape) {
+      return;
+    }
+    this.focusedShape = null;
+    this.layerManager?.clearShapeLine();
+    this.applySpotlight(this.spotlightRouteIds);
+  }
+
+  /** Fit the viewport to the focused shape's line. */
+  private fitToShape(): void {
+    const coords = this.focusedShape?.coordinates ?? [];
+    if (!this.map || coords.length === 0) {
+      return;
+    }
+    const bounds = new LngLatBounds(coords[0], coords[0]);
+    for (const c of coords) {
+      bounds.extend(c);
+    }
+    this.autoFit(bounds, {
+      padding: fitPadding(this.map, 80, this.bottomPadding),
+      duration: 1000,
+      essential: true,
+    });
   }
 
   /**
