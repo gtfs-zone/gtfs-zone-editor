@@ -20,12 +20,13 @@ import type {
   IssueSeverity,
 } from 'gtfs-zone-web-common/ui/issue-list';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
-import type {
-  InstanceChange,
-  InstanceLink,
-  InstanceText,
-  IssueInstance,
-  IssueInstanceMember,
+import {
+  instanceSummary,
+  type InstanceChange,
+  type InstanceLink,
+  type InstanceText,
+  type IssueInstance,
+  type IssueInstanceMember,
 } from 'gtfs-zone-web-common/ui/instance-list';
 import type { PageState } from '../types/page-state';
 import { pageStateHref } from './page-state-manager';
@@ -169,7 +170,7 @@ export interface IssueKind {
   label(group: IssueGroup): string;
   note?(group: IssueGroup): string | undefined;
   /** An instance's detail line; default `field: value`. */
-  detail?(entity: ValidationEntity): string | undefined;
+  detail?(entity: ValidationEntity): InstanceText | undefined;
   /** The rows an instance groups, listed under it in place of its detail. */
   members?(entity: ValidationEntity): IssueInstanceMember[];
   /** Each instance is a file: its label is the entity's file name. */
@@ -207,6 +208,15 @@ function describeCleanupValues(result: CleanupValuesResult): string {
   return parts.join('; ');
 }
 
+/** `items` joined by ", ", those past `shown` collapsed behind "and N more". */
+function collapsedList(items: string[], shown: number): InstanceText {
+  const head = items.slice(0, shown).join(', ');
+  const rest = items.slice(shown);
+  return rest.length > 0
+    ? [head, { more: [`, ${rest.join(', ')}`], count: rest.length }]
+    : head;
+}
+
 /** `${file} rows ${text}`, the shape most labels take. */
 function rowsLabel(text: string): IssueKind['label'] {
   return (group) => t('issues.rows', { file: group.file, text });
@@ -226,12 +236,12 @@ function duplicateKind(
     note,
     wholeRow: true,
     detail: (entity) => {
-      const ids = entity.cleanup?.members ?? [];
-      const shown = ids.slice(0, CONFIG.ISSUE_DETAIL_IDS).join(', ');
-      const more = ids.length - CONFIG.ISSUE_DETAIL_IDS;
-      return t('issues.copies', {
-        ids: more > 0 ? shown + t('delete.andMore', { count: more }) : shown,
-      });
+      // Only the tooltip shows this; the instance list has the members.
+      const ids = collapsedList(
+        entity.cleanup?.members ?? [],
+        CONFIG.ISSUE_DETAIL_IDS
+      );
+      return t('issues.copies', { ids: instanceSummary(ids) });
     },
     members: (entity) =>
       (entity.cleanup?.members ?? []).map((id) => {
@@ -556,13 +566,10 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
     label: () => t('issues.redundantExceptions'),
     note: () => t('issues.redundantExceptionsNote'),
     detail: (entity) => {
-      const dates = entity.value.split(' ');
-      const shown = dates
-        .slice(0, CONFIG.ISSUE_DETAIL_DATES)
-        .map(formatGtfsDate)
-        .join(', ');
-      const more = dates.length - CONFIG.ISSUE_DETAIL_DATES;
-      return more > 0 ? shown + t('delete.andMore', { count: more }) : shown;
+      return collapsedList(
+        entity.value.split(' ').map(formatGtfsDate),
+        CONFIG.ISSUE_DETAIL_DATES
+      );
     },
     removes: (entities) => ({
       file: 'calendar_dates.txt',
@@ -1312,7 +1319,7 @@ function rowIssueDetail(issue: RowIssue): string {
   }
   const kind = issueKind(issue.code);
   if (kind.detail) {
-    return kind.detail(entity) ?? '';
+    return instanceSummary(kind.detail(entity) ?? '');
   }
   return entity.field
     ? `${entity.field}: ${formatIssueValue(entity.value)}`

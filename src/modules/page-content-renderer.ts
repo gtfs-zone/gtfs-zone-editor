@@ -73,6 +73,7 @@ import {
   setPickerTriggerContent,
 } from '../utils/picker-trigger';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
+import { renderMoreText } from 'gtfs-zone-web-common/ui/more-list';
 import {
   getCurrentPageState,
   navigateToHome,
@@ -1869,11 +1870,16 @@ export class PageContentRenderer {
     }
 
     const tripIds = [...new Set(stopTimes.map((st) => st.trip_id as string))];
-    const tripSummary =
-      tripIds.slice(0, 5).join(', ') +
-      (tripIds.length > 5
-        ? t('delete.andMore', { count: tripIds.length - 5 })
-        : '');
+    const tripSummary = renderMoreText(
+      escapeHtml(tripIds.slice(0, 5).join(', ')),
+      escapeHtml(
+        tripIds
+          .slice(5)
+          .map((id) => `, ${id}`)
+          .join('')
+      ),
+      tripIds.length - 5
+    );
     await showModal({
       title: t('page.stopHasVisits'),
       body: `<p>${t('page.stopReferenced', {
@@ -1971,11 +1977,16 @@ export class PageContentRenderer {
     }
 
     const tripIds = [...new Set(stopTimes.map((st) => st.trip_id as string))];
-    const tripSummary =
-      tripIds.slice(0, 5).join(', ') +
-      (tripIds.length > 5
-        ? t('delete.andMore', { count: tripIds.length - 5 })
-        : '');
+    const tripSummary = renderMoreText(
+      escapeHtml(tripIds.slice(0, 5).join(', ')),
+      escapeHtml(
+        tripIds
+          .slice(5)
+          .map((id) => `, ${id}`)
+          .join('')
+      ),
+      tripIds.length - 5
+    );
     await showModal({
       title: t('page.zoneHasPickups'),
       body: `<p>${t('page.zoneReferenced', {

@@ -33,7 +33,6 @@ export const common: Translation<typeof en> = {
   'entity.zone': 'Zone',
   'common.noneOption': '- keine -',
   'delete.cascade': '{label} + {parts}',
-  'delete.andMore': ' … und {count} weitere',
   'delete.route': 'Linie löschen',
   'delete.service': 'Service löschen',
   'delete.agency': 'Verkehrsunternehmen löschen',
