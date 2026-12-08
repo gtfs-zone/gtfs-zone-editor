@@ -1143,8 +1143,13 @@ export function feedWorkerApi(ctx: StoreContext) {
      * Run the feed validation for one short step. Call until `done`; other
      * calls run between steps, and a store change restarts the sweep.
      */
-    validateStep: (): ValidateStep =>
-      validator.step(ctx.store(), revision, requireState().extensionColumns),
+    validateStep: (shapeToleranceM: number): ValidateStep =>
+      validator.step(
+        ctx.store(),
+        revision,
+        requireState().extensionColumns,
+        shapeToleranceM
+      ),
 
     /**
      * Run the zip export for one short step. Call until `done`; other calls

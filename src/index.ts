@@ -47,6 +47,7 @@ import { HistoryController } from './modules/history-controller';
 import { TabLockController } from './modules/tab-lock';
 import { humanLabel } from './utils/patch-label';
 import { bindExtensionColumns } from './utils/extension-fields';
+import { getShapeTolerance } from './utils/shape-tolerance';
 import { bindFeedActiveRange } from './utils/feed-active-range';
 import {
   setHelpPages,
@@ -226,7 +227,8 @@ export class GTFSEditor {
     setFeedIssueRevalidator({
       validate: () => this.validator.validateFeed(),
       source: this.feed,
-      getStalenessKey: () => `${this.feed.feedGeneration}:${this.feed.version}`,
+      getStalenessKey: () =>
+        `${this.feed.feedGeneration}:${this.feed.version}:${getShapeTolerance()}`,
     });
     this.feed.onEdit(() => scheduleFeedIssuePass());
 

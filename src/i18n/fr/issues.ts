@@ -79,6 +79,8 @@ export const issues: Translation<typeof en> = {
   'issues.shapesSimplifyNote':
     "Simplifier garde chaque ligne à moins de {distance} de sa position et allège l'export.",
   'issues.simplify': 'Simplifier',
+  'issues.simplifyTolerance': 'Tolérance',
+  'issues.simplifyChecking': 'Vérification des tracés à {distance}...',
   'issues.simplifyConfirm':
     'Simplifier {shapes} à {distance} près ? Une seule annulation suffit pour revenir en arrière.',
   'issues.simplified': '{shapes} simplifiés de {from} à {to} points',

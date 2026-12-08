@@ -200,7 +200,9 @@ class Sweep {
 
   constructor(
     readonly s: FeedStore,
-    readonly extensionColumns: Record<string, string[]>
+    readonly extensionColumns: Record<string, string[]>,
+    /** SHAPE_SIMPLIFIABLE's tolerance, in metres. */
+    readonly shapeToleranceM: number
   ) {
     this.counts = s.counts();
     const bytes = s.file(GTFS_TABLES.LOCATIONS_GEOJSON);
@@ -1912,18 +1914,23 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
 
 // ─── Cleanup ─────────────────────────────────────────────────────────────────
 
-/** Points of each base shape, and how many the cleanup keeps, once per base. */
-const simplifiedCounts = new WeakMap<
-  ShapeTable,
-  { ids: string[]; next: number; counts: Map<string, [number, number]> }
->();
+/** One scan of a base's shapes at one tolerance. */
+interface SimplifyScan {
+  ids: string[];
+  next: number;
+  /** Points of each shape, and how many the cleanup keeps. */
+  counts: Map<string, [number, number]>;
+}
+
+/** Simplify scans of each base shape table, by tolerance in metres. */
+const simplifiedCounts = new WeakMap<ShapeTable, Map<number, SimplifyScan>>();
 
 /**
- * Points a shape keeps after simplifying at the cleanup tolerance. A shape with
- * a point that is not a number keeps all of them: its coordinates are an
- * error to fix first.
+ * Points a shape keeps after simplifying at `toleranceM`. A shape with a point
+ * that is not a number keeps all of them: its coordinates are an error to fix
+ * first.
  */
-function keptPoints(coords: Float64Array): number {
+function keptPoints(coords: Float64Array, toleranceM: number): number {
   const points: Array<[number, number]> = [];
   for (let i = 0; i < coords.length; i += 2) {
     if (!Number.isFinite(coords[i]) || !Number.isFinite(coords[i + 1])) {
@@ -1931,12 +1938,13 @@ function keptPoints(coords: Float64Array): number {
     }
     points.push([coords[i], coords[i + 1]]);
   }
-  return simplifyIndices(points, CONFIG.SHAPE_CLEANUP_TOLERANCE_M).length;
+  return simplifyIndices(points, toleranceM).length;
 }
 
 /** SHAPE_SIMPLIFIABLE: shapes the simplifier would drop points from. */
 function* shapeCleanup(c: Sweep): Pass {
   const s = c.s;
+  const tolerance = c.shapeToleranceM;
   if (!c.has('shapes')) {
     return;
   }
@@ -1946,7 +1954,7 @@ function* shapeCleanup(c: Sweep): Pass {
     }
     c.push(
       'cleanup',
-      `Shape '${shapeId}' keeps ${kept} of ${points} points within ${CONFIG.SHAPE_CLEANUP_TOLERANCE_M} m`,
+      `Shape '${shapeId}' keeps ${kept} of ${points} points within ${tolerance} m`,
       'SHAPE_SIMPLIFIABLE',
       SHAPES,
       null,
@@ -1962,17 +1970,22 @@ function* shapeCleanup(c: Sweep): Pass {
   const edited = new Set(s.editedShapeIds());
   if (s.shapes) {
     const base = s.shapes;
-    let scan = simplifiedCounts.get(base);
+    let scans = simplifiedCounts.get(base);
+    if (!scans) {
+      scans = new Map();
+      simplifiedCounts.set(base, scans);
+    }
+    let scan = scans.get(tolerance);
     if (!scan) {
       scan = { ids: base.shapeIds(), next: 0, counts: new Map() };
-      simplifiedCounts.set(base, scan);
+      scans.set(tolerance, scan);
     }
     let points = 0;
     while (scan.next < scan.ids.length) {
       const coords = base.coords(scan.ids[scan.next]);
       scan.counts.set(scan.ids[scan.next], [
         coords.length / 2,
-        keptPoints(coords),
+        keptPoints(coords, tolerance),
       ]);
       points += coords.length / 2;
       scan.next++;
@@ -1991,7 +2004,7 @@ function* shapeCleanup(c: Sweep): Pass {
   for (const shapeId of edited) {
     const coords = s.shapeCoords(shapeId);
     if (coords.length > 0) {
-      report(shapeId, coords.length / 2, keptPoints(coords));
+      report(shapeId, coords.length / 2, keptPoints(coords, tolerance));
     }
   }
 }
@@ -2375,9 +2388,10 @@ function* duplicateStops(c: Sweep): Pass {
 /** The whole sweep; yields the running pass's name at each chunk boundary. */
 function* sweep(
   s: FeedStore,
-  extensionColumns: Record<string, string[]>
+  extensionColumns: Record<string, string[]>,
+  shapeToleranceM: number
 ): Generator<string, ValidationResults, void> {
-  const c = new Sweep(s, extensionColumns);
+  const c = new Sweep(s, extensionColumns, shapeToleranceM);
   const timings: string[] = [];
   for (const [name, pass] of PASSES) {
     const t0 = performance.now();
@@ -2404,6 +2418,30 @@ function* sweep(
 }
 
 /**
+ * `results` with SHAPE_SIMPLIFIABLE re-run at `shapeToleranceM`: the other
+ * passes do not read the tolerance. The new messages take the old ones' place
+ * in the cleanup list.
+ */
+function* resimplify(
+  results: ValidationResults,
+  s: FeedStore,
+  extensionColumns: Record<string, string[]>,
+  shapeToleranceM: number
+): Generator<string, ValidationResults, void> {
+  const c = new Sweep(s, extensionColumns, shapeToleranceM);
+  const g = shapeCleanup(c);
+  while (!g.next().done) {
+    yield 'shapeCleanup';
+  }
+  const at = results.cleanup.findIndex((m) => m.code === 'SHAPE_SIMPLIFIABLE');
+  const cleanup = results.cleanup.filter(
+    (m) => m.code !== 'SHAPE_SIMPLIFIABLE'
+  );
+  cleanup.splice(at === -1 ? cleanup.length : at, 0, ...c.cleanup);
+  return { ...results, cleanup };
+}
+
+/**
  * Runs sweeps step by step and keeps the last result. `revision` changes
  * with every store change; a step on a new store or revision drops the sweep
  * in progress and starts over.
@@ -2412,36 +2450,50 @@ export class FeedValidator {
   private job: {
     store: FeedStore;
     revision: number;
+    shapeToleranceM: number;
     gen: Generator<string, ValidationResults, void>;
     t0: number;
   } | null = null;
   private last: {
     store: FeedStore;
     revision: number;
+    shapeToleranceM: number;
     results: ValidationResults;
   } | null = null;
 
   step(
     store: FeedStore,
     revision: number,
-    extensionColumns: Record<string, string[]>
+    extensionColumns: Record<string, string[]>,
+    shapeToleranceM: number
   ): ValidateStep {
     const last = this.last;
-    if (last && last.store === store && last.revision === revision) {
+    const sameFeed =
+      last !== null && last.store === store && last.revision === revision;
+    if (sameFeed && last.shapeToleranceM === shapeToleranceM) {
       return { done: true, results: last.results };
     }
     if (
       !this.job ||
       this.job.store !== store ||
-      this.job.revision !== revision
+      this.job.revision !== revision ||
+      this.job.shapeToleranceM !== shapeToleranceM
     ) {
       if (this.job) {
         console.log('[FeedValidator] feed changed mid-sweep, restarting');
       }
+      if (sameFeed) {
+        console.log(
+          `[FeedValidator] shape tolerance ${last.shapeToleranceM} m -> ${shapeToleranceM} m, re-running shapeCleanup`
+        );
+      }
       this.job = {
         store,
         revision,
-        gen: sweep(store, extensionColumns),
+        shapeToleranceM,
+        gen: sameFeed
+          ? resimplify(last.results, store, extensionColumns, shapeToleranceM)
+          : sweep(store, extensionColumns, shapeToleranceM),
         t0: performance.now(),
       };
     }
@@ -2452,7 +2504,7 @@ export class FeedValidator {
         const r = job.gen.next();
         if (r.done) {
           this.job = null;
-          this.last = { store, revision, results: r.value };
+          this.last = { store, revision, shapeToleranceM, results: r.value };
           console.log(
             `[FeedValidator] swept in ${Math.round(performance.now() - job.t0)}ms: ${r.value.errors.length} errors, ${r.value.warnings.length} warnings`
           );

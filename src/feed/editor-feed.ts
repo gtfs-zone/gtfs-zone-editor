@@ -443,8 +443,8 @@ export class EditorFeed {
   }
 
   /** One step of the feed validation in the worker (see `validateStep`). */
-  validateStep(): Promise<ValidateStep> {
-    return this.requireClient().call('validateStep');
+  validateStep(shapeToleranceM: number): Promise<ValidateStep> {
+    return this.requireClient().call('validateStep', shapeToleranceM);
   }
 
   /** Every route's stop_times references, by kind (built in the worker). */

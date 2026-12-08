@@ -69,6 +69,8 @@ export const issues = {
   'issues.shapesSimplifyNote':
     'Simplifying keeps each line within {distance} of where it was and makes the export smaller.',
   'issues.simplify': 'Simplify',
+  'issues.simplifyTolerance': 'Tolerance',
+  'issues.simplifyChecking': 'Checking shapes at {distance}...',
   'issues.simplifyConfirm':
     'Simplify {shapes} to within {distance}? This is one undo step.',
   'issues.simplified': 'Simplified {shapes} from {from} to {to} points',

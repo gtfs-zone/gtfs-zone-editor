@@ -58,6 +58,13 @@ import {
 } from './check-storage';
 import type { PageState } from '../types/page-state';
 import { renderModalLoading } from '../utils/modal-loading';
+import { formatDistance } from '../utils/shape-simplify';
+import {
+  SIMPLIFY_LEVELS,
+  getShapeTolerance,
+  setShapeTolerance,
+  shapeToleranceLevel,
+} from '../utils/shape-tolerance';
 import { t } from '../i18n/messages';
 
 const BODY_ID = 'check-modal-body';
@@ -202,6 +209,55 @@ function updateCheckBadge(): void {
 export function initCheckBadge(): void {
   onFeedIssuesPublished(updateCheckBadge);
   updateCheckBadge();
+}
+
+/**
+ * SHAPE_SIMPLIFIABLE's tolerance slider and the note that states it. Moving it
+ * updates the note; releasing it stores the stop and re-runs the check, whose
+ * publish re-lists the open group.
+ */
+function shapeToleranceControls(): HTMLElement {
+  const note = (metres: number): string =>
+    t('issues.shapesSimplifyNote', { distance: formatDistance(metres) });
+  const el = document.createElement('div');
+  el.className = 'flex flex-col gap-1';
+  el.innerHTML = `
+    <p class="text-xs opacity-60" data-tolerance-note>${escapeHtml(note(getShapeTolerance()))}</p>
+    <label class="text-xs font-medium" for="check-shape-tolerance">${escapeHtml(t('issues.simplifyTolerance'))}</label>
+    <input id="check-shape-tolerance" class="range range-primary range-xs w-full" type="range" min="0" max="${SIMPLIFY_LEVELS.length - 1}" step="1" value="${shapeToleranceLevel()}" />
+    <div class="flex justify-between text-xs text-base-content/60 px-1">
+      ${SIMPLIFY_LEVELS.map((metres) => `<span>${escapeHtml(formatDistance(metres))}</span>`).join('')}
+    </div>
+  `;
+  const slider = el.querySelector<HTMLInputElement>('input')!;
+  const noteEl = el.querySelector<HTMLElement>('[data-tolerance-note]')!;
+  const chosen = (): number => SIMPLIFY_LEVELS[Number(slider.value)];
+  slider.addEventListener('input', () => {
+    noteEl.textContent = note(chosen());
+  });
+  slider.addEventListener('change', () => {
+    const metres = chosen();
+    if (metres === getShapeTolerance()) {
+      return;
+    }
+    setShapeTolerance(metres);
+    slider.disabled = true;
+    noteEl.textContent = t('issues.simplifyChecking', {
+      distance: formatDistance(metres),
+    });
+    refreshFeedIssuesIfStale()
+      .catch((error: unknown) => {
+        console.error('[CheckModal] shape tolerance re-check failed:', error);
+        notify.error(t('page.loadFailed'));
+      })
+      .finally(() => {
+        slider.disabled = false;
+        // Back to the stored stop, which a failed pass may not match.
+        slider.value = String(shapeToleranceLevel());
+        noteEl.textContent = note(getShapeTolerance());
+      });
+  });
+  return el;
 }
 
 /**
@@ -403,7 +459,9 @@ export async function showCheckModal(
       {
         title: label,
         severity: group.severity,
-        why: note,
+        ...(group.code === 'SHAPE_SIMPLIFIABLE'
+          ? { controls: shapeToleranceControls() }
+          : { why: note }),
         instances: items.map((item) => item.instance),
         ...(restore && {
           initial: { needle: restore.needle, selected: restore.selected },

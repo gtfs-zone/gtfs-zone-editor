@@ -48,9 +48,10 @@ export const CONFIG = {
   VALIDATE_CHUNK_ROWS: 5_000,
   // Quiet time after the last edit before the feed is validated again.
   VALIDATE_DEBOUNCE_MS: 1_000,
-  // Tolerance of the "shapes that simplify" cleanup issue, in metres: the
-  // Shapes modal slider's default.
-  SHAPE_CLEANUP_TOLERANCE_M: 5,
+  // Default shape simplify tolerance, in metres (8 ft): the "shapes with
+  // redundant points" cleanup and the Shapes modal slider start here until
+  // the Check slider stores another stop.
+  SHAPE_CLEANUP_TOLERANCE_M: 2.44,
   // WCAG contrast below which a route's text color is a cleanup issue (3:1 is
   // the large-text minimum).
   ROUTE_TEXT_MIN_CONTRAST: 3,

@@ -76,6 +76,8 @@ export const issues: Translation<typeof en> = {
   'issues.shapesSimplifyNote':
     'Vereinfachen hält jede Linie auf {distance} genau an ihrer Lage und verkleinert den Export.',
   'issues.simplify': 'Vereinfachen',
+  'issues.simplifyTolerance': 'Toleranz',
+  'issues.simplifyChecking': 'Shapes werden mit {distance} geprüft...',
   'issues.simplifyConfirm':
     '{shapes} auf {distance} genau vereinfachen? Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.simplified': '{shapes} von {from} auf {to} Punkte vereinfacht',

@@ -60,6 +60,7 @@ import { describeMerge, mergeDuplicates } from '../utils/merge-duplicates';
 import { formatGtfsDate } from '../utils/gtfs-date';
 import { getEntityDisplay, renderOptionLabel } from '../utils/entity-display';
 import { CONFIG } from '../config';
+import { getShapeTolerance } from '../utils/shape-tolerance';
 import { runWhenIdle } from '../utils/run-when-idle';
 import type { EditorFeed } from '../feed/editor-feed';
 import { t } from '../i18n/messages';
@@ -449,7 +450,7 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
     label: () => t('issues.shapesSimplify'),
     note: () =>
       t('issues.shapesSimplifyNote', {
-        distance: formatDistance(CONFIG.SHAPE_CLEANUP_TOLERANCE_M),
+        distance: formatDistance(getShapeTolerance()),
       }),
     detail: () => undefined,
     removes: (entities) => ({
@@ -477,14 +478,14 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
           confirm: (entities) =>
             t('issues.simplifyConfirm', {
               shapes: t('shapes.count', { count: entities.length }),
-              distance: formatDistance(CONFIG.SHAPE_CLEANUP_TOLERANCE_M),
+              distance: formatDistance(getShapeTolerance()),
             }),
           run: async (entities, deps) =>
             describeShapeSimplify(
               await simplifyShapes(
                 entities.map((entity) => entity.id),
                 deps.feed,
-                CONFIG.SHAPE_CLEANUP_TOLERANCE_M
+                getShapeTolerance()
               )
             ),
         },
@@ -1086,12 +1087,14 @@ export function feedIssuesNeedRefresh(): boolean {
  * callers that act on the issues (the Check modal, export) call it directly so
  * they never act on a pass that is behind the feed.
  *
- * The patch version is half the staleness watermark because every user edit
+ * The patch version is part of the staleness watermark because every user edit
  * goes through the patch log, and it moves on undo, redo and jump too, so
- * undoing a fix brings the issue back. The feed generation is the other half:
+ * undoing a fix brings the issue back. The feed generation is another part:
  * the patch version resets to 0 on a feed swap, so a fresh unedited feed and
  * the empty boot scaffold both read 0 and the version alone would report "not
  * stale" while these issues describe a feed that is no longer loaded.
+ * The shape simplify tolerance is the last: moving the Check slider re-runs
+ * SHAPE_SIMPLIFIABLE.
  *
  * The pass yields to the event loop, so callers arriving during one are
  * serialized behind it rather than sweeping every table alongside it, and a

@@ -9,12 +9,20 @@ import type { Shapes } from '../types/gtfs-entities';
 import { deviationMetres, simplifyIndices } from './simplify-path';
 import { t } from '../i18n/messages';
 import { getLocale } from 'gtfs-zone-web-common/i18n/index';
+import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
 
-/** A distance in feet in English and in metres elsewhere. */
+/**
+ * A distance in feet in English and in metres elsewhere. Metres keep one
+ * decimal under 10 m, so 2.44 m does not read as the 2 m stop.
+ */
 export function formatDistance(metres: number): string {
   return getLocale() === 'en'
     ? t('shapes.feet', { n: Math.round(metres * 3.28084) })
-    : t('shapes.metres', { n: Math.round(metres) });
+    : t('shapes.metres', {
+        n: formatNumber(metres, {
+          maximumFractionDigits: metres < 10 ? 1 : 0,
+        }),
+      });
 }
 
 /**

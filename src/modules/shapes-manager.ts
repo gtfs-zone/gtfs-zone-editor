@@ -23,6 +23,7 @@ import { renderEntityChip } from '../utils/entity-references';
 import { routeColor } from 'gtfs-zone-web-common/gtfs/route-colors';
 import { openTimetable } from './navigation-actions';
 import { formatDistance, simplifyShapeRows } from '../utils/shape-simplify';
+import { SIMPLIFY_LEVELS, shapeToleranceLevel } from '../utils/shape-tolerance';
 import { openCheck } from './check-modal';
 import { CLEANUP_KEYS } from './feed-issues';
 import { encodeGeojsonIoUrl } from '../utils/geojson-io';
@@ -51,16 +52,6 @@ import {
   mountLazyList,
   type LazyList,
 } from 'gtfs-zone-web-common/ui/lazy-list';
-
-/**
- * The stops of the simplify slider, in metres of allowed deviation. The
- * tolerance is a real distance: no dropped point ends up further than this
- * from the simplified line, so the stops are labelled with the distance
- * itself rather than with a vibe. 5 m is the default: it strips the dense
- * sampling a routing engine emits without visibly moving the line.
- */
-const SIMPLIFY_LEVELS = [1, 2, 5, 10, 25];
-const DEFAULT_SIMPLIFY_LEVEL = 2;
 
 /** "Within 16 ft (5 m) of the original line." for a slider stop. */
 function toleranceSentence(toleranceMetres: number): string {
@@ -620,7 +611,9 @@ async function pickSimplifyLevel(
   introHtml: string,
   describe: (index: number) => string
 ): Promise<number | null> {
-  let levelIndex = DEFAULT_SIMPLIFY_LEVEL;
+  // Starts at the Check slider's tolerance.
+  const startIndex = shapeToleranceLevel();
+  let levelIndex = startIndex;
   let confirmed = false;
 
   await showModal({
@@ -629,13 +622,13 @@ async function pickSimplifyLevel(
       <div class="space-y-4">
         ${introHtml}
         <fieldset class="fieldset">
-          <input id="simplify-level" class="range range-primary w-full" type="range" min="0" max="${SIMPLIFY_LEVELS.length - 1}" step="1" value="${DEFAULT_SIMPLIFY_LEVEL}" />
+          <input id="simplify-level" class="range range-primary w-full" type="range" min="0" max="${SIMPLIFY_LEVELS.length - 1}" step="1" value="${startIndex}" />
           <div class="flex justify-between text-xs text-base-content/60 px-1">
             ${SIMPLIFY_LEVELS.map((toleranceMetres) => `<span>${escapeHtml(formatDistance(toleranceMetres))}</span>`).join('')}
           </div>
         </fieldset>
-        <p id="simplify-headline" class="text-sm font-medium">${escapeHtml(toleranceSentence(SIMPLIFY_LEVELS[DEFAULT_SIMPLIFY_LEVEL]))}</p>
-        <p id="simplify-result" class="text-sm whitespace-pre-line text-base-content/70">${escapeHtml(describe(DEFAULT_SIMPLIFY_LEVEL))}</p>
+        <p id="simplify-headline" class="text-sm font-medium">${escapeHtml(toleranceSentence(SIMPLIFY_LEVELS[startIndex]))}</p>
+        <p id="simplify-result" class="text-sm whitespace-pre-line text-base-content/70">${escapeHtml(describe(startIndex))}</p>
       </div>
     `,
     escapeAction: 1,
