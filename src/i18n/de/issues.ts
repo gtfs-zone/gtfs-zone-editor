@@ -135,8 +135,6 @@ export const issues: Translation<typeof en> = {
   'check.open': 'Prüfung öffnen',
   'check.actionFailed': '{label} fehlgeschlagen, siehe Konsole',
   'check.back': 'Zurück zur Prüfung',
-  'check.scopedTo': 'Nur {label}',
-  'check.showAll': 'Alle anzeigen ({count})',
   'storage.export': 'Exportgröße: {size}',
   'storage.exportNote': 'Jede Datei des exportierten Zips und ihr Anteil',
   'storage.exportNoteSaves':

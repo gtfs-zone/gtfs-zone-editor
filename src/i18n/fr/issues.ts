@@ -138,8 +138,6 @@ export const issues: Translation<typeof en> = {
   'check.open': 'Ouvrir la vérification',
   'check.actionFailed': '{label} a échoué, voir la console',
   'check.back': 'Retour à la vérification',
-  'check.scopedTo': 'Uniquement {label}',
-  'check.showAll': 'Tout afficher ({count})',
   'storage.export': "Taille de l'export : {size}",
   'storage.exportNote': 'Chaque fichier du zip exporté et sa part',
   'storage.exportNoteSaves':

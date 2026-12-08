@@ -4,9 +4,9 @@
  * Level 1 lists the issue groups by severity (`ui/issue-list`); a click opens
  * level 2, that group's instances (`ui/instance-list`), where the group's
  * actions run on the selected instances only. The open group lives in
- * `modal_table` and an optional row scope in `modal_row` (an entity page's
- * issue marker opens its group on that row only), so Back/Forward moves between
- * the levels. The modal follows
+ * `modal_table` and an optional row in `modal_row` (an entity page's issue
+ * marker opens its whole group scrolled to that row, selected), so
+ * Back/Forward moves between the levels. The modal follows
  * every publish of the issues, so a fix drops its rows and the counts update.
  * Under the issues sits the Storage section (`check-storage`), whose two rows
  * open their own level 2 the same way.
@@ -42,7 +42,6 @@ import {
   groupKey,
   onFeedIssuesPublished,
   refreshFeedIssuesIfStale,
-  type FeedIssueInstance,
   type IssueGroup,
 } from './feed-issues';
 import { openModal } from './navigation-actions';
@@ -279,7 +278,7 @@ async function runCheckAction(
 /**
  * The Check modal, opened by the modal router on `modal=check`. `initialKey`
  * is the group `modal_table` names, if any, and `initialRow` the row
- * `modal_row` scopes it to.
+ * `modal_row` reveals in it.
  */
 export async function showCheckModal(
   deps: EditableTableDeps,
@@ -288,7 +287,7 @@ export async function showCheckModal(
 ): Promise<void> {
   /** The group level 2 shows; undefined on level 1. */
   let openKey: string | undefined;
-  /** The row level 2 is scoped to; undefined for the whole group. */
+  /** The row level 2 opened on; undefined when opened from level 1. */
   let openRow: string | undefined;
   let instanceList: InstanceListHandle | null = null;
   /** Re-reads the open group's instances after a publish (level 2 only). */
@@ -379,28 +378,26 @@ export async function showCheckModal(
   const renderLevel2 = (
     root: HTMLElement,
     group: IssueGroup,
-    scope: string | undefined
+    row: string | undefined
   ): void => {
     const key = groupKey(group);
     const { label, note } = feedIssueGroupLabel(group);
-    const inScope = (all: FeedIssueInstance[]): FeedIssueInstance[] =>
-      scope === undefined
-        ? all
-        : all.filter((item) => item.entity?.id === scope);
-    let items = inScope(feedIssueInstances(group));
+    const items = feedIssueInstances(group);
     const restore =
-      pendingRestore?.key === key && pendingRestore.row === scope
+      pendingRestore?.key === key && pendingRestore.row === row
         ? pendingRestore
         : null;
     pendingRestore = null;
-    const scopeBar =
-      scope === undefined
-        ? ''
-        : `<div class="flex items-center justify-between gap-2 rounded-box bg-base-200 px-3 py-1.5 text-sm">
-            <span class="truncate">${escapeHtml(t('check.scopedTo', { label: items[0]?.instance.label ?? scope }))}</span>
-            <button type="button" class="btn btn-xs btn-ghost shrink-0" data-check-show-all>${escapeHtml(t('check.showAll', { count: group.count }))}</button>
-          </div>`;
-    root.innerHTML = `<div class="flex flex-col flex-1 min-h-0 gap-2">${scopeBar}<div class="flex-1 min-h-0" data-check-instances></div></div>`;
+    // The row's instances: the first is scrolled to, the fixable ones are
+    // selected. A restore brings back its own scroll and selection instead.
+    const ofRow =
+      row === undefined || restore
+        ? []
+        : items.filter((item) => item.entity?.id === row);
+    if (row !== undefined && !restore && ofRow.length === 0) {
+      console.warn(`[CheckModal] row ${row} has no instance in ${key}`);
+    }
+    root.innerHTML = `<div class="flex flex-col flex-1 min-h-0" data-check-instances></div>`;
     instanceList = mountInstanceList(
       root.querySelector<HTMLElement>('[data-check-instances]')!,
       {
@@ -411,6 +408,14 @@ export async function showCheckModal(
         ...(restore && {
           initial: { needle: restore.needle, selected: restore.selected },
           initialRows: restore.rows,
+        }),
+        ...(ofRow.length > 0 && {
+          initial: {
+            selected: ofRow
+              .filter((item) => item.instance.change !== undefined)
+              .map((item) => item.instance.id),
+          },
+          reveal: ofRow[0].instance.id,
         }),
         actions: getIssueActions(group).map((action) => ({
           id: action.id,
@@ -428,7 +433,7 @@ export async function showCheckModal(
           const state = instanceList?.state();
           checkReturn = {
             key,
-            row: scope,
+            row,
             needle: state?.needle ?? '',
             selected: state?.selected ?? [],
             rows:
@@ -455,8 +460,9 @@ export async function showCheckModal(
     // Re-labels the open list from each publish, keeping the selection.
     refreshItems = () => {
       const fresh = getFeedIssueGroup(key);
-      items = fresh ? inScope(feedIssueInstances(fresh)) : [];
-      instanceList?.setInstances(items.map((item) => item.instance));
+      instanceList?.setInstances(
+        fresh ? feedIssueInstances(fresh).map((item) => item.instance) : []
+      );
     };
   };
 
@@ -543,10 +549,6 @@ export async function showCheckModal(
     const row = target.closest<HTMLElement>('[data-issue-open]');
     if (row?.dataset.issueOpen) {
       openCheck(row.dataset.issueOpen);
-      return;
-    }
-    if (target.closest('[data-check-show-all]') && openKey !== undefined) {
-      openCheck(openKey);
     }
   };
 

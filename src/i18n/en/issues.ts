@@ -127,8 +127,6 @@ export const issues = {
   'check.open': 'Open Check',
   'check.actionFailed': '{label} failed, see the console',
   'check.back': 'Back to Check',
-  'check.scopedTo': 'Only {label}',
-  'check.showAll': 'Show all ({count})',
   'storage.export': 'Export size: {size}',
   'storage.exportNote': 'Each file of the exported zip and its share',
   'storage.exportNoteSaves':

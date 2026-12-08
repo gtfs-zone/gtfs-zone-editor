@@ -67,7 +67,7 @@ export type PaneModalState = {
     type: T;
     /** Which pane a multi-table modal opens on. */
     table?: string;
-    /** A row the pane is scoped to (Check: one record's instances). */
+    /** A row the pane opens on (Check: the record to scroll to and select). */
     row?: string;
   };
 }[PaneModalType];
