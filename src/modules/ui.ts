@@ -62,6 +62,7 @@ import {
 import { googleExtension } from 'gtfs-zone-web-common/gtfs/spec/extensions/google';
 import { t } from '../i18n/messages';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
+import { fileNameLink } from 'gtfs-zone-web-common/gtfs/field';
 
 /** Row count of a table file, or line count of a non-spec entry. */
 interface FileCounts {
@@ -1009,7 +1010,7 @@ export class UIController {
       // Update file name display
       const currentFileNameEl = document.getElementById('current-file-name');
       if (currentFileNameEl) {
-        currentFileNameEl.textContent = fileName;
+        currentFileNameEl.innerHTML = fileNameLink(fileName);
       }
 
       // Open file in editor

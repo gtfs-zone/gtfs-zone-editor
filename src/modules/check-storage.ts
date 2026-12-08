@@ -182,6 +182,7 @@ export function exportSizeList(
     .map((file) => ({
       id: `file:${file.file}`,
       label: file.file,
+      file: true,
       detail: [
         file.rows > 0 ? t('storage.rows', { count: file.rows }) : '',
         t('storage.fileSize', {

@@ -37,6 +37,7 @@ import { renderSpecDescription } from 'gtfs-zone-web-common/gtfs/spec-markup';
 import { gtfsSpec } from 'gtfs-zone-web-common/gtfs/spec/gtfs-spec';
 import { GTFS_TABLES } from '../types/gtfs';
 import { t } from '../i18n/messages';
+import { fileNameLink } from 'gtfs-zone-web-common/gtfs/field';
 
 export type FaresModalDeps = EditableTableDeps;
 
@@ -485,7 +486,7 @@ const FARES_ENTRIES: FaresEntry[] = [
 const GROUP_ORDER: FaresGroup[] = ['Definitions', 'Rules', 'Geography'];
 
 const INTRO = `${t('fares.intro', {
-  files: '<code>fare_attributes.txt</code>, <code>fare_rules.txt</code>',
+  files: `${fileNameLink('fare_attributes.txt')}, ${fileNameLink('fare_rules.txt')}`,
 })}
   <a href="https://gtfs.org/documentation/schedule/reference/#fare_productstxt"
      target="_blank" rel="noopener noreferrer" class="link">${t('fares.reference')}</a>.`;

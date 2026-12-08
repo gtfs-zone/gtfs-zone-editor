@@ -38,7 +38,7 @@ import {
   PATHWAY_MODES,
   modesInCategory,
 } from '../utils/pathway-modes';
-import { getSpecUrl } from '../utils/field-component';
+import { fileSpecUrl } from 'gtfs-zone-web-common/gtfs/field';
 import { t } from '../i18n/messages';
 
 /**
@@ -47,7 +47,7 @@ import { t } from '../i18n/messages';
  * text, so this never goes inside one.
  */
 function specLink(tableName: string, label: string): string {
-  return `<a href="${getSpecUrl(tableName)}" target="_blank" rel="noopener noreferrer" class="link link-primary">${label}</a>`;
+  return `<a href="${fileSpecUrl(tableName)}" target="_blank" rel="noopener noreferrer" class="link link-primary">${label}</a>`;
 }
 
 /** "Spec reference: ..." over `[file, label]` pairs. */

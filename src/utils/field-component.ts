@@ -83,17 +83,6 @@ export interface FieldConfig {
   draftId?: string;
 }
 
-/** The GTFS reference section for a file; empty when there is no file. */
-export function getSpecUrl(tableName: string | undefined): string {
-  if (!tableName) {
-    return '';
-  }
-  return (
-    'https://gtfs.org/documentation/schedule/reference/#' +
-    tableName.replace('.', '')
-  );
-}
-
 /**
  * The label for a field, linked to its reference section with the spec
  * definition as its tooltip. `config.label` replaces the field's own label (a
