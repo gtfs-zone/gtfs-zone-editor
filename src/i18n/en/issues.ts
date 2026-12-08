@@ -92,6 +92,8 @@ export const issues = {
   'issues.frequencyOverlap': 'with overlapping headway periods',
   'issues.frequencyEnd': 'whose end_time lands on a departure',
   'issues.unknownFiles': 'Extra files added',
+  'issues.validatorRule': 'Validator rule',
+  'issues.validatorRuleTip': 'Validator rule: {code}',
   'issues.unknownFileNote': 'Not loaded for editing; exported unchanged.',
   'issues.danglingRef': "{field} refers to '{value}', which does not exist",
   'issues.gone': 'This issue is already gone',

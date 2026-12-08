@@ -64,7 +64,11 @@ import { getShapeTolerance } from '../utils/shape-tolerance';
 import { runWhenIdle } from '../utils/run-when-idle';
 import type { EditorFeed } from '../feed/editor-feed';
 import { t } from '../i18n/messages';
-import { ISSUE_CODES, type IssueCode } from '../utils/issue-codes';
+import {
+  ISSUE_CODES,
+  validatorRuleUrl,
+  type IssueCode,
+} from '../utils/issue-codes';
 
 /** Rows for the entity labels: the feed's mirrors. */
 export type FeedIssueRowSource = EditorFeed;
@@ -1504,13 +1508,20 @@ export interface IssueMarking {
   titles: string[];
 }
 
-/** An issue's full description for a hover tooltip: label, detail, note. */
+/**
+ * An issue's full description for a hover tooltip: label, detail, note and,
+ * for a validator notice, its rule.
+ */
 function issueDescription(issue: RowIssue): string {
   const group = getFeedIssueGroup(issue.key);
   const note = group ? issueKind(issue.code).note?.(group) : undefined;
+  const rule = validatorRuleUrl(issue.code)
+    ? t('issues.validatorRuleTip', { code: issue.code })
+    : undefined;
   return [
     [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': '),
     note,
+    rule,
   ]
     .filter(Boolean)
     .join('\n');

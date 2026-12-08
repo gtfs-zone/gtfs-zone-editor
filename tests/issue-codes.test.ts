@@ -1,14 +1,14 @@
 /**
  * Issue codes: a code marked `validator` is a live MobilityData validator
  * notice, and an `editor` code is not, so Check reports line up with the
- * validator's. Notices are read from the coverage table.
+ * validator's; only a `validator` code links to the validator's rule. Notices are read from the coverage table.
  * docs/validation-coverage.md
  * https://gtfs-validator.mobilitydata.org/rules.html
  */
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ISSUE_CODES } from '../src/utils/issue-codes';
+import { ISSUE_CODES, validatorRuleUrl } from '../src/utils/issue-codes';
 
 const doc = readFileSync(
   new URL('../docs/validation-coverage.md', import.meta.url),
@@ -47,5 +47,12 @@ describe('ISSUE_CODES', () => {
     for (const [code] of codes) {
       expect(code).toMatch(/^[a-z0-9_]+$/);
     }
+  });
+
+  it('links validator codes to their rule, and only those', () => {
+    expect(validatorRuleUrl('missing_required_field')).toBe(
+      'https://gtfs-validator.mobilitydata.org/rules.html#missing_required_field-rule'
+    );
+    expect(validatorRuleUrl('duplicate_stop')).toBeUndefined();
   });
 });

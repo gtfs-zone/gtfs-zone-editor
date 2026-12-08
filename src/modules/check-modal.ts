@@ -66,6 +66,7 @@ import {
   shapeToleranceLevel,
 } from '../utils/shape-tolerance';
 import { t } from '../i18n/messages';
+import { validatorRuleUrl } from '../utils/issue-codes';
 
 const BODY_ID = 'check-modal-body';
 
@@ -439,6 +440,7 @@ export async function showCheckModal(
     const key = groupKey(group);
     const { label, note } = feedIssueGroupLabel(group);
     const items = feedIssueInstances(group);
+    const ruleUrl = validatorRuleUrl(group.code);
     const restore =
       pendingRestore?.key === key && pendingRestore.row === row
         ? pendingRestore
@@ -462,6 +464,9 @@ export async function showCheckModal(
         ...(group.code === 'shape_simplifiable'
           ? { controls: shapeToleranceControls() }
           : { why: note }),
+        ...(ruleUrl && {
+          rule: { href: ruleUrl, text: t('issues.validatorRule') },
+        }),
         instances: items.map((item) => item.instance),
         ...(restore && {
           initial: { needle: restore.needle, selected: restore.selected },

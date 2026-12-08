@@ -98,6 +98,13 @@ export const ISSUE_CODES = {
 
 export type IssueCode = keyof typeof ISSUE_CODES;
 
+/** The validator's rule page for a `validator` code; undefined for `editor` ones. */
+export function validatorRuleUrl(code: IssueCode): string | undefined {
+  return ISSUE_CODES[code] === 'validator'
+    ? `https://gtfs-validator.mobilitydata.org/rules.html#${code}-rule`
+    : undefined;
+}
+
 /** Codes of the info level: row counts, not problems. Editor-only. */
 export type InfoCode =
   | 'agency_count'

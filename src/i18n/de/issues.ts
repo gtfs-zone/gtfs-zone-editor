@@ -101,6 +101,8 @@ export const issues: Translation<typeof en> = {
   'issues.frequencyOverlap': 'mit überlappenden Taktzeiträumen',
   'issues.frequencyEnd': 'deren end_time auf eine Abfahrt fällt',
   'issues.unknownFiles': 'Zusätzliche Dateien hinzugefügt',
+  'issues.validatorRule': 'Validator-Regel',
+  'issues.validatorRuleTip': 'Validator-Regel: {code}',
   'issues.unknownFileNote':
     'Wird nicht zum Bearbeiten geladen und unverändert exportiert.',
   'issues.danglingRef': '{field} verweist auf „{value}“, das nicht existiert',
