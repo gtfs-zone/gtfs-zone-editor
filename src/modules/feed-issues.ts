@@ -9,9 +9,9 @@
  * actions that apply it to a selection.
  *
  * Errors, warnings and cleanups are grouped: the info level carries row counts
- * (ROUTE_COUNT, STOP_COUNT, ...), which are not problems. A cleanup is what a
- * bulk tool would change (shapes that simplify, services short of the feed's
- * dates); the sweep works out its value, which the kind previews.
+ * (ROUTE_COUNT, STOP_COUNT, ...), which are not problems. A cleanup is a
+ * change that makes the feed smaller or tidier (shapes that simplify, unused
+ * rows, duplicates); the sweep works out its value, which the kind previews.
  */
 
 import type { ValidationEntity, ValidationResults } from './gtfs-validator';
@@ -41,11 +41,6 @@ import {
   formatDistance,
   simplifyShapes,
 } from '../utils/shape-simplify';
-import {
-  describeTrimOrExtend,
-  feedBounds,
-  trimOrExtendServices,
-} from '../utils/feed-bounds';
 import {
   applyCleanupValues,
   type CleanupValuesResult,
@@ -137,81 +132,10 @@ interface RowsRemoved {
   rows: number;
 }
 
-/** calendar_dates rows a trim or extend deletes, from the sweep's proposal. */
-function serviceBoundRemoves(entities: ValidationEntity[]): RowsRemoved {
-  return {
-    file: 'calendar_dates.txt',
-    rows: entities.reduce(
-      (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
-      0
-    ),
-  };
-}
-
 /** Keys of the cleanup groups the bulk-tool buttons open Check on. */
 export const CLEANUP_KEYS = {
   simplifyShapes: 'shapes.txt:SHAPE_SIMPLIFIABLE:shape_id',
-  trimServices: 'calendar.txt:SERVICE_STARTS_BEFORE_FEED:start_date',
-  extendServices: 'calendar.txt:SERVICE_ENDS_BEFORE_FEED:end_date',
 } as const;
-
-/**
- * Preview of a trim or extend: the date it moves and the calendar_dates rows
- * it deletes, from the proposal the sweep attached.
- */
-function serviceBoundPreview(
-  entities: ValidationEntity[]
-): (InstanceChange | undefined)[] {
-  return entities.map((entity) => {
-    const after = entity.cleanup?.after ?? entity.value;
-    const removes = entity.cleanup?.removes ?? 0;
-    const exceptions = t('count.exceptions', { count: removes });
-    if (after !== entity.value && removes > 0) {
-      return {
-        text: t('issues.moveAndDelete', {
-          from: entity.value,
-          to: after,
-          exceptions,
-        }),
-      };
-    }
-    if (after !== entity.value) {
-      return { from: formatIssueValue(entity.value), to: after };
-    }
-    return removes > 0
-      ? { text: t('issues.deleteExceptions', { exceptions }) }
-      : undefined;
-  });
-}
-
-/** The action of a trim or extend, on the selected services. */
-function serviceBoundAction(field: 'start_date' | 'end_date'): IssueKindAction {
-  const trim = field === 'start_date';
-  return {
-    id: trim ? 'trim-services' : 'extend-services',
-    label: t(trim ? 'issues.trim' : 'issues.extend'),
-    confirm: (entities) =>
-      t(trim ? 'issues.trimConfirm' : 'issues.extendConfirm', {
-        services: t('count.services', { count: entities.length }),
-      }),
-    run: async (entities, deps) => {
-      const bounds = feedBounds(deps.feed);
-      const bound = trim ? bounds.start : bounds.end;
-      if (!bound) {
-        throw new Error(`[FeedIssues] feed_info has no ${field} bound`);
-      }
-      return describeTrimOrExtend(
-        field,
-        await trimOrExtendServices(
-          deps.feed,
-          field,
-          bound,
-          new Set(entities.map((entity) => entity.id))
-        )
-      );
-    },
-  };
-}
 
 /** The notification text after a cleanup wrote proposed values. */
 function describeCleanupValues(result: CleanupValuesResult): string {
@@ -570,7 +494,13 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
       const more = dates.length - CONFIG.ISSUE_DETAIL_DATES;
       return more > 0 ? shown + t('delete.andMore', { count: more }) : shown;
     },
-    removes: serviceBoundRemoves,
+    removes: (entities) => ({
+      file: 'calendar_dates.txt',
+      rows: entities.reduce(
+        (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
+        0
+      ),
+    }),
     fix: {
       preview: (entities) =>
         entities.map((entity) => ({
@@ -652,24 +582,6 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
             ),
         },
       ],
-    },
-  },
-  SERVICE_STARTS_BEFORE_FEED: {
-    label: () => t('issues.servicesBeforeStart'),
-    note: () => t('issues.servicesBeforeStartNote'),
-    removes: serviceBoundRemoves,
-    fix: {
-      preview: serviceBoundPreview,
-      actions: [serviceBoundAction('start_date')],
-    },
-  },
-  SERVICE_ENDS_BEFORE_FEED: {
-    label: () => t('issues.servicesBeforeEnd'),
-    note: () => t('issues.servicesBeforeEndNote'),
-    removes: serviceBoundRemoves,
-    fix: {
-      preview: serviceBoundPreview,
-      actions: [serviceBoundAction('end_date')],
     },
   },
 };

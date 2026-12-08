@@ -10,18 +10,12 @@ export const pages: Translation<typeof en> = {
   'page.cleanFeed':
     'Alles in Ordnung? Exportieren und veröffentlichen Sie Ihren Feed.',
   'page.publishingGuide': 'Anleitung zur Veröffentlichung',
-  'page.trimAllTitle':
-    'Jedes frühere start_date auf {date} vorrücken und alle Ausnahmen davor entfernen',
-  'page.extendAllTitle':
-    'Jedes frühere end_date auf {date} vorrücken und alle Ausnahmen danach entfernen',
   'page.noFeedStart': 'feed_info hat kein feed_start_date',
   'page.noFeedEnd': 'feed_info hat kein feed_end_date',
   'page.agencies': 'Verkehrsunternehmen',
   'page.newAgency': '+ Neues Verkehrsunternehmen',
   'page.noAgencies': 'Keine Verkehrsunternehmen in den GTFS-Daten gefunden.',
   'page.services': 'Services',
-  'page.trimAll': 'Alle auf Feed-Beginn kürzen',
-  'page.extendAll': 'Alle bis Feed-Ende verlängern',
   'page.newService': '+ Neuer Service',
   'page.servicesActiveToday': '{count} heute in Betrieb',
   'page.filterServices': 'Nach service_id filtern',
@@ -49,12 +43,7 @@ export const pages: Translation<typeof en> = {
     'Wenn Sie ein Netz benennen, exportiert der Feed networks.txt und route_networks.txt statt einer Spalte network_id in routes.txt.',
   'page.newAgencyTitle': 'Neues Verkehrsunternehmen',
   'page.newRouteTitle': 'Neue Linie',
-  'page.alreadyAtBound': 'Alle Services erreichen diese Grenze bereits',
   'page.serviceAtBound': 'Dieser Service erreicht diese Grenze bereits',
-  'page.trimmed': '{services} gekürzt',
-  'page.extended': '{services} verlängert',
-  'page.trimmedRemoved': '{services} gekürzt, {exceptions} entfernt',
-  'page.extendedRemoved': '{services} verlängert, {exceptions} entfernt',
   'page.deleteRouteTitle': 'Linie löschen?',
   'page.deleteRouteEmpty':
     'Diese Linie hat keine Fahrten. Möchten Sie sie wirklich löschen?',

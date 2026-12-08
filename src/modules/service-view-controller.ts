@@ -339,8 +339,7 @@ export class ServiceViewController {
   /**
    * Set the one service's `start_date` or `end_date` to the matching
    * `feed_info` bound and drop its exceptions past that edge, as one batch so
-   * a single undo reverts both. Same write as the bulk buttons, scoped to this
-   * service.
+   * a single undo reverts both.
    */
   private async trimOrExtendService(
     service_id: string,

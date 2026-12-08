@@ -8,8 +8,6 @@ import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { CONFIG } from '../config';
 import { parseGtfsDate, toGtfsDate, todayGtfsDate } from '../utils/gtfs-date';
 import { feedBounds } from '../utils/feed-bounds';
-import { openCheck } from './check-modal';
-import { CLEANUP_KEYS } from './feed-issues';
 import type { EditorFeed } from '../feed/editor-feed';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import {
@@ -263,30 +261,6 @@ export async function showCalendarModal(
     return index;
   };
 
-  const trimTitle = feedStartDate
-    ? t('page.trimAllTitle', { date: feedStartDate })
-    : t('page.noFeedStart');
-  const extendTitle = feedEndDate
-    ? t('page.extendAllTitle', { date: feedEndDate })
-    : t('page.noFeedEnd');
-
-  const toolbarHtml = (): string => `
-    <button
-      type="button"
-      class="btn btn-xs btn-outline"
-      data-cal-bound="start_date"
-      title="${escapeHtml(trimTitle)}"
-      ${feedStartDate ? '' : 'disabled'}
-    >${t('page.trimAll')}</button>
-    <button
-      type="button"
-      class="btn btn-xs btn-outline"
-      data-cal-bound="end_date"
-      title="${escapeHtml(extendTitle)}"
-      ${feedEndDate ? '' : 'disabled'}
-    >${t('page.extendAll')}</button>
-  `;
-
   // The grid of `month` (its first day) spans at most 6 weeks around it.
   const gridRange = (month: string): [string, string] => {
     const first = parseGtfsDate(month)!;
@@ -479,7 +453,6 @@ export async function showCalendarModal(
     codec: GTFS_DATE_CODEC,
     weekStart: CONFIG.WEEK_START,
     today: todayGtfsDate,
-    toolbarHtml,
     tabs: [
       { key: 'month', label: t('cal.monthGrid'), render: renderGrid },
       {
@@ -504,15 +477,6 @@ export async function showCalendarModal(
           openService(chip.dataset.serviceId);
           return;
         }
-        const bound = source?.closest<HTMLButtonElement>('[data-cal-bound]');
-        if (!bound || bound.disabled) {
-          return;
-        }
-        openCheck(
-          bound.dataset.calBound === 'start_date'
-            ? CLEANUP_KEYS.trimServices
-            : CLEANUP_KEYS.extendServices
-        );
       });
 
       console.log('[CalendarModal] opened');

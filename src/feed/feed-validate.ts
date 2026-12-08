@@ -11,8 +11,8 @@
  * for each trip using it. The times of unedited trips and the points of
  * unedited shapes are checked once per base and cached.
  *
- * Besides errors and warnings the sweep proposes cleanups: rows a bulk tool
- * would rewrite (shapes that simplify, services short of the feed's dates).
+ * Besides errors and warnings the sweep proposes cleanups: rows a fix would
+ * rewrite or delete (shapes that simplify, unused rows, duplicates).
  * Each carries what the cleanup would write, so the Check modal can preview it
  * without reading the rows again.
  */
@@ -1896,7 +1896,6 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['constrainedCodes', constrainedCodes],
   ['references', references],
   ['shapeCleanup', shapeCleanup],
-  ['serviceBounds', serviceBounds],
   ['routeTextContrast', routeTextContrast],
   ['unusedRows', unusedRows],
   ['redundantExceptions', redundantExceptions],
@@ -1989,107 +1988,6 @@ function* shapeCleanup(c: Sweep): Pass {
     if (coords.length > 0) {
       report(shapeId, coords.length / 2, keptPoints(coords));
     }
-  }
-}
-
-/** feed_info's first non-blank valid value of `field`, if any. */
-function feedInfoDate(c: Sweep, field: string): string | undefined {
-  for (const row of allRows(c.s, 'feed_info')) {
-    const value = (row[field] ?? '').trim();
-    if (value !== '') {
-      return isValidDate(value) ? value : undefined;
-    }
-  }
-  return undefined;
-}
-
-/**
- * SERVICE_STARTS_BEFORE_FEED and SERVICE_ENDS_BEFORE_FEED: what "Trim all to
- * feed start" and "Extend all to feed end" would change, per service. Trim
- * moves start_date up to feed_start_date (never past the service's own end)
- * and deletes calendar_dates before it; extend moves end_date up to
- * feed_end_date and deletes calendar_dates after it. GTFS dates compare as
- * strings.
- */
-function* serviceBounds(c: Sweep): Pass {
-  const start = feedInfoDate(c, 'feed_start_date');
-  const end = feedInfoDate(c, 'feed_end_date');
-  if (!start && !end) {
-    return;
-  }
-  const calendarRows = new Map<string, Row>();
-  for (const row of allRows(c.s, 'calendar')) {
-    calendarRows.set(row.service_id ?? '', row);
-  }
-  const before = new Map<string, number>();
-  const after = new Map<string, number>();
-  yield* eachRow(c.s, 'calendar_dates', (row) => {
-    const date = (row.date ?? '').trim();
-    const sid = row.service_id ?? '';
-    if (date === '' || sid === '') {
-      return;
-    }
-    if (start && date < start) {
-      before.set(sid, (before.get(sid) ?? 0) + 1);
-    }
-    if (end && date > end) {
-      after.set(sid, (after.get(sid) ?? 0) + 1);
-    }
-  });
-
-  const report = (
-    code: string,
-    field: 'start_date' | 'end_date',
-    bound: string,
-    removed: Map<string, number>,
-    moves: (row: Row) => boolean
-  ) => {
-    const sids = new Set(removed.keys());
-    for (const [sid, row] of calendarRows) {
-      if (sid !== '' && moves(row)) {
-        sids.add(sid);
-      }
-    }
-    for (const sid of [...sids].sort()) {
-      const row = calendarRows.get(sid);
-      const value = row?.[field] ?? '';
-      const removes = removed.get(sid) ?? 0;
-      c.push(
-        'cleanup',
-        `Service '${sid}' ${field} ${value || '(none)'}, feed ${field === 'start_date' ? 'starts' : 'ends'} ${bound}`,
-        code,
-        GTFS_TABLES.CALENDAR,
-        null,
-        {
-          file: GTFS_TABLES.CALENDAR,
-          id: sid,
-          field,
-          value,
-          cleanup: {
-            after: row && moves(row) ? bound : value,
-            ...(removes > 0 && { removes }),
-          },
-        }
-      );
-    }
-  };
-  if (start) {
-    report(
-      'SERVICE_STARTS_BEFORE_FEED',
-      'start_date',
-      start,
-      before,
-      (row) => (row.start_date ?? '') < start && (row.end_date ?? '') >= start
-    );
-  }
-  if (end) {
-    report(
-      'SERVICE_ENDS_BEFORE_FEED',
-      'end_date',
-      end,
-      after,
-      (row) => (row.end_date ?? '') < end
-    );
   }
 }
 

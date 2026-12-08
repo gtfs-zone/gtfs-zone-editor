@@ -38,7 +38,6 @@ import {
 import { installStopAreasField } from '../utils/stop-areas-field';
 import { installGuideButtons } from 'gtfs-zone-web-common/ui/help-modal';
 import {
-  CLEANUP_KEYS,
   feedIssuesNeedRefresh,
   getFeedIssueGroups,
   waitForCurrentFeedIssues,
@@ -109,7 +108,6 @@ import {
 import { formatGtfsDateRange, todayGtfsDate } from '../utils/gtfs-date';
 import { CONFIG } from '../config';
 import { normalizeAgencyId } from '../utils/agency-helpers';
-import { feedBounds } from '../utils/feed-bounds';
 import {
   renderAgencyReference,
   AGENCY_REF_ROW,
@@ -467,13 +465,6 @@ export class PageContentRenderer {
     const tServices = performance.now();
     const tripCounts = await loadTripCounts(feed);
     const tTripCounts = performance.now();
-    const bounds = feedBounds(feed);
-    const bulkTrimTitle = bounds.start
-      ? t('page.trimAllTitle', { date: bounds.start })
-      : t('page.noFeedStart');
-    const bulkExtendTitle = bounds.end
-      ? t('page.extendAllTitle', { date: bounds.end })
-      : t('page.noFeedEnd');
 
     // Routes without agency_id belong to the agency when there is only one
     const routeCounts = new Map<string, number>();
@@ -567,20 +558,6 @@ export class PageContentRenderer {
           <div class="flex items-center justify-between gap-4">
             <h2 class="text-lg font-semibold">${t('page.services')}</h2>
             <div class="flex items-center gap-2">
-              <button
-                type="button"
-                class="btn btn-xs btn-outline"
-                id="bulk-trim-all-btn"
-                title="${escapeHtml(bulkTrimTitle)}"
-                ${bounds.start ? '' : 'disabled'}
-              >${t('page.trimAll')}</button>
-              <button
-                type="button"
-                class="btn btn-xs btn-outline"
-                id="bulk-extend-all-btn"
-                title="${escapeHtml(bulkExtendTitle)}"
-                ${bounds.end ? '' : 'disabled'}
-              >${t('page.extendAll')}</button>
               <button
                 type="button"
                 class="btn btn-sm btn-primary"
@@ -1319,18 +1296,6 @@ export class PageContentRenderer {
     // Add ServiceViewController event listeners
     // It will only attach to service-related elements
     this.serviceViewController.addEventListeners(container);
-
-    // Bulk trim/extend all services to feed_info bounds
-    container
-      .querySelector('#bulk-trim-all-btn')
-      ?.addEventListener('click', () => {
-        openCheck(CLEANUP_KEYS.trimServices);
-      });
-    container
-      .querySelector('#bulk-extend-all-btn')
-      ?.addEventListener('click', () => {
-        openCheck(CLEANUP_KEYS.extendServices);
-      });
 
     // Add entity creation event listeners
     this.addEntityCreationListeners(container);

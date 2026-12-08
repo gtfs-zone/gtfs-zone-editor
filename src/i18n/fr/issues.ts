@@ -82,19 +82,6 @@ export const issues: Translation<typeof en> = {
   'issues.simplifyConfirm':
     'Simplifier {shapes} à {distance} près ? Une seule annulation suffit pour revenir en arrière.',
   'issues.simplified': '{shapes} simplifiés de {from} à {to} points',
-  'issues.servicesBeforeStart': 'Services commençant avant feed_start_date',
-  'issues.servicesBeforeStartNote':
-    'Rogner déplace start_date à feed_start_date et supprime les calendar_dates antérieures.',
-  'issues.servicesBeforeEnd': 'Services se terminant avant feed_end_date',
-  'issues.servicesBeforeEndNote':
-    "Prolonger les fait circuler jusqu'à feed_end_date. Laissez de côté les services censés s'arrêter plus tôt.",
-  'issues.trim': 'Rogner au début du flux',
-  'issues.extend': "Prolonger jusqu'à la fin du flux",
-  'issues.trimConfirm':
-    'Rogner {services} à feed_start_date ? Une seule annulation suffit pour revenir en arrière.',
-  'issues.extendConfirm':
-    "Prolonger {services} jusqu'à feed_end_date ? Une seule annulation suffit pour revenir en arrière.",
-  'issues.moveAndDelete': '{from} -> {to}, supprimer {exceptions}',
   'issues.deleteExceptions': 'Supprimer {exceptions}',
   'issues.routeTextContrast': 'Lignes dont la couleur de texte est peu lisible',
   'issues.routeTextContrastNote':
