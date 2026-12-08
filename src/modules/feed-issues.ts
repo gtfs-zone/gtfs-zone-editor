@@ -442,7 +442,7 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
     },
   },
   UNUSED_ROW: {
-    label: rowsLabel(t('issues.unused')),
+    label: (group) => t('issues.unused', { file: group.file }),
     note: (group) => {
       const target = unusedTarget(group.file);
       if (!target) {

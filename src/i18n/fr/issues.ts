@@ -89,7 +89,7 @@ export const issues: Translation<typeof en> = {
   'issues.setTextColor': 'Définir la couleur du texte',
   'issues.setTextColorConfirm':
     'Mettre route_text_color de {routes} en noir ou en blanc ? Une seule annulation suffit pour revenir en arrière.',
-  'issues.unused': "qu'aucune autre ligne n'utilise",
+  'issues.unused': 'Lignes inutilisées : {file}',
   'issues.unusedNote':
     "Rien ne fait référence à ces lignes (vérifié : {refs}) : elles ne font qu'alourdir le flux. Supprimer une ligne supprime aussi celles qui ne font que la décrire : les points d'un tracé, les calendar_dates d'un service, les route_networks d'une ligne et les traductions de la ligne.",
   'issues.unusedStopsNote':

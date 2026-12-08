@@ -79,7 +79,7 @@ export const issues = {
   'issues.setTextColor': 'Set text color',
   'issues.setTextColorConfirm':
     'Set route_text_color of {routes} to black or white? This is one undo step.',
-  'issues.unused': 'no other row uses',
+  'issues.unused': 'Unused rows: {file}',
   'issues.unusedNote':
     "Nothing refers to these rows (checked: {refs}), so they only add to the feed's size. Deleting one also deletes the rows that only describe it: a shape's points, a service's calendar_dates, a route's route_networks, and translations of the row.",
   'issues.unusedStopsNote':

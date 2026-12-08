@@ -86,7 +86,7 @@ export const issues: Translation<typeof en> = {
   'issues.setTextColor': 'Textfarbe setzen',
   'issues.setTextColorConfirm':
     'route_text_color von {routes} auf Schwarz oder Weiß setzen? Ein einziges Rückgängigmachen stellt alles wieder her.',
-  'issues.unused': 'die keine andere Zeile verwendet',
+  'issues.unused': 'Ungenutzte Zeilen: {file}',
   'issues.unusedNote':
     'Nichts verweist auf diese Zeilen (geprüft: {refs}), sie vergrößern nur den Feed. Beim Löschen werden auch die Zeilen gelöscht, die nur sie beschreiben: die Punkte eines Linienverlaufs, die calendar_dates eines Verkehrstags, die route_networks einer Linie und Übersetzungen der Zeile.',
   'issues.unusedStopsNote':
