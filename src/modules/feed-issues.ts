@@ -121,6 +121,8 @@ export interface IssueKind {
   note?(group: IssueGroup): string | undefined;
   /** An instance's detail line; default `field: value`. */
   detail?(entity: ValidationEntity): string | undefined;
+  /** Each instance is a file: its label is the entity's file name. */
+  fileInstances?: boolean;
   fix?: IssueKindFix;
   /** The rows the fix would delete across every entity, for Storage. */
   removes?(entities: ValidationEntity[]): RowsRemoved;
@@ -363,8 +365,10 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
     label: rowsLabel(t('issues.frequencyEnd')),
   },
   UNKNOWN_FILE: {
-    label: (group) => t('issues.unknownFile', { file: group.file }),
+    label: () => t('issues.unknownFiles'),
     note: () => t('issues.unknownFileNote'),
+    detail: () => undefined,
+    fileInstances: true,
   },
   SHAPE_SIMPLIFIABLE: {
     label: () => t('issues.shapesSimplify'),
@@ -778,10 +782,13 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
     const base = `${entity.file}|${entity.id}|${entity.field}`;
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
-    const { label, nav } = describeEntity(entity, index);
+    const { label, nav } = kind.fileInstances
+      ? { label: entity.file, nav: undefined }
+      : describeEntity(entity, index);
     const instance: IssueInstance = {
       id: n === 0 ? base : `${base}#${n}`,
       label,
+      ...(kind.fileInstances && { file: true }),
       detail: kind.detail
         ? kind.detail(entity)
         : `${entity.field}: ${formatIssueValue(entity.value)}`,

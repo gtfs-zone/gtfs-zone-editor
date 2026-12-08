@@ -69,7 +69,7 @@ export const issues: Translation<typeof en> = {
   'issues.frequencyOverlap':
     'avec des périodes de fréquence qui se chevauchent',
   'issues.frequencyEnd': 'dont end_time tombe sur un départ',
-  'issues.unknownFile': "{file} n'est pas un fichier GTFS",
+  'issues.unknownFiles': 'Fichiers supplémentaires ajoutés',
   'issues.unknownFileNote': "Non chargé pour l'édition ; exporté tel quel.",
   'issues.danglingRef':
     "{field} fait référence à « {value} », qui n'existe pas",

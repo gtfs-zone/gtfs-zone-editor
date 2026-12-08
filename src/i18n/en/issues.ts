@@ -60,7 +60,7 @@ export const issues = {
   'issues.duplicateKey': 'sharing a primary key with another row',
   'issues.frequencyOverlap': 'with overlapping headway periods',
   'issues.frequencyEnd': 'whose end_time lands on a departure',
-  'issues.unknownFile': '{file} is not a GTFS file',
+  'issues.unknownFiles': 'Extra files added',
   'issues.unknownFileNote': 'Not loaded for editing; exported unchanged.',
   'issues.danglingRef': "{field} refers to '{value}', which does not exist",
   'issues.gone': 'This issue is already gone',

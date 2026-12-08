@@ -447,14 +447,19 @@ function requiredFiles(c: Sweep): void {
   }
 }
 
-/** Entries kept as files that the spec does not define (e.g. `trips2.txt`). */
+/**
+ * Entries kept as files that the spec does not define (e.g. `trips2.txt`).
+ * Raised feed-level with the file as the entity, so they form one group.
+ */
 function unknownFiles(c: Sweep): void {
   for (const name of c.s.fileNames()) {
     if (!ALL_GTFS_FILES.includes(name)) {
       c.warning(
         `${name} is not a GTFS file; it is kept unchanged for export`,
         'UNKNOWN_FILE',
-        name
+        null,
+        null,
+        { file: name, id: '', field: '', value: '' }
       );
     }
   }
