@@ -88,6 +88,9 @@ export const fields: Translation<typeof en> = {
   'fix.deletedUnused_one': '{count} ligne supprimée',
   'fix.deletedUnused_other': '{count} lignes supprimées',
   'fix.removedAttached': '{count} lignes liées supprimées avec elles',
+  'fix.deleteRedundantLabel':
+    'Supprimer {exceptions} qui répètent le calendrier de {services}',
+  'fix.deletedRedundant': 'Supprimé : {exceptions} de {services}',
   'fix.textColorLabel': 'Définir la couleur du texte de {count} lignes',
   'fix.written_one': '{count} valeur modifiée',
   'fix.written_other': '{count} valeurs modifiées',

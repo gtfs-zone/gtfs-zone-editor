@@ -84,6 +84,9 @@ export const fields = {
   'fix.deletedUnused_one': 'Deleted {count} row',
   'fix.deletedUnused_other': 'Deleted {count} rows',
   'fix.removedAttached': 'removed {count} linked rows with them',
+  'fix.deleteRedundantLabel':
+    'Delete {exceptions} that repeat the calendar of {services}',
+  'fix.deletedRedundant': 'Deleted {exceptions} from {services}',
   'fix.textColorLabel': 'Set text color of {count} routes',
   'fix.written_one': 'Changed {count} value',
   'fix.written_other': 'Changed {count} values',

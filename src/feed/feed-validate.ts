@@ -67,6 +67,7 @@ import {
 } from '../utils/color-contrast';
 import { simplifyIndices } from '../utils/simplify-path';
 import { UNUSED_TARGETS, usageRefs } from '../utils/unused-rows';
+import { isRedundantException } from '../utils/redundant-exceptions';
 import { buildStopCoordResolver, hasValidCoords } from '../utils/stop-coords';
 import { TimeFormatter } from '../utils/time-formatter';
 import {
@@ -1883,6 +1884,7 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['serviceBounds', serviceBounds],
   ['routeTextContrast', routeTextContrast],
   ['unusedRows', unusedRows],
+  ['redundantExceptions', redundantExceptions],
 ];
 
 // ─── Cleanup ─────────────────────────────────────────────────────────────────
@@ -2193,6 +2195,47 @@ function* unusedRows(c: Sweep): Pass {
       }
     }
     yield;
+  }
+}
+
+/**
+ * REDUNDANT_EXCEPTION: per service with a calendar row, the calendar_dates
+ * rows that only repeat it (`isRedundantException`). `value` lists their
+ * dates; `cleanup.removes` counts them. Services without a calendar row are
+ * left alone: their calendar_dates are all they have.
+ */
+function* redundantExceptions(c: Sweep): Pass {
+  const calendarRows = new Map<string, Row>();
+  for (const row of allRows(c.s, 'calendar')) {
+    calendarRows.set(row.service_id ?? '', row);
+  }
+  if (calendarRows.size === 0) {
+    return;
+  }
+  const dates = new Map<string, string[]>();
+  yield* eachRow(c.s, 'calendar_dates', (row) => {
+    const sid = row.service_id ?? '';
+    const calendar = calendarRows.get(sid);
+    if (sid !== '' && calendar && isRedundantException(calendar, row)) {
+      dates.set(sid, [...(dates.get(sid) ?? []), (row.date ?? '').trim()]);
+    }
+  });
+  for (const sid of [...dates.keys()].sort()) {
+    const list = dates.get(sid)!.sort();
+    c.push(
+      'cleanup',
+      `Service '${sid}' has ${list.length} calendar_dates rows that repeat its calendar`,
+      'REDUNDANT_EXCEPTION',
+      GTFS_TABLES.CALENDAR,
+      null,
+      {
+        file: GTFS_TABLES.CALENDAR,
+        id: sid,
+        field: 'service_id',
+        value: list.join(' '),
+        cleanup: { after: '', removes: list.length },
+      }
+    );
   }
 }
 

@@ -102,6 +102,12 @@ export const issues = {
     'Delete {count} unused {file} row and the rows that only describe it? This is one undo step.',
   'issues.deleteUnusedConfirm_other':
     'Delete {count} unused {file} rows and the rows that only describe them? This is one undo step.',
+  'issues.redundantExceptions': 'calendar_dates rows that repeat the calendar',
+  'issues.redundantExceptionsNote':
+    "These exceptions add a date the service's calendar already runs, or remove one it does not run, so they change nothing. Deleting them leaves every service's running dates as they are.",
+  'issues.deleteRedundant': 'Delete exceptions',
+  'issues.deleteRedundantConfirm':
+    'Delete {exceptions} from {services}? The dates they run stay the same. This is one undo step.',
   'check.title': 'Check',
   'check.errors_one': '{count} error',
   'check.errors_other': '{count} errors',

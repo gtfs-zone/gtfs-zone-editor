@@ -52,6 +52,11 @@ import {
 } from '../utils/cleanup-values';
 import { deleteUnusedRows, describeUnusedDelete } from '../utils/unused-delete';
 import { unusedTarget, usageRefs } from '../utils/unused-rows';
+import {
+  deleteRedundantExceptions,
+  describeRedundantDelete,
+} from '../utils/redundant-exceptions-delete';
+import { formatGtfsDate } from '../utils/gtfs-date';
 import { getEntityDisplay, renderOptionLabel } from '../utils/entity-display';
 import { CONFIG } from '../config';
 import { runWhenIdle } from '../utils/run-when-idle';
@@ -492,6 +497,51 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
             }),
           run: async (entities, deps) =>
             describeUnusedDelete(await deleteUnusedRows(entities, deps.feed)),
+        },
+      ],
+    },
+  },
+  REDUNDANT_EXCEPTION: {
+    label: () => t('issues.redundantExceptions'),
+    note: () => t('issues.redundantExceptionsNote'),
+    detail: (entity) => {
+      const dates = entity.value.split(' ');
+      const shown = dates
+        .slice(0, CONFIG.ISSUE_DETAIL_DATES)
+        .map(formatGtfsDate)
+        .join(', ');
+      const more = dates.length - CONFIG.ISSUE_DETAIL_DATES;
+      return more > 0 ? shown + t('delete.andMore', { count: more }) : shown;
+    },
+    removes: serviceBoundRemoves,
+    fix: {
+      preview: (entities) =>
+        entities.map((entity) => ({
+          text: t('issues.deleteExceptions', {
+            exceptions: t('count.exceptions', {
+              count: entity.cleanup?.removes ?? 0,
+            }),
+          }),
+        })),
+      actions: [
+        {
+          id: 'delete-redundant-exceptions',
+          label: t('issues.deleteRedundant'),
+          destructive: true,
+          confirm: (entities) =>
+            t('issues.deleteRedundantConfirm', {
+              exceptions: t('count.exceptions', {
+                count: entities.reduce(
+                  (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
+                  0
+                ),
+              }),
+              services: t('count.services', { count: entities.length }),
+            }),
+          run: async (entities, deps) =>
+            describeRedundantDelete(
+              await deleteRedundantExceptions(entities, deps.feed)
+            ),
         },
       ],
     },

@@ -112,6 +112,13 @@ export const issues: Translation<typeof en> = {
     'Supprimer {count} ligne inutilisée de {file} et les lignes qui ne font que la décrire ? Une seule annulation suffit pour revenir en arrière.',
   'issues.deleteUnusedConfirm_other':
     'Supprimer {count} lignes inutilisées de {file} et les lignes qui ne font que les décrire ? Une seule annulation suffit pour revenir en arrière.',
+  'issues.redundantExceptions':
+    'Lignes calendar_dates qui répètent le calendrier',
+  'issues.redundantExceptionsNote':
+    'Ces exceptions ajoutent une date où le calendrier du service circule déjà, ou en retirent une où il ne circule pas : elles ne changent rien. Les supprimer laisse les dates de circulation de chaque service inchangées.',
+  'issues.deleteRedundant': 'Supprimer les exceptions',
+  'issues.deleteRedundantConfirm':
+    'Supprimer {exceptions} de {services} ? Les dates de circulation restent les mêmes. Une seule annulation suffit pour revenir en arrière.',
   'check.title': 'Vérifier',
   'check.errors_one': '{count} erreur',
   'check.errors_other': '{count} erreurs',

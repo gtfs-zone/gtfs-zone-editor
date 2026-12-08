@@ -109,6 +109,13 @@ export const issues: Translation<typeof en> = {
     '{count} unbenutzte Zeile aus {file} und die Zeilen löschen, die nur sie beschreiben? Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.deleteUnusedConfirm_other':
     '{count} unbenutzte Zeilen aus {file} und die Zeilen löschen, die nur sie beschreiben? Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.redundantExceptions':
+    'calendar_dates-Zeilen, die den Kalender wiederholen',
+  'issues.redundantExceptionsNote':
+    'Diese Ausnahmen fügen ein Datum hinzu, an dem der Kalender des Service ohnehin gilt, oder entfernen eines, an dem er nicht gilt: Sie ändern nichts. Nach dem Löschen bleiben die Verkehrstage jedes Service unverändert.',
+  'issues.deleteRedundant': 'Ausnahmen löschen',
+  'issues.deleteRedundantConfirm':
+    '{exceptions} aus {services} löschen? Die Verkehrstage bleiben gleich. Ein einziges Rückgängigmachen stellt alles wieder her.',
   'check.title': 'Prüfen',
   'check.errors_one': '{count} Fehler',
   'check.errors_other': '{count} Fehler',

@@ -54,6 +54,8 @@ export const CONFIG = {
   // WCAG contrast below which a route's text color is a cleanup issue (3:1 is
   // the large-text minimum).
   ROUTE_TEXT_MIN_CONTRAST: 3,
+  // Dates an issue instance lists before "and n more".
+  ISSUE_DETAIL_DATES: 5,
   // Export in the worker: work per `exportStep` call, CSV rows encoded and
   // zipped at a time, and zip output gathered per Blob part.
   EXPORT_STEP_MS: 50,
