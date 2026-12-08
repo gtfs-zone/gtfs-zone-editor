@@ -77,48 +77,7 @@ import { RouteSequence } from 'gtfs-zone-web-common/gtfs/route-sequence';
 import { RouteGraph } from 'gtfs-zone-web-common/gtfs/route-graph';
 import type { StopTimeRef } from 'gtfs-zone-web-common/gtfs/types';
 import { t } from '../i18n/messages';
-
-function getBrouterProfile(routeType: string | number): string {
-  const t = Number(routeType);
-  if ([0, 1, 2, 12].includes(t)) {
-    return 'rail';
-  }
-  if (t === 4) {
-    return 'river';
-  }
-  return 'car-fast';
-}
-
-function buildBrouterUrl(
-  stops: Stops[],
-  routeType: string | number
-): string | null {
-  // Flex rows contribute a synthetic stop with no coordinates (and are not in
-  // trip.stopTimes at all), so they drop out here and never become waypoints.
-  const geocoded = stops.filter(
-    (s) =>
-      s.stop_lat !== null &&
-      s.stop_lat !== undefined &&
-      s.stop_lon !== null &&
-      s.stop_lon !== undefined
-  );
-  if (geocoded.length < 2) {
-    return null;
-  }
-
-  const lats = geocoded.map((s) => parseFloat(s.stop_lat as string));
-  const lons = geocoded.map((s) => parseFloat(s.stop_lon as string));
-  const centerLat = (lats.reduce((a, b) => a + b, 0) / lats.length).toFixed(4);
-  const centerLon = (lons.reduce((a, b) => a + b, 0) / lons.length).toFixed(4);
-  const lonlats = geocoded
-    .map(
-      (s) =>
-        `${parseFloat(s.stop_lon as string).toFixed(6)},${parseFloat(s.stop_lat as string).toFixed(6)}`
-    )
-    .join(';');
-  const profile = getBrouterProfile(routeType);
-  return `https://brouter.de/brouter-web/#map=12/${centerLat}/${centerLon}/standard&lonlats=${lonlats}&profile=${profile}`;
-}
+import { buildBrouterUrl } from '../utils/brouter';
 
 /** Width of one trip column, and of the field-label sub-column, in rem. */
 const TRIP_COLUMN_REM = 11;

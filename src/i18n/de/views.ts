@@ -81,6 +81,14 @@ export const views: Translation<typeof en> = {
   'view.shapeDistNone': 'Keine',
   'view.shapeSimplifyDrops': 'Vereinfachen entfernt',
   'view.shapeDropsAt': '{points} bei {distance}',
+  'view.shapeSequences': 'Fahrten nach Haltestellenfolge',
+  'view.shapeNoTrips': 'Keine Fahrt nutzt diesen Linienverlauf.',
+  'view.shapeNoStopTimes': 'Keine stop_times',
+  'view.shapeBrouter': 'In BRouter bearbeiten',
+  'view.shapeBrouterText':
+    'Berechnet in einem neuen Tab eine Route über diese {count} Haltestellen in BRouter, um den Linienverlauf neu zu zeichnen. Der Feed bleibt unverändert.',
+  'view.shapeBrouterDisabled':
+    'In BRouter bearbeiten braucht mindestens zwei Haltestellen mit Koordinaten',
   'view.memberStops': 'Zugehörige Haltestellen',
   'view.addMember': '+ Haltestelle hinzufügen...',
   'view.groupRoutes': 'Linien, die diese Gruppe bedienen',

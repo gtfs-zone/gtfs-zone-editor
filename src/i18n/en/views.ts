@@ -75,6 +75,14 @@ export const views = {
   'view.shapeDistNone': 'None',
   'view.shapeSimplifyDrops': 'Simplify would drop',
   'view.shapeDropsAt': '{points} at {distance}',
+  'view.shapeSequences': 'Trips by stop sequence',
+  'view.shapeNoTrips': 'No trips use this shape.',
+  'view.shapeNoStopTimes': 'No stop_times',
+  'view.shapeBrouter': 'Edit in BRouter',
+  'view.shapeBrouterText':
+    'Routes these {count} stops in BRouter in a new tab, to redraw the shape. Nothing in the feed changes.',
+  'view.shapeBrouterDisabled':
+    'Edit in BRouter needs at least two stops with coordinates',
   'view.memberStops': 'Member stops',
   'view.addMember': '+ Add stop...',
   'view.groupRoutes': 'Routes serving this group',

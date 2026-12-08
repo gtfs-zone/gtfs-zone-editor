@@ -78,6 +78,14 @@ export const views: Translation<typeof en> = {
   'view.shapeDistNone': 'Aucun',
   'view.shapeSimplifyDrops': 'La simplification retirerait',
   'view.shapeDropsAt': '{points} à {distance}',
+  'view.shapeSequences': 'Voyages par séquence d’arrêts',
+  'view.shapeNoTrips': 'Aucun voyage n’utilise ce tracé.',
+  'view.shapeNoStopTimes': 'Aucun stop_times',
+  'view.shapeBrouter': 'Modifier dans BRouter',
+  'view.shapeBrouterText':
+    'Calcule un itinéraire par ces {count} arrêts dans BRouter, dans un nouvel onglet, pour redessiner le tracé. Le flux ne change pas.',
+  'view.shapeBrouterDisabled':
+    'Modifier dans BRouter demande au moins deux arrêts avec coordonnées',
   'view.memberStops': 'Arrêts membres',
   'view.addMember': '+ Ajouter un arrêt...',
   'view.groupRoutes': 'Lignes desservant ce groupe',

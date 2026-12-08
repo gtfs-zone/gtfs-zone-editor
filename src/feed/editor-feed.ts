@@ -48,6 +48,7 @@ import type {
   Persistence,
   RouteRefs,
   ShapeDetail,
+  ShapeSequence,
   ShapeStops,
   ShapeSummary,
   Versions,
@@ -406,6 +407,11 @@ export class EditorFeed {
   /** Routes and stops of the trips using one shape (built in the worker). */
   shapeStops(shapeId: string): Promise<ShapeStops> {
     return this.requireClient().call('shapeStops', shapeId);
+  }
+
+  /** Trips of one shape grouped by stop list, most trips first. */
+  shapeSequences(shapeId: string): Promise<ShapeSequence[]> {
+    return this.requireClient().call('shapeSequences', shapeId);
   }
 
   /** Re-index the map's route lines in the worker; each route's bounds. */
