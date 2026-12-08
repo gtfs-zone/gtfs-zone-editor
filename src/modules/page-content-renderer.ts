@@ -1020,11 +1020,70 @@ export class PageContentRenderer {
     // few timetables run are visible from the route page.
     const diagramHTML = await renderRouteDiagram(feed, routeData);
 
+    // Shapes this route's trips use, with this route's trip count per shape.
+    const routeShapeTrips = new Map<string, number>();
+    for (const trip of trips) {
+      if (trip.shape_id) {
+        routeShapeTrips.set(
+          trip.shape_id,
+          (routeShapeTrips.get(trip.shape_id) ?? 0) + 1
+        );
+      }
+    }
+    const shapeSummary =
+      routeShapeTrips.size === 0 ? {} : await feed.shapeSummary();
+    const missingShapes = [...routeShapeTrips.keys()].filter(
+      (id) => !shapeSummary[id]
+    );
+    if (missingShapes.length > 0) {
+      console.warn(
+        `[PageContentRenderer] route ${route_id}: trips name shapes missing from shapes.txt: ${missingShapes.join(', ')}`
+      );
+    }
+    const routeShapeIds = [...routeShapeTrips.keys()]
+      .filter((id) => shapeSummary[id])
+      .sort((a, b) => a.localeCompare(b));
+    const shapesBox = this.listBoxes.slot(
+      'route-shapes',
+      {
+        name: 'route shapes',
+        items: routeShapeIds,
+        row: (shape_id) =>
+          `<li>${renderShapeReference(shape_id, {
+            points: shapeSummary[shape_id].points,
+            trips: routeShapeTrips.get(shape_id) ?? 0,
+          })}</li>`,
+        searchText: (shape_id) => shape_id,
+        empty: t('shapes.none'),
+      },
+      {
+        selector: `.${SHAPE_REF_ROW}`,
+        onClick: (row) => {
+          const shape_id = row.dataset.shapeId;
+          if (shape_id !== undefined) {
+            void navigateToShape(shape_id);
+          }
+        },
+      }
+    );
+    const shapesHTML =
+      routeShapeIds.length === 0
+        ? ''
+        : `<div class="space-y-4">
+            <h2 class="text-lg font-semibold">${t('page.shapes')}</h2>
+            <div class="card bg-base-100 shadow-lg">
+              <div class="card-body p-4">
+                ${shapesBox}
+              </div>
+            </div>
+          </div>`;
+
     return `
       <div class="p-4 space-y-4">
         ${routePropertiesHTML}
         ${servicesListHTML}
         ${diagramHTML}
+        ${shapesHTML}
       </div>
     `;
   }
