@@ -4,12 +4,12 @@
  * Turns the validator's per-row messages into groups (one per issue kind and
  * file / field) and their instances, which the Check modal lists, and holds the
  * latest set so nothing re-runs validation on every draw (a full pass walks
- * stop_times). `ISSUE_KINDS` gives each validator code its label, note and,
+ * stop_times). `ISSUE_KINDS` gives each issue code its label, note and,
  * optionally, a fix: a preview of what it changes on each instance and the
  * actions that apply it to a selection.
  *
  * Errors, warnings and cleanups are grouped: the info level carries row counts
- * (ROUTE_COUNT, STOP_COUNT, ...), which are not problems. A cleanup is a
+ * (route_count, stop_count, ...), which are not problems. A cleanup is a
  * change that makes the feed smaller or tidier (shapes that simplify, unused
  * rows, duplicates); the sweep works out its value, which the kind previews.
  */
@@ -64,6 +64,7 @@ import { getShapeTolerance } from '../utils/shape-tolerance';
 import { runWhenIdle } from '../utils/run-when-idle';
 import type { EditorFeed } from '../feed/editor-feed';
 import { t } from '../i18n/messages';
+import { ISSUE_CODES, type IssueCode } from '../utils/issue-codes';
 
 /** Rows for the entity labels: the feed's mirrors. */
 export type FeedIssueRowSource = EditorFeed;
@@ -194,7 +195,7 @@ interface RowsRemoved {
 
 /** Keys of the cleanup groups the bulk-tool buttons open Check on. */
 export const CLEANUP_KEYS = {
-  simplifyShapes: 'shapes.txt:SHAPE_SIMPLIFIABLE:shape_id',
+  simplifyShapes: 'shapes.txt:shape_simplifiable:shape_id',
 } as const;
 
 /** The notification text after a cleanup wrote proposed values. */
@@ -288,12 +289,159 @@ function duplicateKind(
   };
 }
 
-const ISSUE_KINDS: Record<string, IssueKind> = {
-  MISSING_REQUIRED_FIELD: {
-    label: rowsLabel(t('issues.missingRequiredField')),
+/** `${file} rows ${text}`, naming the field when the group has one. */
+function fieldLabel(
+  withField: (field: string) => string,
+  without: string
+): IssueKind['label'] {
+  return (group) =>
+    t('issues.rows', {
+      file: group.file,
+      text: group.field ? withField(group.field) : without,
+    });
+}
+
+/** The unclean-value notices: one fix for all three. */
+function uncleanKind(label: IssueKind['label']): IssueKind {
+  return {
+    label,
+    note: () => t('issues.hiddenWhitespaceNote'),
+    fix: {
+      // From the value the validator read, so a worker-only table previews
+      // too. A value the fix would empty in a required field stays unfixed.
+      preview: (entities) =>
+        entities.map((entity) => {
+          const cleaned = whitespaceFixValue(
+            entity.file,
+            entity.field,
+            entity.value
+          );
+          return cleaned === undefined
+            ? undefined
+            : {
+                from: formatIssueValue(entity.value),
+                to: formatIssueValue(cleaned),
+              };
+        }),
+      actions: [
+        {
+          id: 'fix-whitespace',
+          label: t('issues.fix'),
+          confirm: (entities) =>
+            t('issues.fixConfirm', {
+              values: t('issues.values', { count: entities.length }),
+            }),
+          run: async (entities, deps) =>
+            describeWhitespaceFix(
+              await applyWhitespaceFix(entities, deps.feed)
+            ),
+        },
+      ],
+    },
+  };
+}
+
+/** An unclean-value label: `key` names the field, `fallback` does not. */
+function uncleanLabel(
+  key:
+    | 'issues.hiddenWhitespaceField'
+    | 'issues.newLineField'
+    | 'issues.nonPrintableField'
+): IssueKind['label'] {
+  return (group) =>
+    t(key, { file: group.file, field: group.field || t('issues.value') });
+}
+
+/** The unused-row cleanups: one delete for every file. */
+function unusedKind(label: IssueKind['label']): IssueKind {
+  return {
+    label,
+    wholeRow: true,
+    note: (group) => {
+      const target = unusedTarget(group.file);
+      if (!target) {
+        throw new Error(`[FeedIssues] unused rows on ${group.file}`);
+      }
+      const refs = usageRefs(target)
+        .map((ref) => `${ref.table}.${ref.field}`)
+        .join(', ');
+      const note = t('issues.unusedNote', { refs });
+      return group.file === 'stops.txt'
+        ? `${note} ${t('issues.unusedStopsNote')}`
+        : note;
+    },
+    detail: () => undefined,
+    removes: (entities) => ({
+      file: entities[0]?.file ?? 'feed',
+      rows: entities.reduce(
+        (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
+        0
+      ),
+    }),
+    fix: {
+      preview: (entities) => entities.map(() => ({ text: t('issues.delete') })),
+      actions: [
+        {
+          id: 'delete-unused',
+          label: t('issues.deleteUnused'),
+          destructive: true,
+          confirm: (entities) =>
+            t('issues.deleteUnusedConfirm', {
+              count: entities.length,
+              file: entities[0]?.file ?? '',
+            }),
+          run: async (entities, deps) =>
+            describeUnusedDelete(await deleteUnusedRows(entities, deps.feed)),
+        },
+      ],
+    },
+  };
+}
+
+/** A prior-notice field the booking type forbids. */
+function bookingForbiddenKind(type: string): IssueKind {
+  return { label: rowsLabel(t('issues.bookingForbidden', { type })) };
+}
+
+/** A field a pickup/drop-off window forbids. */
+function windowForbiddenKind(field: string): IssueKind {
+  return { label: rowsLabel(t('issues.flexForbidden', { field })) };
+}
+
+/** A missing prior-notice field. */
+function missingNamedKind(field: string): IssueKind {
+  return { label: rowsLabel(t('issues.missingNamed', { field })) };
+}
+
+const invalidCodeKind: IssueKind = {
+  label: (group) =>
+    t('issues.invalidCode', {
+      file: group.file,
+      field: group.field || t('issues.value'),
+    }),
+};
+
+const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
+  missing_required_field: {
+    label: fieldLabel(
+      (field) => t('issues.missingNamed', { field }),
+      t('issues.missingRequiredField')
+    ),
   },
-  MISSING_REQUIRED_FILE: { label: rowsLabel(t('issues.missingRequiredFile')) },
-  INVALID_REFERENCE: {
+  missing_required_agency_id: { label: rowsLabel(t('issues.missingAgencyId')) },
+  route_both_short_and_long_name_missing: {
+    label: rowsLabel(t('issues.routeNameMissing')),
+  },
+  missing_stop_name: { label: rowsLabel(t('issues.missingStopName')) },
+  stop_without_location: {
+    label: rowsLabel(t('issues.stopWithoutLocation')),
+  },
+  missing_required_element: missingNamedKind('id'),
+  missing_required_file: { label: rowsLabel(t('issues.missingRequiredFile')) },
+  missing_calendar_and_calendar_date_files: {
+    label: rowsLabel(t('issues.missingCalendar')),
+  },
+  foreign_key_violation: {
     label: (group) => {
       if (group.file === 'routes.txt' && group.field === 'agency_id') {
         return t('issues.routesBadAgency');
@@ -307,42 +455,118 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
         ? t('issues.routesBadAgencyNote')
         : undefined,
   },
-  EMPTY_FILE: { label: rowsLabel(t('issues.empty')) },
-  DUPLICATE_ID: { label: rowsLabel(t('issues.duplicateId')) },
-  INVALID_COORDINATE: { label: rowsLabel(t('issues.invalidCoordinate')) },
-  INVALID_DATE_FORMAT: { label: rowsLabel(t('issues.invalidDate')) },
-  INVALID_TIME_FORMAT: { label: rowsLabel(t('issues.invalidTime')) },
-  INVALID_NUMBER: { label: rowsLabel(t('issues.invalidNumber')) },
-  INVALID_URL: { label: rowsLabel(t('issues.invalidUrl')) },
-  INVALID_CODE: {
+  empty_required_file: { label: rowsLabel(t('issues.empty')) },
+  duplicate_key: { label: rowsLabel(t('issues.duplicateKey')) },
+  duplicate_geography_id: {
+    label: rowsLabel(t('issues.duplicateGeographyId')),
+  },
+  number_out_of_range: {
+    label: fieldLabel(
+      (field) => t('issues.outOfRangeField', { field }),
+      t('issues.outOfRange')
+    ),
+  },
+  invalid_date: { label: rowsLabel(t('issues.invalidDate')) },
+  invalid_time: { label: rowsLabel(t('issues.invalidTime')) },
+  invalid_integer: { label: rowsLabel(t('issues.invalidNumber')) },
+  invalid_url: { label: rowsLabel(t('issues.invalidUrl')) },
+  invalid_language_code: invalidCodeKind,
+  invalid_timezone: invalidCodeKind,
+  invalid_currency: invalidCodeKind,
+  unexpected_enum_value: {
     label: (group) =>
-      t('issues.invalidCode', {
+      t('issues.unexpectedEnum', {
         file: group.file,
         field: group.field || t('issues.value'),
       }),
   },
-  INVALID_GEOMETRY: {
+  start_and_end_range_equal: { label: rowsLabel(t('issues.rangeEqual')) },
+  start_and_end_range_out_of_order: {
+    label: rowsLabel(t('issues.rangeOrder')),
+  },
+  malformed_json: {
+    label: (group) => t('issues.malformedJson', { file: group.file }),
+  },
+  unsupported_geometry_type: {
+    label: (group) => t('issues.unsupportedGeometry', { file: group.file }),
+  },
+  invalid_geometry: {
     label: (group) => t('issues.invalidGeometry', { file: group.file }),
   },
-  CONDITIONAL_PRESENCE: {
+  conditional_presence: {
     label: rowsLabel(t('issues.conditional')),
   },
-  UNKNOWN_ROUTE_TYPE: { label: rowsLabel(t('issues.unknownRouteType')) },
-  UNKNOWN_LOCATION_TYPE: { label: rowsLabel(t('issues.unknownLocationType')) },
-  INVALID_EXCEPTION_TYPE: {
-    label: rowsLabel(t('issues.invalidExceptionType')),
+  forbidden_geography_id: { label: rowsLabel(t('issues.flexIdConflict')) },
+  missing_pickup_or_drop_off_window: {
+    label: rowsLabel(t('issues.flexWindowMissing')),
   },
-  INVALID_AREA_ASSIGNMENT: { label: rowsLabel(t('issues.invalidArea')) },
-  TRANSLATION_UNKNOWN_FIELD: {
+  forbidden_arrival_or_departure_time: {
+    label: rowsLabel(t('issues.flexTimesWithWindow')),
+  },
+  invalid_pickup_drop_off_window: {
+    label: rowsLabel(t('issues.flexWindowOrder')),
+  },
+  forbidden_pickup_type: windowForbiddenKind('pickup_type'),
+  forbidden_drop_off_type: windowForbiddenKind('drop_off_type'),
+  forbidden_continuous_pickup_drop_off: windowForbiddenKind(
+    'continuous_pickup / continuous_drop_off'
+  ),
+  forbidden_real_time_booking_field_value: bookingForbiddenKind('0'),
+  forbidden_same_day_booking_field_value: bookingForbiddenKind('1'),
+  forbidden_prior_day_booking_field_value: bookingForbiddenKind('2'),
+  forbidden_prior_notice_start_day: {
+    label: rowsLabel(t('issues.startDayWithMax')),
+  },
+  forbidden_prior_notice_start_time: {
+    label: rowsLabel(
+      t('issues.withoutField', {
+        field: 'prior_notice_start_time',
+        other: 'prior_notice_start_day',
+      })
+    ),
+  },
+  missing_prior_notice_duration_min: missingNamedKind(
+    'prior_notice_duration_min'
+  ),
+  missing_prior_notice_last_day: missingNamedKind('prior_notice_last_day'),
+  missing_prior_notice_last_time: missingNamedKind('prior_notice_last_time'),
+  missing_prior_notice_start_time: missingNamedKind('prior_notice_start_time'),
+  timeframe_only_start_or_end_time_specified: {
+    label: rowsLabel(t('issues.onlyOneOf', { a: 'start_time', b: 'end_time' })),
+  },
+  timeframe_start_or_end_time_greater_than_twenty_four_hours: {
+    label: rowsLabel(t('issues.timeAfter24')),
+  },
+  fare_transfer_rule_duration_limit_without_type: {
+    label: rowsLabel(
+      t('issues.withoutField', {
+        field: 'duration_limit',
+        other: 'duration_limit_type',
+      })
+    ),
+  },
+  fare_transfer_rule_duration_limit_type_without_duration_limit: {
+    label: rowsLabel(
+      t('issues.withoutField', {
+        field: 'duration_limit_type',
+        other: 'duration_limit',
+      })
+    ),
+  },
+  invalid_area_assignment: { label: rowsLabel(t('issues.invalidArea')) },
+  translation_unknown_table_name: {
+    label: () => t('issues.translationUnknownTable'),
+  },
+  translation_unknown_field_name: {
     label: () => t('issues.translationUnknownField'),
   },
-  TRANSLATION_ORPHANED_RECORD: {
+  translation_foreign_key_violation: {
     label: () => t('issues.translationOrphanedRecord'),
   },
-  TRANSLATION_ORPHANED_VALUE: {
+  translation_unknown_field_value: {
     label: () => t('issues.translationOrphanedValue'),
   },
-  TRIP_WITHOUT_STOP_TIMES: {
+  unused_trip: {
     label: rowsLabel(t('issues.noStopTimes')),
     fix: {
       preview: (entities, source) => {
@@ -377,76 +601,44 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
       ],
     },
   },
-  ORPHANED_STOP: {
+  orphaned_stop: {
     label: rowsLabel(t('issues.orphaned')),
     note: () => t('issues.orphanedNote'),
   },
-  UNPAIRED_FLEX_ROW: {
+  unpaired_flex_row: {
     label: rowsLabel(t('issues.unpairedFlex')),
     note: () => t('issues.unpairedFlexNote'),
   },
-  RIDER_CATEGORY_DEFAULT: {
-    label: () => t('issues.riderDefault'),
+  fare_product_with_multiple_default_rider_categories: {
+    label: () => t('issues.riderDefaultMany'),
   },
-  NETWORK_ID_CONFLICT: { label: rowsLabel(t('issues.networkConflict')) },
-  MISSING_CALENDAR_FILE: { label: rowsLabel(t('issues.missingCalendar')) },
-  MISSING_COORDS_INHERITED: {
+  fare_product_without_default_rider_category: {
+    label: () => t('issues.riderDefaultNone'),
+  },
+  route_networks_specified_in_more_than_one_file: {
+    label: rowsLabel(t('issues.networkConflict')),
+  },
+  missing_coords_inherited: {
     label: rowsLabel(t('issues.inheritedCoords')),
   },
-  UNCLEAN_VALUE: {
-    label: (group) =>
-      group.field
-        ? t('issues.hiddenWhitespaceField', {
-            file: group.file,
-            field: group.field,
-          })
-        : rowsLabel(t('issues.hiddenWhitespace'))(group),
-    note: () => t('issues.hiddenWhitespaceNote'),
-    fix: {
-      // From the value the validator read, so a worker-only table previews
-      // too. A value the fix would empty in a required field stays unfixed.
-      preview: (entities) =>
-        entities.map((entity) => {
-          const cleaned = whitespaceFixValue(
-            entity.file,
-            entity.field,
-            entity.value
-          );
-          return cleaned === undefined
-            ? undefined
-            : {
-                from: formatIssueValue(entity.value),
-                to: formatIssueValue(cleaned),
-              };
-        }),
-      actions: [
-        {
-          id: 'fix-whitespace',
-          label: t('issues.fix'),
-          confirm: (entities) =>
-            t('issues.fixConfirm', {
-              values: t('issues.values', { count: entities.length }),
-            }),
-          run: async (entities, deps) =>
-            describeWhitespaceFix(
-              await applyWhitespaceFix(entities, deps.feed)
-            ),
-        },
-      ],
-    },
-  },
-  DUPLICATE_KEY: { label: rowsLabel(t('issues.duplicateKey')) },
-  FREQUENCY_OVERLAP: { label: rowsLabel(t('issues.frequencyOverlap')) },
-  FREQUENCY_END_AMBIGUOUS: {
+  leading_or_trailing_whitespaces: uncleanKind(
+    uncleanLabel('issues.hiddenWhitespaceField')
+  ),
+  new_line_in_value: uncleanKind(uncleanLabel('issues.newLineField')),
+  non_ascii_or_non_printable_char: uncleanKind(
+    uncleanLabel('issues.nonPrintableField')
+  ),
+  overlapping_frequency: { label: rowsLabel(t('issues.frequencyOverlap')) },
+  frequency_end_ambiguous: {
     label: rowsLabel(t('issues.frequencyEnd')),
   },
-  UNKNOWN_FILE: {
+  unknown_file: {
     label: () => t('issues.unknownFiles'),
     note: () => t('issues.unknownFileNote'),
     detail: () => undefined,
     fileInstances: true,
   },
-  SHAPE_SIMPLIFIABLE: {
+  shape_simplifiable: {
     label: () => t('issues.shapesSimplify'),
     note: () =>
       t('issues.shapesSimplifyNote', {
@@ -492,7 +684,7 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
       ],
     },
   },
-  ROUTE_TEXT_CONTRAST: {
+  route_text_contrast: {
     label: () => t('issues.routeTextContrast'),
     note: () => t('issues.routeTextContrastNote'),
     fix: {
@@ -521,49 +713,13 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
       ],
     },
   },
-  UNUSED_ROW: {
-    label: (group) => t('issues.unused', { file: group.file }),
-    wholeRow: true,
-    note: (group) => {
-      const target = unusedTarget(group.file);
-      if (!target) {
-        throw new Error(`[FeedIssues] UNUSED_ROW on ${group.file}`);
-      }
-      const refs = usageRefs(target)
-        .map((ref) => `${ref.table}.${ref.field}`)
-        .join(', ');
-      const note = t('issues.unusedNote', { refs });
-      return group.file === 'stops.txt'
-        ? `${note} ${t('issues.unusedStopsNote')}`
-        : note;
-    },
-    detail: () => undefined,
-    removes: (entities) => ({
-      file: entities[0]?.file ?? 'feed',
-      rows: entities.reduce(
-        (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
-        0
-      ),
-    }),
-    fix: {
-      preview: (entities) => entities.map(() => ({ text: t('issues.delete') })),
-      actions: [
-        {
-          id: 'delete-unused',
-          label: t('issues.deleteUnused'),
-          destructive: true,
-          confirm: (entities) =>
-            t('issues.deleteUnusedConfirm', {
-              count: entities.length,
-              file: entities[0]?.file ?? '',
-            }),
-          run: async (entities, deps) =>
-            describeUnusedDelete(await deleteUnusedRows(entities, deps.feed)),
-        },
-      ],
-    },
-  },
-  REDUNDANT_EXCEPTION: {
+  unused_row: unusedKind((group) => t('issues.unused', { file: group.file })),
+  unused_shape: unusedKind((group) => t('issues.unused', { file: group.file })),
+  unused_station: unusedKind(() => t('issues.unusedStations')),
+  stop_without_stop_time: unusedKind((group) =>
+    t('issues.unused', { file: group.file })
+  ),
+  redundant_exception: {
     label: () => t('issues.redundantExceptions'),
     note: () => t('issues.redundantExceptionsNote'),
     detail: (entity) => {
@@ -611,17 +767,17 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
       ],
     },
   },
-  DUPLICATE_SHAPE: duplicateKind(
+  duplicate_shape: duplicateKind(
     () => t('issues.duplicateShapes'),
     () => t('issues.duplicateShapesNote'),
     'shapes.txt'
   ),
-  DUPLICATE_SERVICE: duplicateKind(
+  duplicate_service: duplicateKind(
     () => t('issues.duplicateServices'),
     () => t('issues.duplicateServicesNote'),
     'calendar_dates.txt'
   ),
-  DUPLICATE_STOP: duplicateKind(
+  duplicate_stop: duplicateKind(
     () => t('issues.duplicateStops'),
     () =>
       t('issues.duplicateStopsNote', {
@@ -629,7 +785,7 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
       }),
     'stops.txt'
   ),
-  FEED_INFO_NARROWER_THAN_SERVICE: {
+  service_window_outside_feed_period: {
     label: (group) =>
       t(
         group.field === 'feed_start_date'
@@ -664,22 +820,16 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
   },
 };
 
-/** Codes already warned about for having no kind, so each warns once. */
-const warnedCodes = new Set<string>();
+function issueKind(code: IssueCode): IssueKind {
+  return ISSUE_KINDS[code];
+}
 
-/** The kind for a code, or a generic one built from the code itself. */
-function issueKind(code: string): IssueKind {
-  const kind = ISSUE_KINDS[code];
-  if (kind) {
-    return kind;
+/** A message's code as an issue code; an info code here is a bug. */
+function asIssueCode(code: string): IssueCode {
+  if (!(code in ISSUE_CODES)) {
+    throw new Error(`[FeedIssues] ${code} is not an issue code`);
   }
-  if (!warnedCodes.has(code)) {
-    warnedCodes.add(code);
-    console.warn(
-      `[FeedIssues] no issue kind for ${code}, using a generic label`
-    );
-  }
-  return { label: rowsLabel(code.toLowerCase().replace(/_/g, ' ')) };
+  return code as IssueCode;
 }
 
 /** Every group the last pass produced, most instances first. */
@@ -741,7 +891,7 @@ let publishCount = 0;
 /** One issue kind in one file / field, with every row it was raised on. */
 export interface IssueGroup {
   file: string;
-  code: string;
+  code: IssueCode;
   field: string;
   severity: Extract<IssueSeverity, 'error' | 'warning' | 'cleanup'>;
   count: number;
@@ -757,7 +907,7 @@ export function groupKey(group: IssueGroup): string {
 
 /**
  * Groups messages by file, code and field. Field is part of the key because a
- * single file raises INVALID_REFERENCE for several different columns, and
+ * single file raises foreign_key_violation for several different columns, and
  * "stop_times rows with a stop_id that does not exist" is actionable where
  * "stop_times rows referencing a record that does not exist" is not.
  */
@@ -774,7 +924,7 @@ export function deriveFeedIssueGroups(
     for (const message of messages) {
       const candidate: IssueGroup = {
         file: message.file ?? 'feed',
-        code: message.code ?? 'UNKNOWN',
+        code: asIssueCode(message.code),
         field: message.field ?? '',
         severity,
         count: 0,
@@ -831,7 +981,7 @@ export interface FeedIssueInstance {
 
 /**
  * A group's instances, labelled from the rows of the last pass. Ids are the
- * entity's file, key and field (plus an occurrence count, as DUPLICATE_ID
+ * entity's file, key and field (plus an occurrence count, as duplicate_key
  * raises the same key twice), so a selection follows a row across re-checks.
  * An instance the kind's fix previews gets that change, which makes it
  * selectable; the others only link to their page.
@@ -982,7 +1132,7 @@ class RowIndex {
 /** One issue raised on a row, with the group the Check modal opens on. */
 export interface RowIssue {
   key: string;
-  code: string;
+  code: IssueCode;
   severity: IssueGroup['severity'];
   entity: ValidationEntity;
 }
@@ -1094,7 +1244,7 @@ export function feedIssuesNeedRefresh(): boolean {
  * the empty boot scaffold both read 0 and the version alone would report "not
  * stale" while these issues describe a feed that is no longer loaded.
  * The shape simplify tolerance is the last: moving the Check slider re-runs
- * SHAPE_SIMPLIFIABLE.
+ * shape_simplifiable.
  *
  * The pass yields to the event loop, so callers arriving during one are
  * serialized behind it rather than sweeping every table alongside it, and a
@@ -1239,7 +1389,7 @@ export function markReferenceResolved(
     const kept = issues.filter(
       (issue) =>
         !(
-          issue.code === 'INVALID_REFERENCE' &&
+          issue.code === 'foreign_key_violation' &&
           issue.entity.file === file &&
           issue.entity.field === field &&
           issue.entity.value === value
@@ -1314,7 +1464,7 @@ function checkLinkAttrs(issue: RowIssue): string {
 /** One issue's detail: what is wrong with which field. */
 function rowIssueDetail(issue: RowIssue): string {
   const { entity } = issue;
-  if (issue.code === 'INVALID_REFERENCE') {
+  if (issue.code === 'foreign_key_violation') {
     return t('issues.danglingRef', {
       field: entity.field,
       value: formatIssueValue(entity.value),

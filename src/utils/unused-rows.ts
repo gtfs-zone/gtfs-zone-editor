@@ -1,5 +1,5 @@
 /**
- * Which rows count as unused: the files the UNUSED_ROW cleanup covers, and the
+ * Which rows count as unused: the files the unused-row cleanups covers, and the
  * spec's foreign keys that mark one of their rows as in use.
  */
 

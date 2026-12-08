@@ -13,8 +13,6 @@ export const issues: Translation<typeof en> = {
   'issues.routesBadAgencyNote':
     "Ces lignes n'apparaîtront sous aucune agence tant que agency_id ne sera pas corrigé.",
   'issues.empty': 'vides',
-  'issues.duplicateId': 'avec un id en double',
-  'issues.invalidCoordinate': 'avec une coordonnée invalide',
   'issues.invalidDate': 'avec une date invalide',
   'issues.invalidTime': 'avec une heure invalide',
   'issues.invalidNumber': 'avec un nombre invalide',
@@ -24,9 +22,6 @@ export const issues: Translation<typeof en> = {
   'issues.invalidGeometry': '{file} : zones avec une géométrie invalide',
   'issues.conditional':
     'auxquelles il manque un champ obligatoire sous condition',
-  'issues.unknownRouteType': 'avec un route_type inconnu',
-  'issues.unknownLocationType': 'avec un location_type inconnu',
-  'issues.invalidExceptionType': 'avec un exception_type invalide',
   'issues.invalidArea': 'avec une affectation de secteur invalide',
   'issues.translationUnknownField':
     "traductions d'un champ que sa table n'a pas",
@@ -50,16 +45,56 @@ export const issues: Translation<typeof en> = {
     'avec une plage de prise en charge/dépose non appariée',
   'issues.unpairedFlexNote':
     "D'autres voyages de la ligne associent cette plage à une seconde ligne pour l'autre sens de déplacement.",
-  'issues.riderDefault':
-    'produits tarifaires sans exactement une catégorie de voyageurs par défaut',
   'issues.networkConflict': 'avec un network_id en conflit',
   'issues.missingCalendar': 'sans fichier de calendrier',
   'issues.inheritedCoords': "héritant des coordonnées d'un parent",
   'issues.hiddenWhitespaceField':
     '{file} : lignes dont {field} contient des espaces cachés',
-  'issues.hiddenWhitespace': 'avec des espaces cachés dans une valeur',
   'issues.hiddenWhitespaceNote':
     'Un champ CSV entre guillemets qui a absorbé la fin de ligne. Les caractères en trop sont invisibles mais comptent : un id qui les porte ne correspond à rien.',
+  'issues.missingNamed': 'sans {field}',
+  'issues.missingAgencyId': "sans agency_id alors qu'il y a plusieurs agences",
+  'issues.routeNameMissing': 'sans route_short_name ni route_long_name',
+  'issues.missingStopName': 'sans stop_name',
+  'issues.stopWithoutLocation': 'sans coordonnées',
+  'issues.duplicateGeographyId':
+    "dont le location_group_id est déjà l'id d'un arrêt ou d'une zone",
+  'issues.outOfRange': 'avec un nombre hors limites',
+  'issues.outOfRangeField': 'dont {field} est hors limites',
+  'issues.unexpectedEnum':
+    '{file} : lignes avec une valeur de {field} inconnue',
+  'issues.rangeEqual': 'dont end_time est égal à start_time',
+  'issues.rangeOrder': 'dont end_time précède start_time',
+  'issues.malformedJson': "{file} n'est pas un JSON valide",
+  'issues.unsupportedGeometry':
+    '{file} : zones qui ne sont ni Polygon ni MultiPolygon',
+  'issues.flexIdConflict':
+    "nommant plus d'un de stop_id, location_group_id et location_id",
+  'issues.flexWindowMissing': 'sans fenêtre de prise en charge et de dépose',
+  'issues.flexTimesWithWindow':
+    "avec des heures d'arrivée ou de départ et une fenêtre de prise en charge et de dépose",
+  'issues.flexWindowOrder':
+    'dont la fenêtre de prise en charge et de dépose finit avant de commencer',
+  'issues.flexForbidden':
+    "avec un {field} qu'une fenêtre de prise en charge et de dépose interdit",
+  'issues.bookingForbidden':
+    'avec des champs de préavis que booking_type={type} interdit',
+  'issues.startDayWithMax':
+    'avec à la fois prior_notice_start_day et prior_notice_duration_max',
+  'issues.withoutField': 'avec {field} mais sans {other}',
+  'issues.onlyOneOf': 'avec un seul de {a} et {b}',
+  'issues.timeAfter24': 'avec une heure après 24:00:00',
+  'issues.riderDefaultMany':
+    "produits tarifaires avec plus d'une catégorie de voyageurs par défaut",
+  'issues.riderDefaultNone':
+    'produits tarifaires sans catégorie de voyageurs par défaut',
+  'issues.newLineField':
+    '{file} : lignes dont {field} contient un saut de ligne',
+  'issues.nonPrintableField':
+    '{file} : lignes dont {field} contient un caractère de contrôle',
+  'issues.translationUnknownTable':
+    'traductions nommant une table qui ne peut pas être traduite',
+  'issues.unusedStations': 'Stations inutilisées',
   'issues.fix': 'Corriger',
   'issues.fixConfirm':
     'Nettoyer les espaces cachés dans {values} ? Une seule annulation suffit pour revenir en arrière.',

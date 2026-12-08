@@ -1,5 +1,5 @@
 /**
- * Deletes the calendar_dates rows the REDUNDANT_EXCEPTION cleanup found, as
+ * Deletes the calendar_dates rows the redundant_exception cleanup found, as
  * one patch. Rows are read and re-checked against the current calendar, so
  * an exception edited since the check is kept.
  */

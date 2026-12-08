@@ -1,5 +1,5 @@
 /**
- * Unused rows: the UNUSED_ROW cleanup counts a row as used when any spec
+ * Unused rows: the unused-row cleanups counts a row as used when any spec
  * foreign key names it, except the rows deleted along with it.
  * https://gtfs.org/documentation/schedule/reference/#field-types (Foreign ID)
  */

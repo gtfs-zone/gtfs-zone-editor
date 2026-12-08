@@ -1,4 +1,6 @@
 import { t } from '../i18n/messages';
+import type { IssueCode, RuleProblem } from './issue-codes';
+import { TimeFormatter } from './time-formatter';
 
 /**
  * The conditional-presence rules GTFS Flex puts on a row.
@@ -20,9 +22,13 @@ function cell(row: Record<string, unknown>, field: string): string {
  * The three mutually exclusive references, the pickup/drop-off window, and the
  * fields a window restricts.
  */
-export function validateFlexStopTimeRow(
+export function flexStopTimeProblem(
   row: Record<string, unknown>
-): string | null {
+): RuleProblem | null {
+  const problem = (code: IssueCode, message: string): RuleProblem => ({
+    code,
+    message,
+  });
   const stop_id = cell(row, 'stop_id');
   const location_group_id = cell(row, 'location_group_id');
   const location_id = cell(row, 'location_id');
@@ -34,12 +40,15 @@ export function validateFlexStopTimeRow(
   ].filter(([, value]) => value !== '');
 
   if (named.length === 0) {
-    return t('flexRule.oneOf');
+    return problem('conditional_presence', t('flexRule.oneOf'));
   }
   if (named.length > 1) {
-    return t('flexRule.exclusive', {
-      fields: named.map(([field]) => field).join(t('flexRule.and')),
-    });
+    return problem(
+      'forbidden_geography_id',
+      t('flexRule.exclusive', {
+        fields: named.map(([field]) => field).join(t('flexRule.and')),
+      })
+    );
   }
 
   const start = cell(row, 'start_pickup_drop_off_window');
@@ -47,15 +56,21 @@ export function validateFlexStopTimeRow(
   const hasWindow = start !== '' || end !== '';
 
   if ((start === '') !== (end === '')) {
-    return t('rule.bothOrNeither', {
-      a: 'start_pickup_drop_off_window',
-      b: 'end_pickup_drop_off_window',
-    });
+    return problem(
+      'missing_pickup_or_drop_off_window',
+      t('rule.bothOrNeither', {
+        a: 'start_pickup_drop_off_window',
+        b: 'end_pickup_drop_off_window',
+      })
+    );
   }
   if (!hasWindow && (location_group_id !== '' || location_id !== '')) {
-    return t('flexRule.windowRequired', {
-      field: location_group_id !== '' ? 'location_group_id' : 'location_id',
-    });
+    return problem(
+      'missing_pickup_or_drop_off_window',
+      t('flexRule.windowRequired', {
+        field: location_group_id !== '' ? 'location_group_id' : 'location_id',
+      })
+    );
   }
   if (!hasWindow) {
     return null;
@@ -64,31 +79,47 @@ export function validateFlexStopTimeRow(
   const arrival = cell(row, 'arrival_time');
   const departure = cell(row, 'departure_time');
   if (arrival !== '' || departure !== '') {
-    return t('flexRule.windowForbidden');
+    return problem(
+      'forbidden_arrival_or_departure_time',
+      t('flexRule.windowForbidden')
+    );
   }
-  if (start > end) {
-    return t('flexRule.windowOrder');
+  // Compared as seconds: unpadded hours ("9:00:00") misorder as strings.
+  const startSecs = TimeFormatter.timeToSeconds(start);
+  const endSecs = TimeFormatter.timeToSeconds(end);
+  if (startSecs !== null && endSecs !== null && startSecs > endSecs) {
+    return problem('invalid_pickup_drop_off_window', t('flexRule.windowOrder'));
   }
 
   // Empty is equivalent to 0 for both, and 0 is forbidden under a window, so an
   // empty value is a violation rather than something to skip.
   const pickup_type = cell(row, 'pickup_type');
   if (pickup_type !== '1' && pickup_type !== '2') {
-    return t('flexRule.pickupType');
+    return problem('forbidden_pickup_type', t('flexRule.pickupType'));
   }
   const drop_off_type = cell(row, 'drop_off_type');
   if (drop_off_type !== '1' && drop_off_type !== '2' && drop_off_type !== '3') {
-    return t('flexRule.dropOffType');
+    return problem('forbidden_drop_off_type', t('flexRule.dropOffType'));
   }
 
   for (const field of ['continuous_pickup', 'continuous_drop_off']) {
     const value = cell(row, field);
     if (value !== '' && value !== '1') {
-      return t('flexRule.continuous', { field });
+      return problem(
+        'forbidden_continuous_pickup_drop_off',
+        t('flexRule.continuous', { field })
+      );
     }
   }
 
   return null;
+}
+
+/** The first violation as a message, or null. The commit gate's form. */
+export function validateFlexStopTimeRow(
+  row: Record<string, unknown>
+): string | null {
+  return flexStopTimeProblem(row)?.message ?? null;
 }
 
 /** Per-field verdict for one stop_times row. `ok` fields are omitted. */
@@ -242,6 +273,13 @@ export function stopTimeFieldPresence(
   return result;
 }
 
+/** The notice for a prior-notice field `booking_type` forbids, per type. */
+const BOOKING_FORBIDDEN: Record<string, IssueCode> = {
+  '0': 'forbidden_real_time_booking_field_value',
+  '1': 'forbidden_same_day_booking_field_value',
+  '2': 'forbidden_prior_day_booking_field_value',
+};
+
 /**
  * The `booking_type` matrix: which prior-notice fields each booking type
  * requires and which it forbids.
@@ -249,13 +287,20 @@ export function stopTimeFieldPresence(
  * An empty `booking_type` passes: the field is required, but that is the spec's
  * own required-field check, and firing here would reject every half-typed row.
  */
-export function validateBookingRuleRow(
+export function bookingRuleProblem(
   row: Record<string, unknown>
-): string | null {
+): RuleProblem | null {
   const booking_type = cell(row, 'booking_type');
   if (booking_type === '') {
     return null;
   }
+  // A booking_type outside the enum has no notice of its own here.
+  const forbiddenCode =
+    BOOKING_FORBIDDEN[booking_type] ?? 'conditional_presence';
+  const forbidden = (field: string): RuleProblem => ({
+    code: forbiddenCode,
+    message: t('booking.forbiddenFor', { field, type: booking_type }),
+  });
 
   const duration_min = cell(row, 'prior_notice_duration_min');
   const duration_max = cell(row, 'prior_notice_duration_max');
@@ -267,70 +312,87 @@ export function validateBookingRuleRow(
 
   if (booking_type === '1') {
     if (duration_min === '') {
-      return t('booking.requiredFor', {
-        field: 'prior_notice_duration_min',
-        type: '1',
-      });
+      return {
+        code: 'missing_prior_notice_duration_min',
+        message: t('booking.requiredFor', {
+          field: 'prior_notice_duration_min',
+          type: '1',
+        }),
+      };
     }
   } else if (duration_min !== '') {
-    return t('booking.forbiddenFor', {
-      field: 'prior_notice_duration_min',
-      type: booking_type,
-    });
+    return forbidden('prior_notice_duration_min');
   }
 
   if (duration_max !== '' && booking_type !== '1') {
-    return t('booking.forbiddenFor', {
-      field: 'prior_notice_duration_max',
-      type: booking_type,
-    });
+    return forbidden('prior_notice_duration_max');
   }
 
   if (booking_type === '2') {
     if (last_day === '') {
-      return t('booking.requiredFor', {
-        field: 'prior_notice_last_day',
-        type: '2',
-      });
+      return {
+        code: 'missing_prior_notice_last_day',
+        message: t('booking.requiredFor', {
+          field: 'prior_notice_last_day',
+          type: '2',
+        }),
+      };
     }
   } else if (last_day !== '') {
-    return t('booking.forbiddenFor', {
-      field: 'prior_notice_last_day',
-      type: booking_type,
-    });
+    return forbidden('prior_notice_last_day');
   }
 
   if ((last_day === '') !== (last_time === '')) {
-    return t('rule.bothOrNeither', {
-      a: 'prior_notice_last_day',
-      b: 'prior_notice_last_time',
-    });
+    // A last_time alone is only reachable for a type that forbids last_day.
+    return {
+      code: last_time === '' ? 'missing_prior_notice_last_time' : forbiddenCode,
+      message: t('rule.bothOrNeither', {
+        a: 'prior_notice_last_day',
+        b: 'prior_notice_last_time',
+      }),
+    };
   }
 
   if (start_day !== '') {
     if (booking_type === '0') {
-      return t('booking.forbiddenFor', {
-        field: 'prior_notice_start_day',
-        type: '0',
-      });
+      return forbidden('prior_notice_start_day');
     }
     if (booking_type === '1' && duration_max !== '') {
-      return t('booking.startDayMax');
+      return {
+        code: 'forbidden_prior_notice_start_day',
+        message: t('booking.startDayMax'),
+      };
     }
   }
 
   if ((start_day === '') !== (start_time === '')) {
-    return t('rule.bothOrNeither', {
-      a: 'prior_notice_start_day',
-      b: 'prior_notice_start_time',
-    });
+    return {
+      code:
+        start_time === ''
+          ? 'missing_prior_notice_start_time'
+          : 'forbidden_prior_notice_start_time',
+      message: t('rule.bothOrNeither', {
+        a: 'prior_notice_start_day',
+        b: 'prior_notice_start_time',
+      }),
+    };
   }
 
   if (service_id !== '' && booking_type !== '2') {
-    return t('booking.serviceOnly2', { type: booking_type });
+    return {
+      code: forbiddenCode,
+      message: t('booking.serviceOnly2', { type: booking_type }),
+    };
   }
 
   return null;
+}
+
+/** The first violation as a message, or null. The commit gate's form. */
+export function validateBookingRuleRow(
+  row: Record<string, unknown>
+): string | null {
+  return bookingRuleProblem(row)?.message ?? null;
 }
 
 /**

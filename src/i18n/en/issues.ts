@@ -9,8 +9,6 @@ export const issues = {
   'issues.routesBadAgencyNote':
     "These routes won't appear under any agency until agency_id is fixed.",
   'issues.empty': 'empty',
-  'issues.duplicateId': 'duplicate id',
-  'issues.invalidCoordinate': 'invalid coordinate',
   'issues.invalidDate': 'invalid date',
   'issues.invalidTime': 'invalid time',
   'issues.invalidNumber': 'invalid number',
@@ -19,9 +17,6 @@ export const issues = {
   'issues.value': 'value',
   'issues.invalidGeometry': '{file} zones with an invalid geometry',
   'issues.conditional': 'missing a conditionally required field',
-  'issues.unknownRouteType': 'unknown route_type',
-  'issues.unknownLocationType': 'unknown location_type',
-  'issues.invalidExceptionType': 'invalid exception_type',
   'issues.invalidArea': 'invalid area assignment',
   'issues.translationUnknownField':
     'translations of a field its table does not have',
@@ -42,16 +37,52 @@ export const issues = {
   'issues.unpairedFlex': 'with an unpaired pickup/drop-off window',
   'issues.unpairedFlexNote':
     'Other trips on the route pair this window with a second row for the other direction of travel.',
-  'issues.riderDefault':
-    'fare products without exactly one default rider category',
   'issues.networkConflict': 'conflicting network_id',
   'issues.missingCalendar': 'missing calendar file',
   'issues.inheritedCoords': 'inheriting coordinates from a parent',
   'issues.hiddenWhitespaceField':
     '{file} rows whose {field} carries hidden whitespace',
-  'issues.hiddenWhitespace': 'with hidden whitespace in a value',
   'issues.hiddenWhitespaceNote':
     'A quoted CSV field that swallowed the line ending. The extra characters are invisible but count, so an id carrying them matches nothing.',
+  'issues.missingNamed': 'missing {field}',
+  'issues.missingAgencyId': 'without an agency_id while several agencies exist',
+  'issues.routeNameMissing': 'without route_short_name or route_long_name',
+  'issues.missingStopName': 'without a stop_name',
+  'issues.stopWithoutLocation': 'without coordinates',
+  'issues.duplicateGeographyId':
+    'whose location_group_id is already a stop or zone id',
+  'issues.outOfRange': 'with a number out of range',
+  'issues.outOfRangeField': 'whose {field} is out of range',
+  'issues.unexpectedEnum': '{file} rows with an unknown {field} value',
+  'issues.rangeEqual': 'whose end_time equals start_time',
+  'issues.rangeOrder': 'whose end_time is before start_time',
+  'issues.malformedJson': '{file} is not valid JSON',
+  'issues.unsupportedGeometry':
+    '{file} zones that are not a Polygon or MultiPolygon',
+  'issues.flexIdConflict':
+    'naming more than one of stop_id, location_group_id and location_id',
+  'issues.flexWindowMissing': 'missing a pickup/drop-off window',
+  'issues.flexTimesWithWindow':
+    'with arrival or departure times and a pickup/drop-off window',
+  'issues.flexWindowOrder':
+    'whose pickup/drop-off window ends before it starts',
+  'issues.flexForbidden': 'with a {field} a pickup/drop-off window forbids',
+  'issues.bookingForbidden':
+    'with prior notice fields booking_type={type} forbids',
+  'issues.startDayWithMax':
+    'with both prior_notice_start_day and prior_notice_duration_max',
+  'issues.withoutField': 'with {field} but no {other}',
+  'issues.onlyOneOf': 'with only one of {a} and {b}',
+  'issues.timeAfter24': 'with a time after 24:00:00',
+  'issues.riderDefaultMany':
+    'fare products with more than one default rider category',
+  'issues.riderDefaultNone': 'fare products with no default rider category',
+  'issues.newLineField': '{file} rows whose {field} contains a line break',
+  'issues.nonPrintableField':
+    '{file} rows whose {field} contains a control character',
+  'issues.translationUnknownTable':
+    'translations naming a table that cannot be translated',
+  'issues.unusedStations': 'Unused stations',
   'issues.fix': 'Fix',
   'issues.fixConfirm':
     'Clean the hidden whitespace in {values}? This is one undo step.',

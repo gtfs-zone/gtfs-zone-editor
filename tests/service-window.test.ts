@@ -1,5 +1,5 @@
 /**
- * Service window: the FEED_INFO_NARROWER_THAN_SERVICE cleanup widens
+ * Service window: the service_window_outside_feed_period cleanup widens
  * feed_info dates to the span calendar ranges and calendar_dates additions
  * cover, so it never narrows them past a date a service runs.
  * https://gtfs.org/documentation/schedule/reference/#feed_infotxt

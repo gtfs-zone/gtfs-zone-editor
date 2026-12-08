@@ -1,5 +1,5 @@
 /**
- * Duplicate sets: the DUPLICATE_SHAPE, DUPLICATE_SERVICE and DUPLICATE_STOP
+ * Duplicate sets: the duplicate_shape, duplicate_service and duplicate_stop
  * cleanups merge only shapes with the same points and distances, services
  * that run on the same dates, and same-named stops within the radius of the
  * kept stop, into the first id of each set.

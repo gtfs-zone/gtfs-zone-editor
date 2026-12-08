@@ -14,8 +14,6 @@ export const issues: Translation<typeof en> = {
   'issues.routesBadAgencyNote':
     'Diese Linien erscheinen unter keinem Verkehrsunternehmen, bis agency_id korrigiert ist.',
   'issues.empty': 'ohne Inhalt',
-  'issues.duplicateId': 'mit doppelter ID',
-  'issues.invalidCoordinate': 'mit ungültiger Koordinate',
   'issues.invalidDate': 'mit ungültigem Datum',
   'issues.invalidTime': 'mit ungültiger Uhrzeit',
   'issues.invalidNumber': 'mit ungültiger Zahl',
@@ -24,9 +22,6 @@ export const issues: Translation<typeof en> = {
   'issues.value': 'Wert',
   'issues.invalidGeometry': '{file}: Zonen mit ungültiger Geometrie',
   'issues.conditional': 'denen ein bedingt erforderliches Feld fehlt',
-  'issues.unknownRouteType': 'mit unbekanntem route_type',
-  'issues.unknownLocationType': 'mit unbekanntem location_type',
-  'issues.invalidExceptionType': 'mit ungültigem exception_type',
   'issues.invalidArea': 'mit ungültiger Bereichszuordnung',
   'issues.translationUnknownField':
     'mit Übersetzungen eines Feldes, das die Tabelle nicht hat',
@@ -48,16 +43,55 @@ export const issues: Translation<typeof en> = {
   'issues.unpairedFlex': 'mit einem ungepaarten Abhol-/Absetzfenster',
   'issues.unpairedFlexNote':
     'Andere Fahrten der Linie paaren dieses Fenster mit einer zweiten Zeile für die Gegenrichtung.',
-  'issues.riderDefault':
-    'Tarifprodukte ohne genau eine Standard-Fahrgastkategorie',
   'issues.networkConflict': 'mit widersprüchlicher network_id',
   'issues.missingCalendar': 'ohne Kalenderdatei',
   'issues.inheritedCoords': 'mit vom Elternobjekt geerbten Koordinaten',
   'issues.hiddenWhitespaceField':
     '{file}: Zeilen, deren {field} versteckte Leerzeichen enthält',
-  'issues.hiddenWhitespace': 'mit versteckten Leerzeichen in einem Wert',
   'issues.hiddenWhitespaceNote':
     'Ein CSV-Feld in Anführungszeichen hat das Zeilenende verschluckt. Die zusätzlichen Zeichen sind unsichtbar, zählen aber: Eine ID, die sie enthält, passt zu nichts.',
+  'issues.missingNamed': 'ohne {field}',
+  'issues.missingAgencyId':
+    'ohne agency_id, obwohl es mehrere Verkehrsunternehmen gibt',
+  'issues.routeNameMissing': 'ohne route_short_name und route_long_name',
+  'issues.missingStopName': 'ohne stop_name',
+  'issues.stopWithoutLocation': 'ohne Koordinaten',
+  'issues.duplicateGeographyId':
+    'deren location_group_id schon die ID einer Haltestelle oder Zone ist',
+  'issues.outOfRange': 'mit einer Zahl außerhalb des Bereichs',
+  'issues.outOfRangeField': 'deren {field} außerhalb des Bereichs liegt',
+  'issues.unexpectedEnum': '{file}: Zeilen mit unbekanntem Wert in {field}',
+  'issues.rangeEqual': 'deren end_time gleich start_time ist',
+  'issues.rangeOrder': 'deren end_time vor start_time liegt',
+  'issues.malformedJson': '{file} ist kein gültiges JSON',
+  'issues.unsupportedGeometry':
+    '{file}: Zonen, die weder Polygon noch MultiPolygon sind',
+  'issues.flexIdConflict':
+    'die mehr als eines von stop_id, location_group_id und location_id nennen',
+  'issues.flexWindowMissing': 'ohne Abhol- und Absetzfenster',
+  'issues.flexTimesWithWindow':
+    'mit Ankunfts- oder Abfahrtszeiten und einem Abhol- und Absetzfenster',
+  'issues.flexWindowOrder':
+    'deren Abhol- und Absetzfenster endet, bevor es beginnt',
+  'issues.flexForbidden':
+    'mit einem {field}, den ein Abhol- und Absetzfenster verbietet',
+  'issues.bookingForbidden':
+    'mit Vorbuchungsfeldern, die booking_type={type} verbietet',
+  'issues.startDayWithMax':
+    'mit prior_notice_start_day und prior_notice_duration_max zugleich',
+  'issues.withoutField': 'mit {field}, aber ohne {other}',
+  'issues.onlyOneOf': 'mit nur einem von {a} und {b}',
+  'issues.timeAfter24': 'mit einer Uhrzeit nach 24:00:00',
+  'issues.riderDefaultMany':
+    'Tarifprodukte mit mehr als einer Standard-Fahrgastkategorie',
+  'issues.riderDefaultNone': 'Tarifprodukte ohne Standard-Fahrgastkategorie',
+  'issues.newLineField':
+    '{file}: Zeilen, deren {field} einen Zeilenumbruch enthält',
+  'issues.nonPrintableField':
+    '{file}: Zeilen, deren {field} ein Steuerzeichen enthält',
+  'issues.translationUnknownTable':
+    'Übersetzungen, die eine nicht übersetzbare Tabelle nennen',
+  'issues.unusedStations': 'Ungenutzte Stationen',
   'issues.fix': 'Beheben',
   'issues.fixConfirm':
     'Versteckte Leerzeichen in {values} entfernen? Ein einziges Rückgängigmachen stellt alles wieder her.',

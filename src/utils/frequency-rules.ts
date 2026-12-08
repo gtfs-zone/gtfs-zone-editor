@@ -12,6 +12,7 @@
 import { generateCompositeKeyFromRecord } from './gtfs-primary-keys';
 import { TimeFormatter } from './time-formatter';
 import { t } from '../i18n/messages';
+import type { IssueCode, RuleProblem } from './issue-codes';
 
 function cell(row: Record<string, unknown>, field: string): string {
   return String(row[field] ?? '').trim();
@@ -28,18 +29,12 @@ export function frequencyPeriodKey(row: Record<string, unknown>): string {
 }
 
 /**
- * One violation, with the field it blames and whether it is a property of the
- * row alone or of the row against its siblings. The feed validator needs both
- * to pick an issue code and to make the Issues panel entry clickable; the
- * timetable's commit gate only needs the message.
+ * One violation, with its issue code and the field it blames. The feed
+ * validator needs both; the timetable's commit gate only needs the message.
  */
-export interface FrequencyProblem {
+export interface FrequencyProblem extends RuleProblem {
   /** The field the rule blames, for the issue entity. */
   field: string;
-  /** The violation, phrased as a statement about the row. */
-  message: string;
-  /** 'overlap' only for the sibling check; every other rule is 'row'. */
-  kind: 'row' | 'overlap';
 }
 
 /**
@@ -55,28 +50,31 @@ export function frequencyRowProblem(
   siblings: Record<string, unknown>[] = []
 ): FrequencyProblem | null {
   const problem = (
+    code: IssueCode,
     field: string,
-    message: string,
-    kind: 'row' | 'overlap' = 'row'
-  ): FrequencyProblem => ({ field, message, kind });
+    message: string
+  ): FrequencyProblem => ({ code, field, message });
+  const required = (field: string) =>
+    problem('missing_required_field', field, t('freq.required', { field }));
 
   const trip_id = cell(row, 'trip_id');
   if (trip_id === '') {
-    return problem('trip_id', t('freq.required', { field: 'trip_id' }));
+    return required('trip_id');
   }
 
   const start = cell(row, 'start_time');
   if (start === '') {
-    return problem('start_time', t('freq.required', { field: 'start_time' }));
+    return required('start_time');
   }
   const end = cell(row, 'end_time');
   if (end === '') {
-    return problem('end_time', t('freq.required', { field: 'end_time' }));
+    return required('end_time');
   }
 
   const startSecs = TimeFormatter.timeToSeconds(start);
   if (startSecs === null) {
     return problem(
+      'invalid_time',
       'start_time',
       t('freq.invalidTime', { field: 'start_time', value: start })
     );
@@ -84,28 +82,40 @@ export function frequencyRowProblem(
   const endSecs = TimeFormatter.timeToSeconds(end);
   if (endSecs === null) {
     return problem(
+      'invalid_time',
       'end_time',
       t('freq.invalidTime', { field: 'end_time', value: end })
     );
   }
   if (endSecs <= startSecs) {
-    return problem('end_time', t('freq.endAfterStart'));
+    return problem(
+      endSecs === startSecs
+        ? 'start_and_end_range_equal'
+        : 'start_and_end_range_out_of_order',
+      'end_time',
+      t('freq.endAfterStart')
+    );
   }
 
   const headway = cell(row, 'headway_secs');
   if (headway === '') {
-    return problem(
-      'headway_secs',
-      t('freq.required', { field: 'headway_secs' })
-    );
+    return required('headway_secs');
   }
   if (!/^\d+$/.test(headway) || parseInt(headway, 10) <= 0) {
-    return problem('headway_secs', t('freq.headway', { value: headway }));
+    return problem(
+      /^\d+$/.test(headway) ? 'number_out_of_range' : 'invalid_integer',
+      'headway_secs',
+      t('freq.headway', { value: headway })
+    );
   }
 
   const exact_times = cell(row, 'exact_times');
   if (exact_times !== '' && exact_times !== '0' && exact_times !== '1') {
-    return problem('exact_times', t('freq.exactTimes', { value: exact_times }));
+    return problem(
+      'unexpected_enum_value',
+      'exact_times',
+      t('freq.exactTimes', { value: exact_times })
+    );
   }
 
   // Intervals are half-open: "New headways may start at the exact time the
@@ -121,12 +131,12 @@ export function frequencyRowProblem(
     }
     if (startSecs < siblingEnd && siblingStart < endSecs) {
       return problem(
+        'overlapping_frequency',
         'start_time',
         t('freq.overlap', {
           period: `${start}-${end}`,
           other: `${cell(sibling, 'start_time')}-${cell(sibling, 'end_time')}`,
-        }),
-        'overlap'
+        })
       );
     }
   }

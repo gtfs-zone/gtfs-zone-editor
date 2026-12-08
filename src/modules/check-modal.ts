@@ -212,7 +212,7 @@ export function initCheckBadge(): void {
 }
 
 /**
- * SHAPE_SIMPLIFIABLE's tolerance slider and the note that states it. Moving it
+ * shape_simplifiable's tolerance slider and the note that states it. Moving it
  * updates the note; releasing it stores the stop and re-runs the check, whose
  * publish re-lists the open group.
  */
@@ -459,7 +459,7 @@ export async function showCheckModal(
       {
         title: label,
         severity: group.severity,
-        ...(group.code === 'SHAPE_SIMPLIFIABLE'
+        ...(group.code === 'shape_simplifiable'
           ? { controls: shapeToleranceControls() }
           : { why: note }),
         instances: items.map((item) => item.instance),

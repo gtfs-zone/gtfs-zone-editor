@@ -1,6 +1,6 @@
 /**
- * Merges the duplicate sets the DUPLICATE_SHAPE, DUPLICATE_SERVICE and
- * DUPLICATE_STOP cleanups found, as one patch: every row naming a merged id
+ * Merges the duplicate sets the duplicate_shape, duplicate_service and
+ * duplicate_stop cleanups found, as one patch: every row naming a merged id
  * names the kept one instead, then the merged ids' own rows (a shape's points,
  * a service's calendar and calendar_dates rows, a stop's row) and
  * translations are deleted. Each member is read again and merged only if it

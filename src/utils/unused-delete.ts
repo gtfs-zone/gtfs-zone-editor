@@ -1,5 +1,5 @@
 /**
- * Deletes rows the UNUSED_ROW cleanup found, as one patch: each row with the
+ * Deletes rows the unused-row cleanups found, as one patch: each row with the
  * rows that only describe it (a shape's points, a service's calendar_dates, a
  * route's route_networks, translations naming the row).
  */

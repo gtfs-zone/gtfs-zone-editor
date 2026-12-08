@@ -1,0 +1,51 @@
+/**
+ * Issue codes: a code marked `validator` is a live MobilityData validator
+ * notice, and an `editor` code is not, so Check reports line up with the
+ * validator's. Notices are read from the coverage table.
+ * docs/validation-coverage.md
+ * https://gtfs-validator.mobilitydata.org/rules.html
+ */
+
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { ISSUE_CODES } from '../src/utils/issue-codes';
+
+const doc = readFileSync(
+  new URL('../docs/validation-coverage.md', import.meta.url),
+  'utf8'
+);
+const notices = doc.slice(
+  doc.indexOf('## Notices'),
+  doc.indexOf('### Deprecated')
+);
+const liveNotices = new Set(
+  [...notices.matchAll(/^\| \[`([a-z0-9_]+)`\]/gm)].map((match) => match[1])
+);
+
+const codes = Object.entries(ISSUE_CODES);
+
+describe('ISSUE_CODES', () => {
+  it('reads the notices from the coverage table', () => {
+    expect(liveNotices.size).toBe(196);
+  });
+
+  it.each(codes.filter(([, provenance]) => provenance === 'validator'))(
+    '%s is a validator notice',
+    (code) => {
+      expect(liveNotices.has(code)).toBe(true);
+    }
+  );
+
+  it.each(codes.filter(([, provenance]) => provenance === 'editor'))(
+    '%s is not a validator notice',
+    (code) => {
+      expect(liveNotices.has(code)).toBe(false);
+    }
+  );
+
+  it('spells every code in lowercase', () => {
+    for (const [code] of codes) {
+      expect(code).toMatch(/^[a-z0-9_]+$/);
+    }
+  });
+});

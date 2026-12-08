@@ -1,5 +1,5 @@
 /**
- * Redundant exceptions: the REDUNDANT_EXCEPTION cleanup only flags
+ * Redundant exceptions: the redundant_exception cleanup only flags
  * calendar_dates rows whose deletion leaves the service's running dates
  * unchanged.
  * https://gtfs.org/documentation/schedule/reference/#calendar_datestxt

@@ -1,14 +1,11 @@
 /**
- * Route text contrast: the ROUTE_TEXT_CONTRAST cleanup flags pairs below the
+ * Route text contrast: the route_text_contrast cleanup flags pairs below the
  * threshold and proposes a text color that clears it on any fill.
  * https://gtfs.org/documentation/schedule/reference/#routestxt
  */
 
 import { describe, expect, it } from 'vitest';
-import {
-  contrastRatio,
-  legibleTextColor,
-} from '../src/utils/color-contrast';
+import { contrastRatio, legibleTextColor } from '../src/utils/color-contrast';
 import { CONFIG } from '../src/config';
 
 describe('contrastRatio', () => {
