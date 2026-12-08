@@ -92,6 +92,7 @@ export const load: Translation<typeof en> = {
     "Vos flux enregistrés ont été sauvegardés par une version plus récente d'edit.gtfs.zone. Ouvrez la dernière version pour continuer à les modifier.",
   'db.formatOpenVersion': 'Ouvrir {version}',
   'db.formatOpenLatest': 'Ouvrir la dernière version',
+  'db.formatOpenBeta': 'Ouvrir la bêta',
   'db.formatDelete': 'Supprimer les flux enregistrés',
   'db.resetTitle': 'Réinitialiser la base de données',
   'db.resetBody':

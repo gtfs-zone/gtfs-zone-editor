@@ -261,8 +261,8 @@ export class DatabaseFallbackManager {
 
   /**
    * The stored feeds were written in another format: link to the build that
-   * opens them (an older one to export them, latest for newer data), or
-   * delete them. Nothing is deleted without the reset confirmation.
+   * opens them (an older one to export them, beta or stable for newer data),
+   * or delete them. Nothing is deleted without the reset confirmation.
    */
   showStoredFormatMismatch(err: StoredFormatError): void {
     const actions: {
@@ -273,11 +273,13 @@ export class DatabaseFallbackManager {
     let body: string;
     if (err.kind === 'newer') {
       body = t('db.formatNewerBody');
+      // Stable at the root links to the beta track, any other build to stable.
+      const onStable = import.meta.env.BASE_URL === '/';
       actions.push({
-        label: t('db.formatOpenLatest'),
+        label: t(onStable ? 'db.formatOpenBeta' : 'db.formatOpenLatest'),
         className: 'btn-primary',
         onClick: async () => {
-          window.location.href = '/';
+          window.location.href = onStable ? '/beta/' : '/';
         },
       });
     } else if (err.writtenBy) {

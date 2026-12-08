@@ -97,6 +97,7 @@ export const load: Translation<typeof en> = {
     'Ihre gespeicherten Feeds wurden von einer neueren Version von edit.gtfs.zone gespeichert. Öffnen Sie die neueste Version, um weiter daran zu arbeiten.',
   'db.formatOpenVersion': '{version} öffnen',
   'db.formatOpenLatest': 'Neueste Version öffnen',
+  'db.formatOpenBeta': 'Beta öffnen',
   'db.formatDelete': 'Gespeicherte Feeds löschen',
   'db.resetTitle': 'Datenbank zurücksetzen',
   'db.resetBody':
