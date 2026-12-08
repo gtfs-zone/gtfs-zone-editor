@@ -399,7 +399,6 @@ export async function showCheckModal(
   ): void => {
     const key = groupKey(group);
     const { label, note } = feedIssueGroupLabel(group);
-    const row = feedIssueListRow(group);
     const inScope = (all: FeedIssueInstance[]): FeedIssueInstance[] =>
       scope === undefined
         ? all
@@ -424,7 +423,6 @@ export async function showCheckModal(
         title: label,
         severity: group.severity,
         why: note,
-        specUrl: row.specUrl,
         instances: items.map((item) => item.instance),
         ...(restore && {
           initial: { needle: restore.needle, selected: restore.selected },

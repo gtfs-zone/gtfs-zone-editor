@@ -732,13 +732,6 @@ export function feedIssueRemoves(group: IssueGroup): RowsRemoved | undefined {
   return issueKind(group.code).removes?.(group.entities);
 }
 
-/** Spec anchor of a file's section, or nothing for a non-file group. */
-function specUrl(file: string): string | undefined {
-  return file.endsWith('.txt')
-    ? `https://gtfs.org/documentation/schedule/reference/#${file.replace('.', '')}`
-    : undefined;
-}
-
 /** A group's row in the Check issue list. */
 export function feedIssueListRow(group: IssueGroup): IssueListRow {
   const { label, note } = feedIssueGroupLabel(group);
@@ -748,7 +741,6 @@ export function feedIssueListRow(group: IssueGroup): IssueListRow {
     label,
     count: group.count,
     why: note,
-    specUrl: specUrl(group.file),
   };
 }
 
