@@ -5,7 +5,7 @@
  * level 2, that group's instances (`ui/instance-list`), where the group's
  * actions run on the selected instances only. The open group lives in
  * `modal_table` and an optional row scope in `modal_row` (an entity page's
- * issue line opens its group on that row only), so Back/Forward moves between
+ * issue marker opens its group on that row only), so Back/Forward moves between
  * the levels. The modal follows
  * every publish of the issues, so a fix drops its rows and the counts update.
  * Under the issues sits the Storage section (`check-storage`), whose two rows
@@ -145,8 +145,8 @@ export function openCheck(key?: string, row?: string): void {
 }
 
 /**
- * Open Check from the issue lines and field markers the entity pages and the
- * timetable carry (`data-check-issue`, `data-check-row`).
+ * Open Check from the issue markers the entity pages and the timetable carry
+ * (`data-check-issue`, `data-check-row`).
  */
 export function initCheckLinks(): void {
   document.addEventListener('click', (event) => {

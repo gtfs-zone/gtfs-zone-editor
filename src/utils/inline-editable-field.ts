@@ -24,7 +24,7 @@ import {
   formatIssueValue,
   getFieldIssues,
   markReferenceResolved,
-  renderRowIssues,
+  rowIssuesSlotAttrs,
 } from '../modules/feed-issues';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { renderPickerTrigger, setPickerTriggerContent } from './picker-trigger';
@@ -404,9 +404,9 @@ export async function renderInlineEntityFields(
     }
   }
 
-  const issues =
-    draftId === undefined ? renderRowIssues(tableName, recordId) : '';
-  return `<div class="space-y-3">${issues}${fieldsHtml.join('')}</div>`;
+  const slot =
+    draftId === undefined ? ` ${rowIssuesSlotAttrs(tableName, recordId)}` : '';
+  return `<div class="space-y-3"${slot}>${fieldsHtml.join('')}</div>`;
 }
 
 // ─── Editing ──────────────────────────────────────────────────────────────────

@@ -40,6 +40,7 @@ import { installGuideButtons } from 'gtfs-zone-web-common/ui/help-modal';
 import {
   feedIssuesNeedRefresh,
   getFeedIssueGroups,
+  rowTitleIssueMarker,
   waitForCurrentFeedIssues,
 } from './feed-issues';
 import { openCheck } from './check-modal';
@@ -799,7 +800,10 @@ export class PageContentRenderer {
 
     return `
       <div class="space-y-4">
-        <h2 class="text-lg font-semibold">${t('page.feedInfo')}</h2>
+        <div class="flex items-center gap-1">
+          <h2 class="text-lg font-semibold">${t('page.feedInfo')}</h2>
+          ${rowTitleIssueMarker(GTFS_TABLES.FEED_INFO, 'feed_info').marker}
+        </div>
         <div class="card bg-base-100 shadow-lg">
           <div class="card-body p-4">
             <div class="max-w-md">
@@ -873,7 +877,10 @@ export class PageContentRenderer {
     const routePropertiesHTML = `
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-2 min-w-0">
-          <h2 class="text-lg font-semibold truncate">${renderCardLabel(getRouteDisplay(routeData))}</h2>
+          <div class="flex items-center gap-1 min-w-0">
+            <h2 class="text-lg font-semibold truncate">${renderCardLabel(getRouteDisplay(routeData))}</h2>
+            ${rowTitleIssueMarker(GTFS_TABLES.ROUTES, route_id).marker}
+          </div>
           <div class="flex items-center gap-2 shrink-0">
             <button class="btn btn-sm btn-outline open-timetable-btn" data-route-id="${route_id}" data-service-id="${escapeHtml(timetableServiceId ?? '')}" title="${t('page.timetable')}"${timetableServiceId ? '' : ' disabled'}>${renderNavIcon('timetable', { sizeClass: 'h-4 w-4' })}</button>
             <button class="btn btn-sm btn-error btn-outline delete-route-btn" data-route-id="${route_id}" title="${t('common.delete')}">${renderTrashIcon()}</button>

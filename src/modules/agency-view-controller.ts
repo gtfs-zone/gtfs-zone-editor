@@ -7,6 +7,7 @@
 
 import type { EditorFeed, FeedRow } from '../feed/editor-feed';
 import { renderInlineEntityFields } from '../utils/inline-editable-field';
+import { rowTitleIssueMarker } from './feed-issues';
 import { GTFS_TABLES } from '../types/gtfs';
 import { normalizeAgencyId, agencyRouteFilter } from '../utils/agency-helpers';
 import {
@@ -90,7 +91,10 @@ export class AgencyViewController {
     return `
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-lg font-semibold">${t('view.agencyProperties')}</h2>
+          <div class="flex items-center gap-1">
+            <h2 class="text-lg font-semibold">${t('view.agencyProperties')}</h2>
+            ${rowTitleIssueMarker(GTFS_TABLES.AGENCY, this.currentAgencyId ?? '').marker}
+          </div>
           <button class="btn btn-sm btn-error btn-outline delete-agency-btn" data-agency-id="${this.currentAgencyId ?? ''}" title="${t('common.delete')}">${renderTrashIcon()}</button>
         </div>
         <div class="card bg-base-100 shadow-lg">

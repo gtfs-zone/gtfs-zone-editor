@@ -473,9 +473,9 @@ export class GTFSEditor {
         ?.addEventListener('click', () => openCheck());
       initCheckBadge();
       initCheckLinks();
-      // An entity page's issue lines and field markers come from the last
-      // pass, which lands after the edit's own redraw: redraw again when a
-      // pass changes what the open page's row shows.
+      // An entity page's issue markers come from the last pass, which lands
+      // after the edit's own redraw: redraw again when a pass changes what the
+      // open page's row shows.
       onFeedIssuesPublished(() => {
         const behind = [
           ...document.querySelectorAll<HTMLElement>('[data-row-issues]'),

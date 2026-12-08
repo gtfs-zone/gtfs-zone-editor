@@ -18,6 +18,7 @@ import {
 import type { EditorFeed, FeedRow } from '../feed/editor-feed';
 import { deleteOp, insertOp } from '../feed/patch-build';
 import { renderInlineEntityFields } from '../utils/inline-editable-field';
+import { rowTitleIssueMarker } from './feed-issues';
 import { showOptionPickerModal } from './option-picker-modal';
 import { t } from '../i18n/messages';
 
@@ -74,7 +75,10 @@ export class LocationGroupViewController {
       return `
         <div class="p-4 space-y-4">
           <div>
-            <h2 class="text-lg font-semibold">${escapeHtml(name)}</h2>
+            <div class="flex items-center gap-1">
+              <h2 class="text-lg font-semibold">${escapeHtml(name)}</h2>
+              ${rowTitleIssueMarker(GTFS_TABLES.LOCATION_GROUPS, location_group_id).marker}
+            </div>
             <div class="badge badge-sm badge-outline mt-1">${t('view.locationGroup')}</div>
           </div>
           <div class="card bg-base-100 shadow-lg">

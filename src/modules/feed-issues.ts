@@ -15,10 +15,9 @@
  */
 
 import type { ValidationEntity, ValidationResults } from './gtfs-validator';
-import {
-  severityLabel,
-  type IssueListRow,
-  type IssueSeverity,
+import type {
+  IssueListRow,
+  IssueSeverity,
 } from 'gtfs-zone-web-common/ui/issue-list';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import type {
@@ -123,6 +122,11 @@ export interface IssueKind {
   detail?(entity: ValidationEntity): string | undefined;
   /** Each instance is a file: its label is the entity's file name. */
   fileInstances?: boolean;
+  /**
+   * The issue is about the whole row, not its key field: an entity page marks
+   * it beside the page title instead of on the field.
+   */
+  wholeRow?: boolean;
   fix?: IssueKindFix;
   /** The rows the fix would delete across every entity, for Storage. */
   removes?(entities: ValidationEntity[]): RowsRemoved;
@@ -168,6 +172,7 @@ function duplicateKind(
   return {
     label,
     note,
+    wholeRow: true,
     detail: (entity) => {
       const ids = entity.cleanup?.members ?? [];
       const shown = ids.slice(0, CONFIG.ISSUE_DETAIL_IDS).join(', ');
@@ -447,6 +452,7 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
   },
   UNUSED_ROW: {
     label: (group) => t('issues.unused', { file: group.file }),
+    wholeRow: true,
     note: (group) => {
       const target = unusedTarget(group.file);
       if (!target) {
@@ -1187,6 +1193,11 @@ export function getRowIssues(file: string, recordId: string): RowIssue[] {
   return issuesByRow.get(rowKey(file, recordId)) ?? [];
 }
 
+/** Whether an issue is marked beside the page title rather than a field. */
+function isWholeRowIssue(issue: RowIssue): boolean {
+  return !issue.entity.field || issueKind(issue.code).wholeRow === true;
+}
+
 /** The issues on one field of one row, errors first. */
 export function getFieldIssues(
   file: string,
@@ -1194,13 +1205,13 @@ export function getFieldIssues(
   field: string
 ): RowIssue[] {
   return getRowIssues(file, recordId).filter(
-    (issue) => issue.entity.field === field
+    (issue) => issue.entity.field === field && !isWholeRowIssue(issue)
   );
 }
 
 /**
- * What a row's issue lines show, so a page can tell whether a publish changed
- * them and it needs a redraw.
+ * What a row's issue markers show, so a page can tell whether a publish
+ * changed them and it needs a redraw.
  */
 export function rowIssueSignature(file: string, recordId: string): string {
   return getRowIssues(file, recordId)
@@ -1211,25 +1222,22 @@ export function rowIssueSignature(file: string, recordId: string): string {
 /** daisyUI classes per severity: badge, and a field box's border. */
 const SEVERITY_CLASSES: Record<
   RowIssue['severity'],
-  { badge: string; field: string; text: string; line: string }
+  { badge: string; field: string; text: string }
 > = {
   error: {
     badge: 'badge-error',
     field: 'text-error border-error',
     text: 'text-error font-semibold',
-    line: 'border-error/40 bg-error/10',
   },
   warning: {
     badge: 'badge-warning',
     field: 'border-warning',
     text: 'text-warning font-semibold',
-    line: 'border-warning/40 bg-warning/10',
   },
   cleanup: {
     badge: 'badge-info',
     field: 'border-info',
     text: 'text-info',
-    line: 'border-info/40 bg-info/10',
   },
 };
 
@@ -1238,7 +1246,7 @@ function checkLinkAttrs(issue: RowIssue): string {
   return `data-check-issue="${escapeHtml(issue.key)}" data-check-row="${escapeHtml(issue.entity.id)}"`;
 }
 
-/** One issue line's detail: what is wrong with which field. */
+/** One issue's detail: what is wrong with which field. */
 function rowIssueDetail(issue: RowIssue): string {
   const { entity } = issue;
   if (issue.code === 'INVALID_REFERENCE') {
@@ -1262,24 +1270,11 @@ function rowIssueLabel(issue: RowIssue): string {
 }
 
 /**
- * The issue lines at the top of an entity page: one per issue on its row, each
- * opening Check on that issue, scoped to the row. Always renders its slot, so
- * a publish that raises the first issue can tell the page is behind.
+ * Marks the element wrapping an entity page's fields with its row's issue
+ * signature, which the redraw after a validation pass compares.
  */
-export function renderRowIssues(file: string, recordId: string): string {
-  const lines = getRowIssues(file, recordId).map((issue) => {
-    const classes = SEVERITY_CLASSES[issue.severity];
-    const detail = rowIssueDetail(issue);
-    return `
-      <button type="button" class="flex w-full items-start gap-2 rounded-box border ${classes.line} px-2 py-1 text-left text-xs hover:brightness-95" ${checkLinkAttrs(issue)}>
-        <span class="badge badge-xs ${classes.badge} mt-0.5 shrink-0">${escapeHtml(severityLabel(issue.severity))}</span>
-        <span class="min-w-0">
-          <span class="block">${escapeHtml(rowIssueLabel(issue))}</span>
-          ${detail ? `<span class="block opacity-70 break-all">${escapeHtml(detail)}</span>` : ''}
-        </span>
-      </button>`;
-  });
-  return `<div class="space-y-1" data-row-issues data-file="${escapeHtml(file)}" data-row="${escapeHtml(recordId)}" data-sig="${escapeHtml(rowIssueSignature(file, recordId))}">${lines.join('')}</div>`;
+export function rowIssuesSlotAttrs(file: string, recordId: string): string {
+  return `data-row-issues data-file="${escapeHtml(file)}" data-row="${escapeHtml(recordId)}" data-sig="${escapeHtml(rowIssueSignature(file, recordId))}"`;
 }
 
 /** How a field or row with issues is marked; all empty without issues. */
@@ -1294,6 +1289,18 @@ export interface IssueMarking {
   titles: string[];
 }
 
+/** An issue's full description for a hover tooltip: label, detail, note. */
+function issueDescription(issue: RowIssue): string {
+  const group = getFeedIssueGroup(issue.key);
+  const note = group ? issueKind(issue.code).note?.(group) : undefined;
+  return [
+    [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': '),
+    note,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
 function markIssues(issues: RowIssue[]): IssueMarking {
   if (issues.length === 0) {
     return { marker: '', fieldClass: '', textClass: '', titles: [] };
@@ -1303,7 +1310,7 @@ function markIssues(issues: RowIssue[]): IssueMarking {
   const titles = issues.map((issue) =>
     [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': ')
   );
-  const title = escapeHtml(titles.join('\n'));
+  const title = escapeHtml(issues.map(issueDescription).join('\n\n'));
   return {
     marker: `<button type="button" tabindex="-1" class="badge badge-xs ${classes.badge} cursor-pointer" data-field-issue-marker ${checkLinkAttrs(worst)} title="${title}" aria-label="${title}">!</button>`,
     fieldClass: classes.field,
@@ -1319,6 +1326,17 @@ export function fieldIssueMarker(
   field: string
 ): IssueMarking {
   return markIssues(getFieldIssues(file, recordId, field));
+}
+
+/**
+ * The marking beside an entity page's title: issues about the whole row, or
+ * raised on no field.
+ */
+export function rowTitleIssueMarker(
+  file: string,
+  recordId: string
+): IssueMarking {
+  return markIssues(getRowIssues(file, recordId).filter(isWholeRowIssue));
 }
 
 /** A whole row's marking, from its worst issue on any field. */
