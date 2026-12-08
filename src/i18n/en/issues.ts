@@ -135,6 +135,9 @@ export const issues = {
     'Each file of the exported zip and its share; cleanups save about {size}',
   'storage.exportWhy':
     "{zipped} as a zip, {bytes} uncompressed. Cleanup savings are estimated from each file's zipped bytes per row.",
+  'storage.chartSegment': '{file}: {size} ({share})',
+  'storage.chartOther_one': 'Other ({count} file): {size} ({share})',
+  'storage.chartOther_other': 'Other ({count} files): {size} ({share})',
   'storage.rows_one': '{count} row',
   'storage.rows_other': '{count} rows',
   'storage.fileSize': '{zipped} zipped ({share}), {bytes} uncompressed',

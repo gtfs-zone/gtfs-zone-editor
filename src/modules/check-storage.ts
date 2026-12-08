@@ -8,7 +8,9 @@
  * origin's usage against its quota, and deletes the selected ones.
  *
  * The sizes come from a full export in the worker whose zip is dropped, run
- * once per feed version (`feedGeneration` plus the patch version).
+ * once per feed version (`feedGeneration` plus the patch version). "Export
+ * size" draws them as one segmented bar above its rows; each file row's
+ * swatch is its segment's color.
  */
 
 import { formatBytes } from 'gtfs-zone-web-common/gtfs/feed-download';
@@ -171,30 +173,111 @@ function share(part: number, whole: number): string {
   });
 }
 
-/** Level 2 of "Export size": every entry, largest first, then the savings. */
+/** Files drawn as their own segment, largest first. */
+const CHART_SLOTS = 5;
+
+/** A file under this share of the zip folds into "Other". */
+const CHART_MIN_SHARE = 0.02;
+
+/**
+ * Categorical colors, light and dark steps (validated against the light and
+ * dark surfaces); `light-dark()` follows the theme's `color-scheme`.
+ */
+const CHART_COLORS = [
+  'light-dark(#257de0, #338ced)',
+  'light-dark(#f47230, #e76624)',
+  'light-dark(#00b894, #00a888)',
+  'light-dark(#f2a600, #d28e05)',
+  'light-dark(#ee7fac, #e24d8b)',
+];
+const CHART_OTHER = 'light-dark(#a3a3a3, #6b6b6b)';
+
+/** Each file's segment color: the largest get a slot, the rest "Other". */
+function chartColors(
+  sorted: ExportFileSize[],
+  total: number
+): Map<string, string> {
+  return new Map(
+    sorted.map((file, index) => [
+      file.file,
+      index < CHART_SLOTS && total > 0 && file.zipped / total >= CHART_MIN_SHARE
+        ? CHART_COLORS[index]
+        : CHART_OTHER,
+    ])
+  );
+}
+
+/** The zip as one bar, a segment per slotted file and one for "Other". */
+function exportSizeChart(
+  sorted: ExportFileSize[],
+  colors: Map<string, string>,
+  total: number
+): HTMLElement {
+  const segments = sorted
+    .filter((file) => colors.get(file.file) !== CHART_OTHER)
+    .map((file) => ({
+      color: colors.get(file.file)!,
+      bytes: file.zipped,
+      title: t('storage.chartSegment', {
+        file: file.file,
+        size: formatBytes(file.zipped),
+        share: share(file.zipped, total),
+      }),
+    }));
+  const others = sorted.filter((file) => colors.get(file.file) === CHART_OTHER);
+  const otherBytes = zippedTotal(others);
+  if (otherBytes > 0) {
+    segments.push({
+      color: CHART_OTHER,
+      bytes: otherBytes,
+      title: t('storage.chartOther', {
+        count: others.length,
+        size: formatBytes(otherBytes),
+        share: share(otherBytes, total),
+      }),
+    });
+  }
+  const chart = document.createElement('div');
+  chart.className = 'flex h-3 w-full gap-0.5 overflow-hidden rounded';
+  chart.setAttribute('role', 'img');
+  chart.setAttribute(
+    'aria-label',
+    segments.map((segment) => segment.title).join(', ')
+  );
+  chart.innerHTML = segments
+    .map(
+      (segment) =>
+        `<div class="min-w-1" style="flex: ${segment.bytes} 1 0; background: ${segment.color}" title="${escapeHtml(segment.title)}"></div>`
+    )
+    .join('');
+  return chart;
+}
+
+/** Level 2 of "Export size": the bar, the savings, then every entry, largest first. */
 export function exportSizeList(
   summary: StorageSummary,
   onOpenIssue: (key: string) => void
 ): InstanceListOptions {
   const total = zippedTotal(summary.files);
   const uncompressed = summary.files.reduce((sum, f) => sum + f.bytes, 0);
-  const files: IssueInstance[] = [...summary.files]
-    .sort((a, b) => b.zipped - a.zipped)
-    .map((file) => ({
-      id: `file:${file.file}`,
-      label: file.file,
-      file: true,
-      detail: [
-        file.rows > 0 ? t('storage.rows', { count: file.rows }) : '',
-        t('storage.fileSize', {
-          zipped: formatBytes(file.zipped),
-          share: share(file.zipped, total),
-          bytes: formatBytes(file.bytes),
-        }),
-      ]
-        .filter(Boolean)
-        .join(' - '),
-    }));
+  const sorted = [...summary.files].sort((a, b) => b.zipped - a.zipped);
+  const colors = chartColors(sorted, total);
+  const files: IssueInstance[] = sorted.map((file) => ({
+    id: `file:${file.file}`,
+    label: file.file,
+    file: true,
+    ...(total > 0 && { swatch: colors.get(file.file) }),
+    detail: [
+      file.rows > 0 ? t('storage.rows', { count: file.rows }) : '',
+      t('storage.fileSize', {
+        zipped: formatBytes(file.zipped),
+        share: share(file.zipped, total),
+        bytes: formatBytes(file.bytes),
+      }),
+    ]
+      .filter(Boolean)
+      .join(' - '),
+  }));
   const savings = cleanupSavings(summary.files);
   const saving: IssueInstance[] = savings.map((s) => ({
     id: `saves:${s.key}`,
@@ -216,6 +299,7 @@ export function exportSizeList(
       zipped: formatBytes(total),
       bytes: formatBytes(uncompressed),
     }),
+    ...(total > 0 && { controls: exportSizeChart(sorted, colors, total) }),
     instances: [...saving, ...files],
     onOpen: (instance) => {
       const saved = savings.find((s) => `saves:${s.key}` === instance.id);

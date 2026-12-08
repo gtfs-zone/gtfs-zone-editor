@@ -146,6 +146,9 @@ export const issues: Translation<typeof en> = {
     'Chaque fichier du zip exporté et sa part ; les nettoyages économisent environ {size}',
   'storage.exportWhy':
     '{zipped} en zip, {bytes} non compressé. Les économies des nettoyages sont estimées à partir des octets compressés par ligne de chaque fichier.',
+  'storage.chartSegment': '{file} : {size} ({share})',
+  'storage.chartOther_one': 'Autres ({count} fichier) : {size} ({share})',
+  'storage.chartOther_other': 'Autres ({count} fichiers) : {size} ({share})',
   'storage.rows_one': '{count} ligne',
   'storage.rows_other': '{count} lignes',
   'storage.fileSize': '{zipped} compressé ({share}), {bytes} non compressé',
