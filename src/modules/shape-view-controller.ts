@@ -5,7 +5,10 @@
 import { GTFS_TABLES } from '../types/gtfs';
 import type { Shapes } from '../types/gtfs-entities';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
-import { renderTrashIcon } from 'gtfs-zone-web-common/ui/modal-utils';
+import {
+  renderTrashIcon,
+  renderUploadIcon,
+} from 'gtfs-zone-web-common/ui/modal-utils';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { formatDistance as formatMetric } from 'gtfs-zone-web-common/i18n/fmt';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
@@ -32,6 +35,7 @@ import {
   deleteShape,
   pointsToShapeRows,
   readShapeRows,
+  replaceShapeFromGpx,
   replaceShapeRows,
 } from './shapes-manager';
 import {
@@ -50,6 +54,7 @@ import { t } from '../i18n/messages';
 
 const SHAPE_PAGE = 'shape-page';
 const DELETE_BTN = 'shape-delete-btn';
+const GPX_BTN = 'shape-gpx-btn';
 /** Trip ids shown per sequence before "... and N more". */
 const TRIPS_SHOWN = 8;
 
@@ -253,10 +258,16 @@ export class ShapeViewController {
             </div>
             <div class="badge badge-sm badge-outline mt-1">${t('view.shape')}</div>
           </div>
-          <button type="button" class="btn btn-sm btn-error btn-outline ${DELETE_BTN}"
-            title="${escapeHtml(t('shapes.deleteShape'))}">
-            ${renderTrashIcon()}
-          </button>
+          <div class="flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline ${GPX_BTN}">
+              ${renderUploadIcon()}
+              ${t('shapes.replaceGpx')}
+            </button>
+            <button type="button" class="btn btn-sm btn-error btn-outline ${DELETE_BTN}"
+              title="${escapeHtml(t('shapes.deleteShape'))}">
+              ${renderTrashIcon()}
+            </button>
+          </div>
         </div>
         <div class="card bg-base-100 shadow-lg">
           <div class="card-body p-4">
@@ -359,6 +370,16 @@ export class ShapeViewController {
         ? navigateToRoute(route)
         : openTimetable(route, service, direction || undefined));
     });
+
+    page
+      .querySelector<HTMLButtonElement>(`.${GPX_BTN}`)
+      ?.addEventListener('click', () => {
+        void replaceShapeFromGpx(feed, shape_id).then((replaced) => {
+          if (replaced) {
+            notify.success(t('shapes.updated', { id: shape_id }));
+          }
+        });
+      });
 
     page
       .querySelector<HTMLButtonElement>(`.${DELETE_BTN}`)

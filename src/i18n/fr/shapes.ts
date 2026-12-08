@@ -72,6 +72,14 @@ export const shapes: Translation<typeof en> = {
   'shapes.labelDeleteTrips':
     'Suppression du tracé {id} (shape_id vidé sur {trips})',
   'shapes.labelReplace': 'Remplacement du tracé {id} ({count} pts)',
+  'shapes.replace': 'Remplacer',
+  'shapes.replaceGpx': 'Remplacer depuis un GPX',
+  'shapes.replaceGpxBody':
+    'Remplacer les {from} du tracé {id} par les {to} de {name} ?',
+  'shapes.replaceGpxBodyTrips_one':
+    "Remplacer les {from} du tracé {id} par les {to} de {name} ? {count} voyage l'utilise et suivra le nouveau tracé.",
+  'shapes.replaceGpxBodyTrips_other':
+    "Remplacer les {from} du tracé {id} par les {to} de {name} ? {count} voyages l'utilisent et suivront le nouveau tracé.",
   'shapes.noPoints': "Le tracé {id} n'a aucun point.",
   'shapes.editTitle': 'Modifier le tracé {id}',
   'shapes.geometry': 'Géométrie',

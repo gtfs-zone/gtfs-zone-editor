@@ -66,6 +66,14 @@ export const shapes = {
     'Delete shape {id} and all {points}? {count} trips use it and will have no shape_id.',
   'shapes.labelDeleteTrips': 'Delete shape {id} (shape_id cleared on {trips})',
   'shapes.labelReplace': 'Replace shape {id} ({count} pts)',
+  'shapes.replace': 'Replace',
+  'shapes.replaceGpx': 'Replace from GPX',
+  'shapes.replaceGpxBody':
+    'Replace the {from} of shape {id} with the {to} in {name}?',
+  'shapes.replaceGpxBodyTrips_one':
+    'Replace the {from} of shape {id} with the {to} in {name}? {count} trip uses it and will follow the new line.',
+  'shapes.replaceGpxBodyTrips_other':
+    'Replace the {from} of shape {id} with the {to} in {name}? {count} trips use it and will follow the new line.',
   'shapes.noPoints': 'Shape {id} has no points.',
   'shapes.editTitle': 'Edit shape {id}',
   'shapes.geometry': 'Geometry',

@@ -75,6 +75,14 @@ export const shapes: Translation<typeof en> = {
   'shapes.labelDeleteTrips':
     'Linienverlauf {id} löschen (shape_id bei {trips} geleert)',
   'shapes.labelReplace': 'Linienverlauf {id} ersetzen ({count} Pkt.)',
+  'shapes.replace': 'Ersetzen',
+  'shapes.replaceGpx': 'Aus GPX ersetzen',
+  'shapes.replaceGpxBody':
+    'Die {from} des Linienverlaufs {id} durch die {to} aus {name} ersetzen?',
+  'shapes.replaceGpxBodyTrips_one':
+    'Die {from} des Linienverlaufs {id} durch die {to} aus {name} ersetzen? {count} Fahrt nutzt ihn und folgt danach dem neuen Verlauf.',
+  'shapes.replaceGpxBodyTrips_other':
+    'Die {from} des Linienverlaufs {id} durch die {to} aus {name} ersetzen? {count} Fahrten nutzen ihn und folgen danach dem neuen Verlauf.',
   'shapes.noPoints': 'Linienverlauf {id} hat keine Punkte.',
   'shapes.editTitle': 'Linienverlauf {id} bearbeiten',
   'shapes.geometry': 'Geometrie',

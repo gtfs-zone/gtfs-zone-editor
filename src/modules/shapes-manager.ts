@@ -865,6 +865,73 @@ export async function deleteShape(
   return true;
 }
 
+/**
+ * Pick a GPX file, confirm, then swap every point of `shapeId` for the
+ * track's points as one patch. The confirm states the point counts and how
+ * many trips use the shape.
+ *
+ * @returns true once replaced, false on cancel or an unreadable file.
+ */
+export async function replaceShapeFromGpx(
+  feed: EditorFeed,
+  shapeId: string
+): Promise<boolean> {
+  const file = await pickFile('.gpx');
+  if (!file) {
+    return false;
+  }
+  let newRows: Shapes[];
+  try {
+    newRows = await parseGPX(file, shapeId);
+  } catch (e) {
+    console.warn(`[ShapesManager] GPX ${file.name} unreadable:`, e);
+    await showSourceError(t('shapes.errorGpx'), e);
+    return false;
+  }
+
+  const [points, trips] = await Promise.all([
+    readShapeRows(feed, shapeId),
+    feed.where('trips', [{ col: 'shape_id', eq: shapeId }]),
+  ]);
+  const params = {
+    id: `<strong class="font-mono">${escapeHtml(shapeId)}</strong>`,
+    from: t('shapes.points', { count: points.length }),
+    to: t('shapes.points', { count: newRows.length }),
+    name: `<span class="font-mono">${escapeHtml(file.name)}</span>`,
+  };
+  let confirmed = false;
+  await showModal({
+    title: t('shapes.replaceGpx'),
+    body: `<p>${
+      trips.length === 0
+        ? t('shapes.replaceGpxBody', params)
+        : t('shapes.replaceGpxBodyTrips', { ...params, count: trips.length })
+    }</p>`,
+    escapeAction: 1,
+    actions: [
+      {
+        label: t('shapes.replace'),
+        className: 'btn-primary',
+        onClick: () => {
+          confirmed = true;
+        },
+      },
+      { label: t('common.cancel'), onClick: () => {} },
+    ],
+  });
+  if (!confirmed) {
+    return false;
+  }
+
+  await replaceShapeRows(
+    feed,
+    shapeId,
+    newRows,
+    t('shapes.labelReplace', { id: shapeId, count: newRows.length })
+  );
+  return true;
+}
+
 export class ShapesManager {
   constructor(private readonly feed: EditorFeed) {}
 
