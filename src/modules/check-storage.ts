@@ -33,6 +33,7 @@ import {
   groupKey,
 } from './feed-issues';
 import { t } from '../i18n/messages';
+import { getPageStateManager, pageStateHref } from './page-state-manager';
 
 export const STORAGE_KEYS = {
   export: 'storage:export',
@@ -203,7 +204,10 @@ export function exportSizeList(
       rows: formatNumber(s.rows),
       file: s.file,
     }),
-    link: true,
+    href: pageStateHref({
+      ...getPageStateManager().getPageState(),
+      modal: { type: 'check', table: s.key },
+    }),
   }));
   return {
     title: t('storage.export', { size: formatBytes(total) }),

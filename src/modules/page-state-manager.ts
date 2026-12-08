@@ -176,6 +176,11 @@ const pageStateCodec: PageStateCodec<PageState> = {
   },
 };
 
+/** A page state as an anchor's `#...` href. */
+export function pageStateHref(state: PageState): string {
+  return `#${pageStateCodec.toParams(state).toString()}`;
+}
+
 export interface PageStateManagerOptions {
   enableUrlSync?: boolean;
 }

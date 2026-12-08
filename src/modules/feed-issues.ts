@@ -22,8 +22,13 @@ import type {
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import type {
   InstanceChange,
+  InstanceLink,
+  InstanceText,
   IssueInstance,
+  IssueInstanceMember,
 } from 'gtfs-zone-web-common/ui/instance-list';
+import type { PageState } from '../types/page-state';
+import { pageStateHref } from './page-state-manager';
 import type { EditableTableDeps } from './editable-table';
 import {
   applyWhitespaceFix,
@@ -78,14 +83,59 @@ export interface FeedIssueRevalidator {
  * trips.txt is the one exception, handled by `timetableNav`: a trip has no
  * page but does have a timetable to open.
  */
-const ENTITY_PAGES: Record<string, { nav: string; idField: string }> = {
-  'agency.txt': { nav: 'agency', idField: 'agency_id' },
-  'routes.txt': { nav: 'route', idField: 'route_id' },
-  'stops.txt': { nav: 'stop', idField: 'stop_id' },
-  'calendar.txt': { nav: 'service', idField: 'service_id' },
-  'calendar_dates.txt': { nav: 'service', idField: 'service_id' },
-  'pathways.txt': { nav: 'pathway', idField: 'pathway_id' },
+const ENTITY_PAGES: Record<
+  string,
+  { idField: string; page(id: string): PageState }
+> = {
+  'agency.txt': {
+    idField: 'agency_id',
+    page: (agency_id) => ({ type: 'agency', agency_id }),
+  },
+  'routes.txt': {
+    idField: 'route_id',
+    page: (route_id) => ({ type: 'route', route_id }),
+  },
+  'stops.txt': {
+    idField: 'stop_id',
+    page: (stop_id) => ({ type: 'stop', stop_id }),
+  },
+  'calendar.txt': {
+    idField: 'service_id',
+    page: (service_id) => ({ type: 'service', service_id }),
+  },
+  'calendar_dates.txt': {
+    idField: 'service_id',
+    page: (service_id) => ({ type: 'service', service_id }),
+  },
+  'pathways.txt': {
+    idField: 'pathway_id',
+    page: (pathway_id) => ({ type: 'pathway', pathway_id }),
+  },
 };
+
+/** The href of an id's page, or undefined when its file has no page. */
+function idHref(file: string, id: string): string | undefined {
+  const page = ENTITY_PAGES[file];
+  return page && id !== '' ? pageStateHref(page.page(id)) : undefined;
+}
+
+/** An id as an instance text part: linked when its file has a page. */
+function idPart(file: string, id: string): string | InstanceLink {
+  const href = idHref(file, id);
+  return href ? { text: id, href } : id;
+}
+
+/** Marks where `withLink` puts the link in a message. */
+const LINK_SLOT = '\u0000';
+
+/** A message with `LINK_SLOT` in it, the slot replaced by `link`. */
+function withLink(message: string, link: string | InstanceLink): InstanceText {
+  const [before, after] = message.split(LINK_SLOT);
+  if (after === undefined) {
+    throw new Error(`[FeedIssues] message has no link slot: ${message}`);
+  }
+  return [before, link, after];
+}
 
 /**
  * One action of an issue kind, run on the selected instances only, and only on
@@ -120,6 +170,8 @@ export interface IssueKind {
   note?(group: IssueGroup): string | undefined;
   /** An instance's detail line; default `field: value`. */
   detail?(entity: ValidationEntity): string | undefined;
+  /** The rows an instance groups, listed under it in place of its detail. */
+  members?(entity: ValidationEntity): IssueInstanceMember[];
   /** Each instance is a file: its label is the entity's file name. */
   fileInstances?: boolean;
   /**
@@ -181,6 +233,11 @@ function duplicateKind(
         ids: more > 0 ? shown + t('delete.andMore', { count: more }) : shown,
       });
     },
+    members: (entity) =>
+      (entity.cleanup?.members ?? []).map((id) => {
+        const href = idHref(entity.file, id);
+        return href ? { label: id, href } : { label: id };
+      }),
     removes: (entities) => ({
       file: removedFile,
       rows: entities.reduce(
@@ -191,10 +248,13 @@ function duplicateKind(
     fix: {
       preview: (entities) =>
         entities.map((entity) => ({
-          text: t('issues.mergeInto', {
-            count: entity.cleanup?.members?.length ?? 0,
-            keep: entity.id,
-          }),
+          text: withLink(
+            t('issues.mergeInto', {
+              count: entity.cleanup?.members?.length ?? 0,
+              keep: LINK_SLOT,
+            }),
+            idPart(entity.file, entity.id)
+          ),
         })),
       actions: [
         {
@@ -754,22 +814,11 @@ export function feedIssueListRow(group: IssueGroup): IssueListRow {
   };
 }
 
-/** Where an instance's link goes. */
-export type IssueNav =
-  | { kind: 'page'; nav: string; id: string }
-  | {
-      kind: 'timetable';
-      route_id: string;
-      service_id: string;
-      direction_id?: string;
-    };
-
 /** One instance of a group, with the entity it stands for. */
 export interface FeedIssueInstance {
   instance: IssueInstance;
   /** Absent for a message raised without a row. */
   entity?: ValidationEntity;
-  nav?: IssueNav;
 }
 
 /**
@@ -788,23 +837,28 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
     const base = `${entity.file}|${entity.id}|${entity.field}`;
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
-    const { label, nav } = kind.fileInstances
-      ? { label: entity.file, nav: undefined }
+    const { label, href } = kind.fileInstances
+      ? { label: entity.file, href: undefined }
       : describeEntity(entity, index);
+    const members = kind.members?.(entity);
     const instance: IssueInstance = {
       id: n === 0 ? base : `${base}#${n}`,
       label,
       ...(kind.fileInstances && { file: true }),
-      detail: kind.detail
-        ? kind.detail(entity)
-        : `${entity.field}: ${formatIssueValue(entity.value)}`,
-      link: nav !== undefined,
+      ...(href !== undefined && { href }),
     };
+    if (members) {
+      instance.members = members;
+    } else {
+      instance.detail = kind.detail
+        ? kind.detail(entity)
+        : `${entity.field}: ${formatIssueValue(entity.value)}`;
+    }
     const change = changes[i];
     if (change) {
       instance.change = change;
     }
-    return { instance, entity, nav };
+    return { instance, entity };
   });
   group.loose.forEach((message, i) => {
     out.push({ instance: { id: `loose#${i}`, label: message } });
@@ -816,7 +870,7 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
 function describeEntity(
   entity: ValidationEntity,
   index: RowIndex
-): { label: string; nav?: IssueNav } {
+): { label: string; href?: string } {
   const page = ENTITY_PAGES[entity.file];
   const row = index.get(entity.file, entity.id);
   const table = entity.file.replace(/\.txt$/, '');
@@ -825,24 +879,21 @@ function describeEntity(
     : entity.id || entity.file;
 
   if (page && row && String(row[page.idField] ?? '') !== '') {
-    return {
-      label,
-      nav: { kind: 'page', nav: page.nav, id: String(row[page.idField]) },
-    };
+    return { label, href: idHref(entity.file, String(row[page.idField])) };
   }
   if (entity.file === 'calendar.txt' && !row && entity.id !== '') {
     // A service defined only in calendar_dates.txt still has its page.
-    return { label, nav: { kind: 'page', nav: 'service', id: entity.id } };
+    return { label, href: idHref(entity.file, entity.id) };
   }
   if (entity.file === 'trips.txt' && row) {
-    return { label, nav: timetableNav(row) };
+    return { label, href: timetableHref(row) };
   }
   if (entity.file === 'frequencies.txt' && row) {
     // A headway period is edited in the timetable band of its trip's
     // timetable, so it navigates by the trip's route and service. A period
     // whose trip does not exist has nothing to open.
     const trip = index.get('trips.txt', String(row.trip_id ?? ''));
-    return { label, nav: trip ? timetableNav(trip) : undefined };
+    return { label, href: trip ? timetableHref(trip) : undefined };
   }
   return { label };
 }
@@ -854,19 +905,23 @@ function describeEntity(
  * route and service, which takes three fields off the row rather than the one
  * id `ENTITY_PAGES` carries. A trip missing either id has no timetable to open.
  */
-function timetableNav(row: Record<string, unknown>): IssueNav | undefined {
+function timetableHref(row: Record<string, unknown>): string | undefined {
   const route_id = String(row.route_id ?? '');
   const service_id = String(row.service_id ?? '');
   if (route_id === '' || service_id === '') {
     return undefined;
   }
   const direction_id = String(row.direction_id ?? '');
-  return {
-    kind: 'timetable',
-    route_id,
-    service_id,
-    ...(direction_id !== '' && { direction_id }),
-  };
+  // The timetable is a modal; the link opens it over home.
+  return pageStateHref({
+    type: 'home',
+    modal: {
+      type: 'timetable',
+      route_id,
+      service_id,
+      ...(direction_id !== '' && { direction_id }),
+    },
+  });
 }
 
 /**

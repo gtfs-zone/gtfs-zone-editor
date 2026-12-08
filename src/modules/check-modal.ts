@@ -44,17 +44,8 @@ import {
   refreshFeedIssuesIfStale,
   type FeedIssueInstance,
   type IssueGroup,
-  type IssueNav,
 } from './feed-issues';
-import {
-  navigateToAgency,
-  navigateToPathway,
-  navigateToRoute,
-  navigateToService,
-  navigateToStop,
-  openModal,
-  openTimetable,
-} from './navigation-actions';
+import { openModal } from './navigation-actions';
 import { getPageStateManager } from './page-state-manager';
 import {
   exportSizeList,
@@ -179,25 +170,18 @@ export function initCheckLinks(): void {
   );
 }
 
-/** Follow an instance's link. Navigating away closes the modal. */
-function navigateToIssue(nav: IssueNav): void {
-  if (nav.kind === 'timetable') {
-    void openTimetable(nav.route_id, nav.service_id, nav.direction_id);
+/**
+ * Follow an instance's link. Navigating away closes the modal; a timetable
+ * link opens the timetable over the current page instead.
+ */
+function navigateToHref(href: string): void {
+  const state = getPageStateManager().urlToPageState(href.replace(/^#/, ''));
+  console.log(`[CheckModal] opening ${href}`);
+  if (state.modal?.type === 'timetable') {
+    void openModal(state.modal);
     return;
   }
-  if (nav.nav === 'agency') {
-    void navigateToAgency(nav.id);
-  } else if (nav.nav === 'route') {
-    void navigateToRoute(nav.id);
-  } else if (nav.nav === 'stop') {
-    void navigateToStop(nav.id);
-  } else if (nav.nav === 'service') {
-    void navigateToService(nav.id);
-  } else if (nav.nav === 'pathway') {
-    void navigateToPathway(nav.id);
-  } else {
-    console.warn(`[CheckModal] unknown issue nav ${nav.nav}`);
-  }
+  void getPageStateManager().navigateTo(state);
 }
 
 /** Set the navbar badge: red with errors open, amber with warnings only. */
@@ -434,30 +418,25 @@ export async function showCheckModal(
           destructive: action.destructive,
         })),
         onBack: () => openCheck(),
-        onOpen: (instance) => {
-          const nav = items.find(
-            (item) => item.instance.id === instance.id
-          )?.nav;
-          if (nav) {
-            const listRoot = root.querySelector<HTMLElement>(
-              '[data-check-instances]'
-            );
-            const scroller = listRoot?.querySelector(
-              '[data-instance-list]'
-            )?.parentElement;
-            const state = instanceList?.state();
-            checkReturn = {
-              key,
-              row: scope,
-              needle: state?.needle ?? '',
-              selected: state?.selected ?? [],
-              rows:
-                listRoot?.querySelectorAll('[data-instance-list] > li')
-                  .length ?? 0,
-              scrollTop: scroller?.scrollTop ?? 0,
-            };
-            navigateToIssue(nav);
-          }
+        onOpen: (_instance, href) => {
+          const listRoot = root.querySelector<HTMLElement>(
+            '[data-check-instances]'
+          );
+          const scroller = listRoot?.querySelector(
+            '[data-instance-list]'
+          )?.parentElement;
+          const state = instanceList?.state();
+          checkReturn = {
+            key,
+            row: scope,
+            needle: state?.needle ?? '',
+            selected: state?.selected ?? [],
+            rows:
+              listRoot?.querySelectorAll('[data-instance-list] > li').length ??
+              0,
+            scrollTop: scroller?.scrollTop ?? 0,
+          };
+          navigateToHref(href);
         },
         onAction: (actionId, ids) => runCheckAction(key, actionId, ids, deps),
       }
