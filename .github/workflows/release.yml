@@ -2,17 +2,28 @@ name: Release
 
 # Run by hand: bumps the version on main with cz bump and pushes the bump
 # commit and its tag as the gtfs-zone-release app. The tag push starts
-# deploy.yml.
+# deploy.yml. Track stable tags a release (v0.50.0), served at the root;
+# track beta tags a prerelease (v0.50.0-beta.0), served at /beta/.
 
 on:
   workflow_dispatch:
+    inputs:
+      track:
+        description: stable tags a release, beta a prerelease
+        type: choice
+        options:
+          - stable
+          - beta
+        default: stable
 
 permissions:
   contents: read
 
 jobs:
   release:
-    uses: gtfs-zone/.github/.github/workflows/release.yml@8a19d97ce36f71336fd37fe02a1553444306ac2e # main
+    uses: gtfs-zone/.github/.github/workflows/release.yml@64c0fe038f5f8d278eca5bcf9d7219f4848220a3 # main
+    with:
+      prerelease: ${{ inputs.track == 'beta' && 'beta' || '' }}
     secrets:
       app-client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
       app-private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
