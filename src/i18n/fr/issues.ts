@@ -119,6 +119,13 @@ export const issues: Translation<typeof en> = {
   'issues.deleteRedundant': 'Supprimer les exceptions',
   'issues.deleteRedundantConfirm':
     'Supprimer {exceptions} de {services} ? Les dates de circulation restent les mêmes. Une seule annulation suffit pour revenir en arrière.',
+  'issues.feedStartsLate': 'feed_start_date après la première date de service',
+  'issues.feedEndsEarly': 'feed_end_date avant la dernière date de service',
+  'issues.feedInfoWindowNote':
+    "Des services de calendar ou calendar_dates circulent hors des dates que feed_info donne au flux, si bien que validateurs et calculateurs d'itinéraires peuvent ignorer ces jours. Élargir place la date au bord de la période de service ; les services restent tels quels.",
+  'issues.widenFeedDates': 'Élargir aux services',
+  'issues.widenFeedDatesConfirm':
+    'Placer {field} au bord de la période de service ? Une seule annulation suffit pour revenir en arrière.',
   'check.title': 'Vérifier',
   'check.errors_one': '{count} erreur',
   'check.errors_other': '{count} erreurs',

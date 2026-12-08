@@ -546,6 +546,39 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
       ],
     },
   },
+  FEED_INFO_NARROWER_THAN_SERVICE: {
+    label: (group) =>
+      t(
+        group.field === 'feed_start_date'
+          ? 'issues.feedStartsLate'
+          : 'issues.feedEndsEarly'
+      ),
+    note: () => t('issues.feedInfoWindowNote'),
+    detail: () => undefined,
+    fix: {
+      preview: (entities) =>
+        entities.map((entity) => ({
+          from: formatGtfsDate(entity.value.trim()),
+          to: formatGtfsDate(entity.cleanup?.after ?? entity.value),
+        })),
+      actions: [
+        {
+          id: 'widen-feed-dates',
+          label: t('issues.widenFeedDates'),
+          confirm: (entities) =>
+            t('issues.widenFeedDatesConfirm', { field: entities[0]?.field }),
+          run: async (entities, deps) =>
+            describeCleanupValues(
+              await applyCleanupValues(
+                entities,
+                deps.feed,
+                t('fix.widenFeedDatesLabel', { field: entities[0]?.field })
+              )
+            ),
+        },
+      ],
+    },
+  },
   SERVICE_STARTS_BEFORE_FEED: {
     label: () => t('issues.servicesBeforeStart'),
     note: () => t('issues.servicesBeforeStartNote'),

@@ -91,6 +91,7 @@ export const fields: Translation<typeof en> = {
   'fix.deleteRedundantLabel':
     '{exceptions} löschen, die den Kalender von {services} wiederholen',
   'fix.deletedRedundant': '{exceptions} aus {services} gelöscht',
+  'fix.widenFeedDatesLabel': '{field} auf den Betriebszeitraum erweitern',
   'fix.textColorLabel': 'Textfarbe von {count} Linien setzen',
   'fix.written_one': '{count} Wert geändert',
   'fix.written_other': '{count} Werte geändert',

@@ -68,6 +68,10 @@ import {
 import { simplifyIndices } from '../utils/simplify-path';
 import { UNUSED_TARGETS, usageRefs } from '../utils/unused-rows';
 import { isRedundantException } from '../utils/redundant-exceptions';
+import {
+  type ServiceWindow,
+  widenServiceWindow,
+} from '../utils/service-window';
 import { buildStopCoordResolver, hasValidCoords } from '../utils/stop-coords';
 import { TimeFormatter } from '../utils/time-formatter';
 import {
@@ -1885,6 +1889,7 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['routeTextContrast', routeTextContrast],
   ['unusedRows', unusedRows],
   ['redundantExceptions', redundantExceptions],
+  ['feedInfoWindow', feedInfoWindow],
 ];
 
 // ─── Cleanup ─────────────────────────────────────────────────────────────────
@@ -2237,6 +2242,62 @@ function* redundantExceptions(c: Sweep): Pass {
       }
     );
   }
+}
+
+/**
+ * FEED_INFO_NARROWER_THAN_SERVICE: feed_start_date after the first date of the
+ * service window, or feed_end_date before its last (`widenServiceWindow`). The
+ * cleanup widens the date to the window's edge. A blank date covers any
+ * window, and one that is not a date is left to the format check.
+ */
+function* feedInfoWindow(c: Sweep): Pass {
+  const rows = allRows(c.s, 'feed_info');
+  const dated = (field: string) =>
+    rows.find((row) => (row[field] ?? '').trim() !== '');
+  const startRow = dated('feed_start_date');
+  const endRow = dated('feed_end_date');
+  if (!startRow && !endRow) {
+    return;
+  }
+  const window: ServiceWindow = {};
+  for (const row of allRows(c.s, 'calendar')) {
+    widenServiceWindow(window, 'calendar', row);
+  }
+  yield* eachRow(c.s, 'calendar_dates', (row) =>
+    widenServiceWindow(window, 'calendar_dates', row)
+  );
+  const report = (
+    field: 'feed_start_date' | 'feed_end_date',
+    row: Row | undefined,
+    edge: string | undefined,
+    outside: (date: string) => boolean
+  ) => {
+    const value = (row?.[field] ?? '').trim();
+    if (!row || !edge || !isValidDate(value) || !outside(value)) {
+      return;
+    }
+    c.push(
+      'cleanup',
+      `feed_info ${field} ${value}, services run ${field === 'feed_start_date' ? 'from' : 'until'} ${edge}`,
+      'FEED_INFO_NARROWER_THAN_SERVICE',
+      GTFS_TABLES.FEED_INFO,
+      null,
+      {
+        file: GTFS_TABLES.FEED_INFO,
+        id: rowId('feed_info', row),
+        field,
+        value: row[field] ?? '',
+        cleanup: { after: edge },
+      }
+    );
+  };
+  report(
+    'feed_start_date',
+    startRow,
+    window.start,
+    (date) => date > window.start!
+  );
+  report('feed_end_date', endRow, window.end, (date) => date < window.end!);
 }
 
 /** The whole sweep; yields the running pass's name at each chunk boundary. */

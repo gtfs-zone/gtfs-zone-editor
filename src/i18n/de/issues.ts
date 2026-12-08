@@ -116,6 +116,13 @@ export const issues: Translation<typeof en> = {
   'issues.deleteRedundant': 'Ausnahmen löschen',
   'issues.deleteRedundantConfirm':
     '{exceptions} aus {services} löschen? Die Verkehrstage bleiben gleich. Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.feedStartsLate': 'feed_start_date nach dem ersten Betriebstag',
+  'issues.feedEndsEarly': 'feed_end_date vor dem letzten Betriebstag',
+  'issues.feedInfoWindowNote':
+    'Services aus calendar oder calendar_dates verkehren außerhalb der Daten, die feed_info für den Feed angibt, daher können Validatoren und Routenplaner diese Tage ignorieren. Erweitern setzt das Datum auf den Rand des Betriebszeitraums; die Services bleiben unverändert.',
+  'issues.widenFeedDates': 'Auf Services erweitern',
+  'issues.widenFeedDatesConfirm':
+    '{field} auf den Rand des Betriebszeitraums setzen? Ein einziges Rückgängigmachen stellt alles wieder her.',
   'check.title': 'Prüfen',
   'check.errors_one': '{count} Fehler',
   'check.errors_other': '{count} Fehler',

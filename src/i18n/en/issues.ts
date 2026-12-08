@@ -108,6 +108,13 @@ export const issues = {
   'issues.deleteRedundant': 'Delete exceptions',
   'issues.deleteRedundantConfirm':
     'Delete {exceptions} from {services}? The dates they run stay the same. This is one undo step.',
+  'issues.feedStartsLate': 'feed_start_date after the first service date',
+  'issues.feedEndsEarly': 'feed_end_date before the last service date',
+  'issues.feedInfoWindowNote':
+    'Services in calendar or calendar_dates run outside the dates feed_info says the feed covers, so validators and trip planners may ignore those days. Widening moves the date to the edge of the service window; the services stay as they are.',
+  'issues.widenFeedDates': 'Widen to services',
+  'issues.widenFeedDatesConfirm':
+    'Move {field} to the edge of the service window? This is one undo step.',
   'check.title': 'Check',
   'check.errors_one': '{count} error',
   'check.errors_other': '{count} errors',
