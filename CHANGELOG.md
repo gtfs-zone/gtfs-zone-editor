@@ -1,3 +1,59 @@
+## v0.50.0-beta.0 (2026-12-09)
+
+### Feat
+
+- Raise every row-scoped Check issue with its row
+- Port the validator's stop hierarchy errors to the Check pass
+- Link validator-backed issues to the MobilityData rule page
+- Report Check issues under the MobilityData validator's notice codes
+- Replace a shape from a GPX file on the shape page
+- List a shape's trips by stop sequence with an Edit in BRouter link
+- Show stats, the GeoJSON block and Delete on the shape page
+- Draw the shape alone with its trips' stops on the shape page map
+- List the shapes a route's trips use on the route page
+- List shapes on the feed page and link Shapes modal rows to shape pages
+- Add a shape page route with breadcrumb and search entries
+- Draw the export size per file as a segmented bar in Check
+- Adjust the shape simplify tolerance from Check
+- Open Check on the whole group, scrolled to the entity's instance
+- Expand every "... and N more" in place
+- Link every id in a Check instance to its page
+- Mark entity page issues only with field and title markers
+- List unknown files as one "Extra files added" issue
+- Label unused-row issues as "Unused rows: <file>"
+- Link GTFS file names to their reference section
+- Check cleanup merging same-named stops within 10 m
+- Check cleanup merging identical shapes and services with the same dates
+- Check cleanup widening feed_info dates to the service window
+- Check cleanup for calendar_dates that repeat the calendar
+- Check cleanup for unused shapes, services, routes, agencies, levels and stops
+- Check cleanup for route text colors with poor contrast
+- Storage section in Check with export size per file, cleanup savings and saved feeds
+- export reports each zip entry's rows and sizes
+- Back to Check chip reopens Check on the issue, filter and scroll left
+- timetable marks trip and stop_time issues from the shared index
+- issue lines and field markers on entity pages open Check on the row
+- validate after load and each edit, list errors before export
+- link newer stored data on stable to the beta track
+- shape simplify and service trim/extend as Check cleanup issues
+- issue kinds preview each instance's fix
+- Check modal with issue and instance lists
+- **fields**: use web-common field labels
+
+### Fix
+
+- **deps**: update gtfs-zone-web-common to v9.0.0
+- **deps**: update gtfs-zone-web-common to v8.0.0
+- **deps**: bump gtfs-zone-web-common to v7.32.0
+- **deps**: bump gtfs-zone-web-common to v7.29.0
+- **calendar**: trim and extend only move dates later
+- **calendar**: leave services that never run out of the timeline span
+
+### Refactor
+
+- Stop passing spec links to the Check lists
+- Drop the service trim and extend cleanups from Check
+
 ## v0.49.1 (2026-12-01)
 
 ### Fix
