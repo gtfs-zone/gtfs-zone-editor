@@ -649,6 +649,17 @@ function normalizeNetworks(s: FeedStore): {
       route_id: a.routeId,
     });
   }
+  // The tables now hold membership; clear the column so the store has one
+  // form only. Export rebuilds it from route_networks.
+  const expanded: number[] = [];
+  s.scan('routes', ['network_id'], ([networkId], id) => {
+    if (networkId !== '') {
+      expanded.push(id);
+    }
+  });
+  for (const id of expanded) {
+    s.updateRow('routes', id, { ...s.row('routes', id), network_id: '' });
+  }
   return { mode: 'inline', ignored: 0 };
 }
 

@@ -56,7 +56,8 @@ used. An absent value is `''`, so test with `||`, not `??`.
 GTFS allows two mutually exclusive on-disk forms, `routes.network_id` or the
 two network files. In the store it is always the two tables, `networks` +
 `route_networks`: import synthesizes them from `routes.network_id` when that is
-the form the feed used, and nothing reads `routes.network_id` afterwards. Which
+the form the feed used, then clears `routes.network_id`, and nothing reads it
+afterwards. Which
 form the feed arrived in is remembered as `networksMode` in the feed state
 and decides the export form, unless a network has gained a name (which forces
 the files form). Never write `routes.network_id` outside export, with one
