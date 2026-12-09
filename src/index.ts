@@ -14,7 +14,9 @@ import {
 import { searchPlaces } from 'gtfs-zone-web-common/map/place-search';
 import { GTFSValidator } from './modules/gtfs-validator';
 import {
-  refreshFeedIssuesIfStale,
+  onFeedIssuesPublished,
+  rowIssueSignature,
+  scheduleFeedIssuePass,
   setFeedIssueRevalidator,
 } from './modules/feed-issues';
 import {
@@ -45,8 +47,8 @@ import { HistoryController } from './modules/history-controller';
 import { TabLockController } from './modules/tab-lock';
 import { humanLabel } from './utils/patch-label';
 import { bindExtensionColumns } from './utils/extension-fields';
+import { getShapeTolerance } from './utils/shape-tolerance';
 import { bindFeedActiveRange } from './utils/feed-active-range';
-import { runWhenIdle } from './utils/run-when-idle';
 import {
   setHelpPages,
   showHelpModal,
@@ -69,7 +71,9 @@ import {
 } from './modules/zone-store';
 import { showCalendarModal } from './modules/calendar-modal';
 import {
+  clearCheckReturn,
   initCheckBadge,
+  initCheckLinks,
   openCheck,
   showCheckModal,
 } from './modules/check-modal';
@@ -218,14 +222,15 @@ export class GTFSEditor {
           );
       }
     });
-    // Lets the home panel and the Check modal re-run validation themselves when
-    // the feed has moved on since the issues they are about to draw were
-    // published.
+    // Validation reruns once edits settle; the Check modal and export also run
+    // it on demand when the issues are behind the feed.
     setFeedIssueRevalidator({
       validate: () => this.validator.validateFeed(),
       source: this.feed,
-      getStalenessKey: () => `${this.feed.feedGeneration}:${this.feed.version}`,
+      getStalenessKey: () =>
+        `${this.feed.feedGeneration}:${this.feed.version}:${getShapeTolerance()}`,
     });
+    this.feed.onEdit(() => scheduleFeedIssuePass());
 
     this.historyController = new HistoryController();
     this.navbarCounts = new NavbarCounts(this.feed);
@@ -409,12 +414,9 @@ export class GTFSEditor {
         // rather than at the start of the next render.
         this.mapController.clearForNewFeed();
         this.updateUndoRedoState();
-        // Issues and the navbar count badges, off the critical path.
-        runWhenIdle(() => {
-          this.validateAndUpdateInfo().catch((e: unknown) =>
-            console.error('[GTFSEditor] validation failed:', e)
-          );
-        });
+        // Check's issues belong to the previous feed.
+        clearCheckReturn();
+        scheduleFeedIssuePass();
       });
 
       // Initialize keyboard shortcuts
@@ -472,6 +474,25 @@ export class GTFSEditor {
         .getElementById('check-btn')
         ?.addEventListener('click', () => openCheck());
       initCheckBadge();
+      initCheckLinks();
+      // An entity page's issue markers come from the last pass, which lands
+      // after the edit's own redraw: redraw again when a pass changes what the
+      // open page's row shows.
+      onFeedIssuesPublished(() => {
+        const behind = [
+          ...document.querySelectorAll<HTMLElement>('[data-row-issues]'),
+        ].some(
+          (slot) =>
+            slot.dataset.sig !==
+            rowIssueSignature(slot.dataset.file ?? '', slot.dataset.row ?? '')
+        );
+        if (behind) {
+          console.log('[GTFSEditor] row issues changed, redrawing the page');
+          this.refreshBrowse().catch((err: unknown) =>
+            console.error('[GTFSEditor] redraw after issues failed:', err)
+          );
+        }
+      });
 
       // Wire up guide modal
       setHelpPages(HELP_PAGES, HELP_GROUP_ORDER);
@@ -714,20 +735,6 @@ export class GTFSEditor {
     }
   }
 
-  // Runs on every whole-feed swap, via the parser's feed-replaced signal.
-  // Publishes the grouped issues the Check modal and its badge show. Scheduled rather than
-  // awaited by that signal, so a large feed is usable before it finishes.
-  public async validateAndUpdateInfo(): Promise<void> {
-    // Feed import writes rows directly, bypassing the patch events the count
-    // badges otherwise listen to.
-    this.navbarCounts.refresh();
-
-    // Through the staleness check rather than straight at the validator: the
-    // home panel usually renders the new feed first and has already validated
-    // this generation, and a second full sweep would publish the same issues.
-    await refreshFeedIssuesIfStale();
-  }
-
   /**
    * Teach the modal router how to open each content modal, then let it react
    * to every navigation. Registration happens before the handler is added so a
@@ -850,7 +857,7 @@ export class GTFSEditor {
     );
 
     router.register('check', (modal) =>
-      showCheckModal({ feed: this.feed }, modal.table)
+      showCheckModal({ feed: this.feed }, modal.table, modal.row)
     );
 
     this.pageStateManager.addNavigationHandler((event) => {

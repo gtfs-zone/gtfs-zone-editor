@@ -66,6 +66,11 @@ export const load: Translation<typeof en> = {
   'export.noData':
     "Aucune donnée GTFS à exporter. Ajoutez d'abord des données.",
   'export.preparing': "Préparation de l'export GTFS...",
+  'export.checking': 'Vérification du flux...',
+  'export.errorsTitle_one': 'Le flux contient {count} erreur',
+  'export.errorsTitle_other': 'Le flux contient {count} erreurs',
+  'export.errorsBody':
+    'Les consommateurs peuvent rejeter un flux qui contient des erreurs. Ouvrez un problème pour voir ses lignes et les corriger, ou exportez tel quel.',
   'export.done': 'Données GTFS exportées.',
   'export.writing': 'Écriture de {file}...',
   'export.cancelled': 'Export annulé.',

@@ -2,8 +2,8 @@
  * Breadcrumb building for edit.gtfs.zone.
  *
  * Agency, Agency > Route and the stop chain come from the shared `treeCrumbs`
- * over the mirrored tables; services, pathways, zones and location groups are
- * the editor's own. Everything here reads synchronously. The markup and the
+ * over the mirrored tables; services, pathways, zones, location groups and
+ * shapes are the editor's own. Everything here reads synchronously. The markup and the
  * title format come from the shared `breadcrumb-trail.ts`.
  */
 
@@ -150,6 +150,10 @@ function pageCrumbs(
         ),
       ];
     }
+
+    case 'shape':
+      // Shapes have no name and no single parent: many routes may use one.
+      return [ownCrumb(t('crumb.shape'), state.shape_id, state)];
   }
 }
 

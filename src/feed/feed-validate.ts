@@ -11,8 +11,8 @@
  * for each trip using it. The times of unedited trips and the points of
  * unedited shapes are checked once per base and cached.
  *
- * Besides errors and warnings the sweep proposes cleanups: rows a bulk tool
- * would rewrite (shapes that simplify, services short of the feed's dates).
+ * Besides errors and warnings the sweep proposes cleanups: rows a fix would
+ * rewrite or delete (shapes that simplify, unused rows, duplicates).
  * Each carries what the cleanup would write, so the Check modal can preview it
  * without reading the rows again.
  */
@@ -43,15 +43,15 @@ import {
   isValidTimezone,
 } from '../utils/constrained-values';
 import {
-  validateFareLegJoinRuleRow,
-  validateFareTransferRuleRow,
-  validateTimeframeRow,
-  validateTransferRow,
+  fareLegJoinRuleProblem,
+  fareTransferRuleProblem,
+  timeframeProblem,
+  transferProblem,
 } from '../utils/fares-rules';
 import { validateValue } from '../utils/field-formatters';
 import {
-  validateBookingRuleRow,
-  validateFlexStopTimeRow,
+  bookingRuleProblem,
+  flexStopTimeProblem,
   validateLocationGroupId,
 } from '../utils/flex-rules';
 import {
@@ -60,7 +60,38 @@ import {
   frequencyRowProblem,
 } from '../utils/frequency-rules';
 import { generateCompositeKeyFromRecord } from '../utils/gtfs-primary-keys';
+import type {
+  FeedLevelCode,
+  InfoCode,
+  IssueCode,
+  RuleProblem,
+} from '../utils/issue-codes';
+import {
+  contrastRatio,
+  isGtfsHexColor,
+  legibleTextColor,
+} from '../utils/color-contrast';
 import { simplifyIndices } from '../utils/simplify-path';
+import { UNUSED_TARGETS, usageRefs } from '../utils/unused-rows';
+import {
+  type DuplicateSet,
+  duplicateSets,
+  hashNumbers,
+  nearStopSets,
+  serviceSignature,
+  splitEqual,
+} from '../utils/duplicate-sets';
+import { isRedundantException } from '../utils/redundant-exceptions';
+import {
+  elevatorEndpoints,
+  missingLevelProblem,
+  stopHierarchyProblems,
+  unexpectedStopTimeProblem,
+} from '../utils/stop-rules';
+import {
+  type ServiceWindow,
+  widenServiceWindow,
+} from '../utils/service-window';
 import { buildStopCoordResolver, hasValidCoords } from '../utils/stop-coords';
 import { TimeFormatter } from '../utils/time-formatter';
 import {
@@ -79,14 +110,17 @@ export interface ValidationEntity {
   field: string;
   /** Value of that field. */
   value: string;
-  /** A cleanup's proposal: the value it writes and rows it deletes with it. */
-  cleanup?: { after: string; removes?: number };
+  /**
+   * A cleanup's proposal: the value it writes, rows it deletes with it, and
+   * for a merge the ids merged into the row.
+   */
+  cleanup?: { after: string; removes?: number; members?: string[] };
 }
 
 export interface ValidationMessage {
   level: 'error' | 'warning' | 'cleanup' | 'info';
   message: string;
-  code?: string;
+  code: IssueCode | InfoCode;
   file?: string;
   line?: number;
   field?: string;
@@ -131,6 +165,16 @@ const SKIPPED_FOREIGN_KEYS = new Set([
 // eslint-disable-next-line no-control-regex
 const UNCLEAN_VALUE = /^\s|\s$|[\u0000-\u001f]/;
 
+/** The notice an unclean value reports under: line break, edge, or other. */
+function uncleanCode(value: string): IssueCode {
+  if (/[\n\r]/.test(value)) {
+    return 'new_line_in_value';
+  }
+  return /^\s|\s$/.test(value)
+    ? 'leading_or_trailing_whitespaces'
+    : 'non_ascii_or_non_printable_char';
+}
+
 const STOP_TIMES = GTFS_TABLES.STOP_TIMES;
 const SHAPES = GTFS_TABLES.SHAPES;
 
@@ -159,9 +203,9 @@ type MessageLevel = 'error' | 'warning' | 'cleanup';
 /** A message before it is tied to a row of stop_times or shapes. */
 interface RowIssue {
   level: 'error' | 'warning';
-  code: string;
+  code: IssueCode;
   text: string;
-  entity?: { field: string; value: string };
+  entity: { field: string; value: string };
 }
 
 /** What one sweep reads and writes. */
@@ -178,7 +222,9 @@ class Sweep {
 
   constructor(
     readonly s: FeedStore,
-    readonly extensionColumns: Record<string, string[]>
+    readonly extensionColumns: Record<string, string[]>,
+    /** shape_simplifiable's tolerance, in metres. */
+    readonly shapeToleranceM: number
   ) {
     this.counts = s.counts();
     const bytes = s.file(GTFS_TABLES.LOCATIONS_GEOJSON);
@@ -187,9 +233,9 @@ class Sweep {
       try {
         collection = JSON.parse(new TextDecoder().decode(bytes));
       } catch (err) {
-        this.error(
+        this.feedError(
           `locations.geojson is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
-          'INVALID_GEOMETRY',
+          'malformed_json',
           GTFS_TABLES.LOCATIONS_GEOJSON
         );
       }
@@ -207,13 +253,14 @@ class Sweep {
     return (this.counts[table] ?? 0) > 0;
   }
 
+  /** A problem of one row (or one file, for unknown_file), named by `entity`. */
   push(
     level: MessageLevel,
     message: string,
-    code: string,
-    file: string | null = null,
-    line: number | null = null,
-    entity: ValidationEntity | null = null
+    code: IssueCode,
+    file: string | null,
+    line: number | null,
+    entity: ValidationEntity
   ): void {
     const list =
       level === 'error'
@@ -227,32 +274,46 @@ class Sweep {
       code,
       file: file || undefined,
       line: line || undefined,
-      field: entity?.field,
-      entity: entity || undefined,
+      field: entity.field,
+      entity,
     });
   }
 
   error(
     message: string,
-    code: string,
-    file: string | null = null,
-    line: number | null = null,
-    entity: ValidationEntity | null = null
+    code: IssueCode,
+    file: string | null,
+    line: number | null,
+    entity: ValidationEntity
   ): void {
     this.push('error', message, code, file, line, entity);
   }
 
   warning(
     message: string,
-    code: string,
-    file: string | null = null,
-    line: number | null = null,
-    entity: ValidationEntity | null = null
+    code: IssueCode,
+    file: string | null,
+    line: number | null,
+    entity: ValidationEntity
   ): void {
     this.push('warning', message, code, file, line, entity);
   }
 
-  addInfo(message: string, code: string): void {
+  /** A problem with no row to name, only a file or the feed as a whole. */
+  feedError(
+    message: string,
+    code: FeedLevelCode,
+    file: string | null = null
+  ): void {
+    this.errors.push({
+      level: 'error',
+      message,
+      code,
+      file: file || undefined,
+    });
+  }
+
+  addInfo(message: string, code: InfoCode): void {
     this.info.push({ level: 'info', message, code });
   }
 
@@ -327,7 +388,7 @@ function allRows(s: FeedStore, table: string): Row[] {
   return s.hasTable(table) ? s.rows(table).map((r) => r.row) : [];
 }
 
-/** UNCLEAN_VALUE issues of one row's fields, skipping `skip`. */
+/** Unclean-value issues of one row's fields, skipping `skip`. */
 function whitespaceIssues(
   row: Row,
   out: RowIssue[],
@@ -340,7 +401,7 @@ function whitespaceIssues(
     }
     out.push({
       level: 'warning',
-      code: 'UNCLEAN_VALUE',
+      code: uncleanCode(value),
       text: `${field} ${JSON.stringify(value)} has surrounding whitespace or a control character`,
       entity: { field, value },
     });
@@ -389,7 +450,7 @@ function foreignKeyIssues(
     }
     out.push({
       level: 'error',
-      code: 'INVALID_REFERENCE',
+      code: 'foreign_key_violation',
       text: `${check.field} '${value}' not found in ${check.targetNames}`,
       entity: { field: check.field, value },
     });
@@ -409,30 +470,41 @@ function requiredFiles(c: Sweep): void {
     'stop_times',
   ];
   for (const table of required) {
-    if (!c.has(table)) {
-      c.error(
-        `Required file ${table}.txt is empty`,
-        'MISSING_REQUIRED_FILE',
+    if (!c.s.hasTable(table)) {
+      c.feedError(
+        `Required file ${table}.txt is missing`,
+        'missing_required_file',
+        `${table}.txt`
+      );
+    } else if (!c.has(table)) {
+      c.feedError(
+        `Required file ${table}.txt has no rows`,
+        'empty_required_file',
         `${table}.txt`
       );
     }
   }
   if (!c.has('calendar') && !c.has('calendar_dates')) {
-    c.error(
+    c.feedError(
       'At least one calendar file is required: calendar.txt or calendar_dates.txt',
-      'MISSING_CALENDAR_FILE'
+      'missing_calendar_and_calendar_date_files'
     );
   }
 }
 
-/** Entries kept as files that the spec does not define (e.g. `trips2.txt`). */
+/**
+ * Entries kept as files that the spec does not define (e.g. `trips2.txt`).
+ * Raised feed-level with the file as the entity, so they form one group.
+ */
 function unknownFiles(c: Sweep): void {
   for (const name of c.s.fileNames()) {
     if (!ALL_GTFS_FILES.includes(name)) {
       c.warning(
         `${name} is not a GTFS file; it is kept unchanged for export`,
-        'UNKNOWN_FILE',
-        name
+        'unknown_file',
+        null,
+        null,
+        { file: name, id: '', field: '', value: '' }
       );
     }
   }
@@ -442,7 +514,6 @@ function agencies(c: Sweep): void {
   const file = GTFS_TABLES.AGENCY;
   const rows = allRows(c.s, 'agency');
   if (rows.length === 0) {
-    c.error('agency.txt is empty', 'EMPTY_FILE', file);
     return;
   }
   const ids = new Set<string>();
@@ -451,32 +522,56 @@ function agencies(c: Sweep): void {
     if ((agency.agency_name ?? '').trim() === '') {
       c.error(
         `Row ${rowNum}: agency_name is required`,
-        'MISSING_REQUIRED_FIELD',
+        'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('agency', agency),
+          field: 'agency_name',
+          value: agency.agency_name ?? '',
+        }
       );
     }
     if ((agency.agency_url ?? '').trim() === '') {
       c.error(
         `Row ${rowNum}: agency_url is required`,
-        'MISSING_REQUIRED_FIELD',
+        'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('agency', agency),
+          field: 'agency_url',
+          value: agency.agency_url ?? '',
+        }
       );
     } else if (!isValidUrl(agency.agency_url ?? '')) {
       c.error(
         `Row ${rowNum}: agency_url is not a valid URL`,
-        'INVALID_URL',
+        'invalid_url',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('agency', agency),
+          field: 'agency_url',
+          value: agency.agency_url ?? '',
+        }
       );
     }
     if ((agency.agency_timezone ?? '').trim() === '') {
       c.error(
         `Row ${rowNum}: agency_timezone is required`,
-        'MISSING_REQUIRED_FIELD',
+        'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('agency', agency),
+          field: 'agency_timezone',
+          value: agency.agency_timezone ?? '',
+        }
       );
     }
     const id = agency.agency_id ?? '';
@@ -484,29 +579,40 @@ function agencies(c: Sweep): void {
       if (ids.has(id)) {
         c.error(
           `Row ${rowNum}: Duplicate agency_id '${id}'`,
-          'DUPLICATE_ID',
+          'duplicate_key',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('agency', agency),
+            field: 'agency_id',
+            value: agency.agency_id ?? '',
+          }
         );
       }
       ids.add(id);
     } else if (rows.length > 1) {
       c.error(
         `Row ${rowNum}: agency_id is required when multiple agencies exist`,
-        'MISSING_REQUIRED_FIELD',
+        'missing_required_agency_id',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('agency', agency),
+          field: 'agency_id',
+          value: agency.agency_id ?? '',
+        }
       );
     }
   });
-  c.addInfo(`Found ${rows.length} agencies`, 'AGENCY_COUNT');
+  c.addInfo(`Found ${rows.length} agencies`, 'agency_count');
 }
 
 function routes(c: Sweep): void {
   const file = GTFS_TABLES.ROUTES;
   const rows = allRows(c.s, 'routes');
   if (rows.length === 0) {
-    c.error('routes.txt is empty', 'EMPTY_FILE', file);
     return;
   }
   const validRouteTypes = new Set(
@@ -519,17 +625,29 @@ function routes(c: Sweep): void {
     if (id.trim() === '') {
       c.error(
         `Row ${rowNum}: route_id is required`,
-        'MISSING_REQUIRED_FIELD',
+        'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('routes', route),
+          field: 'route_id',
+          value: route.route_id ?? '',
+        }
       );
     } else {
       if (ids.has(id)) {
         c.error(
           `Row ${rowNum}: Duplicate route_id '${id}'`,
-          'DUPLICATE_ID',
+          'duplicate_key',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('routes', route),
+            field: 'route_id',
+            value: route.route_id ?? '',
+          }
         );
       }
       ids.add(id);
@@ -537,38 +655,52 @@ function routes(c: Sweep): void {
     if (!route.route_short_name && !route.route_long_name) {
       c.error(
         `Row ${rowNum}: Either route_short_name or route_long_name is required`,
-        'MISSING_REQUIRED_FIELD',
+        'route_both_short_and_long_name_missing',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('routes', route),
+          field: 'route_short_name',
+          value: route.route_short_name ?? '',
+        }
       );
     }
     if (!route.route_type) {
       c.error(
         `Row ${rowNum}: route_type is required`,
-        'MISSING_REQUIRED_FIELD',
+        'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('routes', route),
+          field: 'route_type',
+          value: route.route_type ?? '',
+        }
       );
     } else if (!validRouteTypes.has(route.route_type)) {
       c.warning(
         `Row ${rowNum}: Unknown route_type '${route.route_type}'`,
-        'UNKNOWN_ROUTE_TYPE',
+        'unexpected_enum_value',
         file,
-        rowNum
+        rowNum,
+        {
+          file,
+          id: rowId('routes', route),
+          field: 'route_type',
+          value: route.route_type,
+        }
       );
     }
   });
-  c.addInfo(`Found ${rows.length} routes`, 'ROUTE_COUNT');
+  c.addInfo(`Found ${rows.length} routes`, 'route_count');
 }
 
 function* stops(c: Sweep): Pass {
   const file = GTFS_TABLES.STOPS;
   const rows = allRows(c.s, 'stops');
   if (rows.length === 0) {
-    // A zone-only demand-responsive feed legitimately has no stops.
-    if (c.zoneIds.size === 0) {
-      c.error('stops.txt is empty', 'EMPTY_FILE', file);
-    }
     return;
   }
   // Lat/lon are only required for stops/platforms (0), stations (1) and
@@ -576,10 +708,20 @@ function* stops(c: Sweep): Pass {
   // them and inherit position from their parent_station. Missing coords are
   // accepted for any location_type as long as a coord-having ancestor exists;
   // otherwise an error (0/1/2) or a warning (3/4).
+  const pathways = allRows(c.s, 'pathways');
   const resolveCoord = buildStopCoordResolver(
     rows as unknown as Stops[],
-    allRows(c.s, 'pathways') as unknown as Pathways[]
+    pathways as unknown as Pathways[]
   );
+  const byId = new Map<string, Row>();
+  for (const row of rows) {
+    const id = (row.stop_id ?? '').trim();
+    if (id !== '' && !byId.has(id)) {
+      byId.set(id, row);
+    }
+  }
+  const elevatorStopIds = elevatorEndpoints(pathways);
+  const stopTimeStopIds = c.values('stop_times', 'stop_id');
   const ids = new Set<string>();
   for (let index = 0; index < rows.length; index++) {
     if (index > 0 && index % CONFIG.VALIDATE_CHUNK_ROWS === 0) {
@@ -591,27 +733,49 @@ function* stops(c: Sweep): Pass {
     if (id.trim() === '') {
       c.error(
         `Row ${rowNum}: stop_id is required`,
-        'MISSING_REQUIRED_FIELD',
+        'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('stops', stop),
+          field: 'stop_id',
+          value: stop.stop_id ?? '',
+        }
       );
     } else {
       if (ids.has(id)) {
         c.error(
           `Row ${rowNum}: Duplicate stop_id '${id}'`,
-          'DUPLICATE_ID',
+          'duplicate_key',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('stops', stop),
+            field: 'stop_id',
+            value: stop.stop_id ?? '',
+          }
         );
       }
       ids.add(id);
     }
-    if ((stop.stop_name ?? '').trim() === '') {
+    const locType = (stop.location_type ?? '').trim() || '0';
+    const coordRequiredByType =
+      locType === '0' || locType === '1' || locType === '2';
+    // Generic nodes (3) and boarding areas (4) may leave stop_name empty.
+    if (coordRequiredByType && (stop.stop_name ?? '').trim() === '') {
       c.error(
-        `Row ${rowNum}: stop_name is required`,
-        'MISSING_REQUIRED_FIELD',
+        `Row ${rowNum}: stop_name is required for location_type=${locType}`,
+        'missing_stop_name',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('stops', stop),
+          field: 'stop_name',
+          value: stop.stop_name ?? '',
+        }
       );
     }
 
@@ -620,43 +784,64 @@ function* stops(c: Sweep): Pass {
     if (lat !== '' && !isValidLatitude(lat)) {
       c.error(
         `Row ${rowNum}: stop_lat must be between -90.0 and 90.0`,
-        'INVALID_COORDINATE',
+        'number_out_of_range',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('stops', stop),
+          field: 'stop_lat',
+          value: stop.stop_lat ?? '',
+        }
       );
     }
     if (lon !== '' && !isValidLongitude(lon)) {
       c.error(
         `Row ${rowNum}: stop_lon must be between -180.0 and 180.0`,
-        'INVALID_COORDINATE',
+        'number_out_of_range',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('stops', stop),
+          field: 'stop_lon',
+          value: stop.stop_lon ?? '',
+        }
       );
     }
 
-    const locType = (stop.location_type ?? '').trim() || '0';
-    const coordRequiredByType =
-      locType === '0' || locType === '1' || locType === '2';
     if (!hasValidCoords(stop as unknown as Stops)) {
       const hasAncestorCoords = id !== '' && resolveCoord(id) !== null;
       if (coordRequiredByType && !hasAncestorCoords) {
         c.error(
           `Row ${rowNum}: stop_lat/stop_lon are required for location_type=${locType} (no coord-having parent_station)`,
-          'MISSING_REQUIRED_FIELD',
+          'stop_without_location',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('stops', stop),
+            field: 'stop_lat',
+            value: stop.stop_lat ?? '',
+          }
         );
       } else if (coordRequiredByType) {
         c.warning(
           `Row ${rowNum}: stop_lat/stop_lon missing for location_type=${locType}; rendering via parent_station coords`,
-          'MISSING_COORDS_INHERITED',
+          'missing_coords_inherited',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('stops', stop),
+            field: 'stop_lat',
+            value: stop.stop_lat ?? '',
+          }
         );
       } else if (!hasAncestorCoords) {
         c.warning(
           `Row ${rowNum}: stop has no own coords and no coord-having parent_station, will not render`,
-          'ORPHANED_STOP',
+          'orphaned_stop',
           file,
           rowNum,
           { file, id: rowId('stops', stop), field: 'stop_lat', value: '' }
@@ -664,22 +849,49 @@ function* stops(c: Sweep): Pass {
       }
     }
 
+    const parent = byId.get((stop.parent_station ?? '').trim());
+    for (const problem of [
+      ...stopHierarchyProblems(stop, parent),
+      unexpectedStopTimeProblem(stop, stopTimeStopIds),
+      missingLevelProblem(stop, elevatorStopIds),
+    ]) {
+      if (problem) {
+        c.error(
+          `Row ${rowNum}: ${problem.message}`,
+          problem.code,
+          file,
+          rowNum,
+          {
+            file,
+            id: rowId('stops', stop),
+            field: problem.field,
+            value: stop[problem.field] ?? '',
+          }
+        );
+      }
+    }
+
     if (stop.location_type && !['0', '1', '2', '3', '4'].includes(locType)) {
       c.warning(
         `Row ${rowNum}: Unknown location_type '${stop.location_type}'`,
-        'UNKNOWN_LOCATION_TYPE',
+        'unexpected_enum_value',
         file,
-        rowNum
+        rowNum,
+        {
+          file,
+          id: rowId('stops', stop),
+          field: 'location_type',
+          value: stop.location_type,
+        }
       );
     }
   }
-  c.addInfo(`Found ${rows.length} stops`, 'STOP_COUNT');
+  c.addInfo(`Found ${rows.length} stops`, 'stop_count');
 }
 
 function* trips(c: Sweep): Pass {
   const file = GTFS_TABLES.TRIPS;
   if (!c.has('trips')) {
-    c.error('trips.txt is empty', 'EMPTY_FILE', file);
     return;
   }
   const ids = new Set<string>();
@@ -689,17 +901,29 @@ function* trips(c: Sweep): Pass {
     if (id.trim() === '') {
       c.error(
         `Row ${rowNum}: trip_id is required`,
-        'MISSING_REQUIRED_FIELD',
+        'missing_required_field',
         file,
-        rowNum
+        rowNum,
+        {
+          file: file,
+          id: rowId('trips', trip),
+          field: 'trip_id',
+          value: trip.trip_id ?? '',
+        }
       );
     } else {
       if (ids.has(id)) {
         c.error(
           `Row ${rowNum}: Duplicate trip_id '${id}'`,
-          'DUPLICATE_ID',
+          'duplicate_key',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('trips', trip),
+            field: 'trip_id',
+            value: trip.trip_id ?? '',
+          }
         );
       }
       ids.add(id);
@@ -708,14 +932,20 @@ function* trips(c: Sweep): Pass {
       if ((trip[field] ?? '').trim() === '') {
         c.error(
           `Row ${rowNum}: ${field} is required`,
-          'MISSING_REQUIRED_FIELD',
+          'missing_required_field',
           file,
-          rowNum
+          rowNum,
+          {
+            file: file,
+            id: rowId('trips', trip),
+            field,
+            value: trip[field] ?? '',
+          }
         );
       }
     }
   });
-  c.addInfo(`Found ${c.counts.trips} trips`, 'TRIP_COUNT');
+  c.addInfo(`Found ${c.counts.trips} trips`, 'trip_count');
 }
 
 // ─── stop_times ──────────────────────────────────────────────────────────────
@@ -782,7 +1012,7 @@ function* baseTimeIssues(p: Patterns): Generator<void, TimeIssue[], void> {
   return scan.issues;
 }
 
-/** INVALID_TIME_FORMAT and UNCLEAN_VALUE issues of one time value. */
+/** Invalid-time and unclean-value issues of one time value. */
 function timeIssues(field: string, value: string, out: RowIssue[]): void {
   if (value === '') {
     return;
@@ -790,14 +1020,15 @@ function timeIssues(field: string, value: string, out: RowIssue[]): void {
   if (!isValidTime(value)) {
     out.push({
       level: 'error',
-      code: 'INVALID_TIME_FORMAT',
+      code: 'invalid_time',
       text: `${field} format is invalid`,
+      entity: { field, value },
     });
   }
   if (UNCLEAN_VALUE.test(value)) {
     out.push({
       level: 'warning',
-      code: 'UNCLEAN_VALUE',
+      code: uncleanCode(value),
       text: `${field} ${JSON.stringify(value)} has surrounding whitespace or a control character`,
       entity: { field, value },
     });
@@ -816,7 +1047,6 @@ function* stopTimes(c: Sweep): Pass {
   const s = c.s;
   const file = STOP_TIMES;
   if (!c.has('stop_times')) {
-    c.error('stop_times.txt is empty', 'EMPTY_FILE', file);
     return;
   }
   const edited = new Set(s.editedTripIds());
@@ -834,7 +1064,7 @@ function* stopTimes(c: Sweep): Pass {
       issue.code,
       file,
       null,
-      issue.entity ? { file, id, ...issue.entity } : null
+      { file, id, ...issue.entity }
     );
   };
 
@@ -844,14 +1074,16 @@ function* stopTimes(c: Sweep): Pass {
     if (seq === '') {
       out.push({
         level: 'error',
-        code: 'MISSING_REQUIRED_FIELD',
+        code: 'missing_required_field',
         text: 'stop_sequence is required',
+        entity: { field: 'stop_sequence', value: '' },
       });
     } else if (isNaN(parseInt(seq))) {
       out.push({
         level: 'error',
-        code: 'INVALID_NUMBER',
+        code: 'invalid_integer',
         text: 'stop_sequence must be a number',
+        entity: { field: 'stop_sequence', value: seq },
       });
     }
     if (withFlex) {
@@ -862,7 +1094,7 @@ function* stopTimes(c: Sweep): Pass {
     if (location !== '' && !c.zoneIds.has(location)) {
       out.push({
         level: 'error',
-        code: 'INVALID_REFERENCE',
+        code: 'foreign_key_violation',
         text: `location_id '${location}' not found in locations.geojson`,
         entity: { field: 'location_id', value: location },
       });
@@ -880,13 +1112,14 @@ function* stopTimes(c: Sweep): Pass {
     if (trip.trim() === '') {
       out.push({
         level: 'error',
-        code: 'MISSING_REQUIRED_FIELD',
+        code: 'missing_required_field',
         text: 'trip_id is required',
+        entity: { field: 'trip_id', value: trip },
       });
     } else if (tripCheck && !tripCheck.known.has(trip)) {
       out.push({
         level: 'error',
-        code: 'INVALID_REFERENCE',
+        code: 'foreign_key_violation',
         text: `trip_id '${trip}' not found in ${tripCheck.targetNames}`,
         entity: { field: 'trip_id', value: trip },
       });
@@ -894,7 +1127,7 @@ function* stopTimes(c: Sweep): Pass {
     if (UNCLEAN_VALUE.test(trip)) {
       out.push({
         level: 'warning',
-        code: 'UNCLEAN_VALUE',
+        code: uncleanCode(trip),
         text: `trip_id ${JSON.stringify(trip)} has surrounding whitespace or a control character`,
         entity: { field: 'trip_id', value: trip },
       });
@@ -1013,13 +1246,18 @@ function* stopTimes(c: Sweep): Pass {
   }
 
   yield* flexPairing(c, flexLists, report);
-  c.addInfo(`Found ${c.counts.stop_times} stop times`, 'STOP_TIME_COUNT');
+  c.addInfo(`Found ${c.counts.stop_times} stop times`, 'stop_time_count');
 }
 
 function conditionalIssue(row: Row, out: RowIssue[]): void {
-  const problem = validateFlexStopTimeRow(row);
+  const problem = flexStopTimeProblem(row);
   if (problem) {
-    out.push({ level: 'error', code: 'CONDITIONAL_PRESENCE', text: problem });
+    out.push({
+      level: 'error',
+      code: problem.code,
+      text: problem.message,
+      entity: { field: problem.field, value: row[problem.field] ?? '' },
+    });
   }
 }
 
@@ -1075,7 +1313,7 @@ function* flexPairing(
         report(
           {
             level: 'warning',
-            code: 'UNPAIRED_FLEX_ROW',
+            code: 'unpaired_flex_row',
             text: `uses ${ref.replace(':', ' ')} once, with pickup_type/drop_off_type ${pair.replace(':', ', ')}. Other trips on this route pair it with a ${missing} row - did you mean to add one?`,
             entity: { field: 'pickup_type', value: pair },
           },
@@ -1103,8 +1341,9 @@ function shapeRowIssues(row: Row, out: RowIssue[]): void {
   const required = (field: string) =>
     out.push({
       level: 'error',
-      code: 'MISSING_REQUIRED_FIELD',
+      code: 'missing_required_field',
       text: `${field} is required`,
+      entity: { field, value: row[field] ?? '' },
     });
   if ((row.shape_id ?? '').trim() === '') {
     required('shape_id');
@@ -1115,8 +1354,9 @@ function shapeRowIssues(row: Row, out: RowIssue[]): void {
   } else if (!isValidLatitude(lat)) {
     out.push({
       level: 'error',
-      code: 'INVALID_COORDINATE',
+      code: 'number_out_of_range',
       text: 'shape_pt_lat must be between -90.0 and 90.0',
+      entity: { field: 'shape_pt_lat', value: lat },
     });
   }
   const lon = row.shape_pt_lon ?? '';
@@ -1125,8 +1365,9 @@ function shapeRowIssues(row: Row, out: RowIssue[]): void {
   } else if (!isValidLongitude(lon)) {
     out.push({
       level: 'error',
-      code: 'INVALID_COORDINATE',
+      code: 'number_out_of_range',
       text: 'shape_pt_lon must be between -180.0 and 180.0',
+      entity: { field: 'shape_pt_lon', value: lon },
     });
   }
   const seq = row.shape_pt_sequence ?? '';
@@ -1135,8 +1376,9 @@ function shapeRowIssues(row: Row, out: RowIssue[]): void {
   } else if (isNaN(parseInt(seq))) {
     out.push({
       level: 'error',
-      code: 'INVALID_NUMBER',
+      code: 'invalid_integer',
       text: 'shape_pt_sequence must be a number',
+      entity: { field: 'shape_pt_sequence', value: seq },
     });
   }
   whitespaceIssues(row, out);
@@ -1182,13 +1424,11 @@ function* shapes(c: Sweep): Pass {
       issue.code,
       file,
       null,
-      issue.entity
-        ? {
-            file,
-            id: rowId('shapes', { shape_id: shapeId, shape_pt_sequence: seq }),
-            ...issue.entity,
-          }
-        : null
+      {
+        file,
+        id: rowId('shapes', { shape_id: shapeId, shape_pt_sequence: seq }),
+        ...issue.entity,
+      }
     );
   };
   const edited = s.editedShapeIds();
@@ -1210,7 +1450,7 @@ function* shapes(c: Sweep): Pass {
       }
     }
   }
-  c.addInfo(`Found ${c.counts.shapes} shape points`, 'SHAPE_POINT_COUNT');
+  c.addInfo(`Found ${c.counts.shapes} shape points`, 'shape_point_count');
 }
 
 // ─── Other tables ────────────────────────────────────────────────────────────
@@ -1223,9 +1463,15 @@ function* calendar(c: Sweep): Pass {
     if ((service.service_id ?? '').trim() === '') {
       c.error(
         `Row ${rowNum}: service_id is required`,
-        'MISSING_REQUIRED_FIELD',
+        'missing_required_field',
         calFile,
-        rowNum
+        rowNum,
+        {
+          file: calFile,
+          id: rowId('calendar', service),
+          field: 'service_id',
+          value: service.service_id ?? '',
+        }
       );
     }
     for (const field of ['start_date', 'end_date']) {
@@ -1233,7 +1479,7 @@ function* calendar(c: Sweep): Pass {
       if (value && !isValidDate(value)) {
         c.error(
           `Row ${rowNum}: ${field} '${value}' is invalid (should be YYYYMMDD)`,
-          'INVALID_DATE_FORMAT',
+          'invalid_date',
           calFile,
           rowNum,
           { file: calFile, id: serviceId, field, value }
@@ -1248,32 +1494,67 @@ function* calendar(c: Sweep): Pass {
     if ((exception.service_id ?? '').trim() === '') {
       c.error(
         `Row ${rowNum}: service_id is required`,
-        'MISSING_REQUIRED_FIELD',
-        file,
-        rowNum
-      );
-    }
-    const date = exception.date ?? '';
-    if (!date || !isValidDate(date)) {
-      c.error(
-        `Row ${rowNum}: date '${date}' is invalid (should be YYYYMMDD)`,
-        'INVALID_DATE_FORMAT',
+        'missing_required_field',
         file,
         rowNum,
         {
-          file,
+          file: file,
           id: rowId('calendar_dates', exception),
-          field: 'date',
-          value: date,
+          field: 'service_id',
+          value: exception.service_id ?? '',
         }
       );
     }
-    if (!['1', '2'].includes(exception.exception_type ?? '')) {
+    const date = exception.date ?? '';
+    const at = (field: string, value: string): ValidationEntity => ({
+      file,
+      id: rowId('calendar_dates', exception),
+      field,
+      value,
+    });
+    if (date === '') {
+      c.error(
+        `Row ${rowNum}: date is required`,
+        'missing_required_field',
+        file,
+        rowNum,
+        {
+          file: file,
+          id: rowId('calendar_dates', exception),
+          field: 'date',
+          value: exception.date ?? '',
+        }
+      );
+    } else if (!isValidDate(date)) {
+      c.error(
+        `Row ${rowNum}: date '${date}' is invalid (should be YYYYMMDD)`,
+        'invalid_date',
+        file,
+        rowNum,
+        at('date', date)
+      );
+    }
+    const type = exception.exception_type ?? '';
+    if (type === '') {
+      c.error(
+        `Row ${rowNum}: exception_type is required`,
+        'missing_required_field',
+        file,
+        rowNum,
+        {
+          file: file,
+          id: rowId('calendar_dates', exception),
+          field: 'exception_type',
+          value: exception.exception_type ?? '',
+        }
+      );
+    } else if (type !== '1' && type !== '2') {
       c.error(
         `Row ${rowNum}: exception_type must be 1 or 2`,
-        'INVALID_EXCEPTION_TYPE',
+        'unexpected_enum_value',
         file,
-        rowNum
+        rowNum,
+        at('exception_type', type)
       );
     }
   });
@@ -1295,13 +1576,12 @@ function* references(c: Sweep): Pass {
     }
     const id = ids[i];
     if (c.s.stopListKey(id) === null) {
-      c.warning(
-        `Trip '${id}' has no stop times`,
-        'TRIP_WITHOUT_STOP_TIMES',
+      c.warning(`Trip '${id}' has no stop times`, 'unused_trip', file, null, {
         file,
-        null,
-        { file, id, field: 'trip_id', value: id }
-      );
+        id,
+        field: 'trip_id',
+        value: id,
+      });
     }
   }
 }
@@ -1315,19 +1595,18 @@ function networks(c: Sweep): void {
   if (!c.has('networks') && !c.has('route_networks')) {
     return;
   }
-  let inline = 0;
-  c.s.scan('routes', ['network_id'], ([id]) => {
-    if (id.trim() !== '') {
-      inline++;
+  const file = GTFS_TABLES.ROUTES;
+  c.s.scan('routes', ['route_id', 'network_id'], ([routeId, networkId]) => {
+    if (networkId.trim() !== '') {
+      c.error(
+        `Route '${routeId}' sets network_id '${networkId}', which is forbidden when networks.txt or route_networks.txt is present. The value is ignored and will not be exported.`,
+        'route_networks_specified_in_more_than_one_file',
+        file,
+        null,
+        { file, id: routeId, field: 'network_id', value: networkId }
+      );
     }
   });
-  if (inline > 0) {
-    c.error(
-      `network_id is set on ${inline} route(s) in routes.txt, which is forbidden when networks.txt or route_networks.txt is present. Those values are ignored and will not be exported.`,
-      'NETWORK_ID_CONFLICT',
-      GTFS_TABLES.ROUTES
-    );
-  }
 }
 
 /**
@@ -1354,9 +1633,15 @@ function stopAreas(c: Sweep): void {
     ) {
       c.error(
         `Row ${index + 1}: stop '${stopId}' has location_type ${locationType}, which cannot be assigned to an area`,
-        'INVALID_AREA_ASSIGNMENT',
+        'invalid_area_assignment',
         GTFS_TABLES.STOP_AREAS,
-        index + 1
+        index + 1,
+        {
+          file: GTFS_TABLES.STOP_AREAS,
+          id: rowId('stop_areas', row),
+          field: 'stop_id',
+          value: row.stop_id ?? '',
+        }
       );
     }
   });
@@ -1391,12 +1676,18 @@ function flexLocations(c: Sweep): void {
     const id = (row.location_group_id ?? '').trim();
     const problem = validateLocationGroupId(id, owners);
     if (problem) {
-      c.error(`Row ${index + 1}: ${problem}`, 'DUPLICATE_ID', file, index + 1, {
+      c.error(
+        `Row ${index + 1}: ${problem}`,
+        'duplicate_geography_id',
         file,
-        id: rowId('location_groups', row),
-        field: 'location_group_id',
-        value: id,
-      });
+        index + 1,
+        {
+          file,
+          id: rowId('location_groups', row),
+          field: 'location_group_id',
+          value: id,
+        }
+      );
     }
   });
 }
@@ -1418,7 +1709,7 @@ function zoneFeature(
   if (id === '') {
     c.error(
       `Feature ${featureNum}: every locations.geojson feature must have an id, unique across stops.stop_id, locations.geojson id and location_group_id`,
-      'MISSING_REQUIRED_FIELD',
+      'missing_required_element',
       file,
       featureNum,
       { ...entity, field: 'id', value: '' }
@@ -1428,7 +1719,7 @@ function zoneFeature(
   if (geometry?.type !== 'Polygon' && geometry?.type !== 'MultiPolygon') {
     c.error(
       `${where}: geometry is ${String(geometry?.type)}, must be a Polygon or MultiPolygon`,
-      'INVALID_GEOMETRY',
+      'unsupported_geometry_type',
       file,
       featureNum,
       { ...entity, field: 'geometry', value: String(geometry?.type) }
@@ -1438,7 +1729,7 @@ function zoneFeature(
   if (geometry.coordinates.length === 0) {
     c.error(
       `${where}: geometry has no coordinates`,
-      'INVALID_GEOMETRY',
+      'invalid_geometry',
       file,
       featureNum,
       { ...entity, field: 'geometry', value: '' }
@@ -1452,22 +1743,31 @@ function zoneFeature(
  * stop_times' rule runs in the stop_times pass.
  */
 function* conditionalPresence(c: Sweep): Pass {
-  const checks: [string, (row: Record<string, unknown>) => string | null][] = [
-    [GTFS_TABLES.TIMEFRAMES, validateTimeframeRow],
-    [GTFS_TABLES.FARE_LEG_JOIN_RULES, validateFareLegJoinRuleRow],
-    [GTFS_TABLES.FARE_TRANSFER_RULES, validateFareTransferRuleRow],
-    [GTFS_TABLES.BOOKING_RULES, validateBookingRuleRow],
-    [GTFS_TABLES.TRANSFERS, validateTransferRow],
+  const checks: [
+    string,
+    (row: Record<string, unknown>) => RuleProblem | null,
+  ][] = [
+    [GTFS_TABLES.TIMEFRAMES, timeframeProblem],
+    [GTFS_TABLES.FARE_LEG_JOIN_RULES, fareLegJoinRuleProblem],
+    [GTFS_TABLES.FARE_TRANSFER_RULES, fareTransferRuleProblem],
+    [GTFS_TABLES.BOOKING_RULES, bookingRuleProblem],
+    [GTFS_TABLES.TRANSFERS, transferProblem],
   ];
   for (const [file, check] of checks) {
     yield* eachRow(c.s, tableOf(file), (row, index) => {
       const problem = check(row);
       if (problem) {
         c.error(
-          `Row ${index + 1}: ${problem}`,
-          'CONDITIONAL_PRESENCE',
+          `Row ${index + 1}: ${problem.message}`,
+          problem.code,
           file,
-          index + 1
+          index + 1,
+          {
+            file: file,
+            id: rowId(tableOf(file), row),
+            field: problem.field,
+            value: row[problem.field] ?? '',
+          }
         );
       }
     });
@@ -1520,7 +1820,7 @@ function frequencies(c: Sweep): void {
     if ((keyCounts.get(id) ?? 0) > 1) {
       c.error(
         `Row ${line}: trip_id '${row.trip_id ?? ''}' has more than one headway period starting at '${row.start_time ?? ''}'. Only one of them is reachable in the timetable, so the duplicate has to be removed in the file.`,
-        'DUPLICATE_KEY',
+        'duplicate_key',
         file,
         line,
         at('start_time')
@@ -1530,7 +1830,7 @@ function frequencies(c: Sweep): void {
     if (problem) {
       c.error(
         `Row ${line}: ${problem.message}`,
-        'CONDITIONAL_PRESENCE',
+        problem.code,
         file,
         line,
         at(problem.field)
@@ -1542,10 +1842,10 @@ function frequencies(c: Sweep): void {
     const position = group.indexOf(row);
     if (position > 0) {
       const overlap = frequencyRowProblem(row, group.slice(0, position));
-      if (overlap?.kind === 'overlap') {
+      if (overlap?.code === 'overlapping_frequency') {
         c.error(
           `Row ${line}: ${overlap.message}`,
-          'FREQUENCY_OVERLAP',
+          overlap.code,
           file,
           line,
           at(overlap.field)
@@ -1555,7 +1855,7 @@ function frequencies(c: Sweep): void {
     if (frequencyEndIsAmbiguous(row)) {
       c.warning(
         `Row ${line}: end_time '${row.end_time ?? ''}' lands exactly on a departure of this exact_times=1 period, so whether that last trip runs is ambiguous. end_time should fall between the last departure and the one after it.`,
-        'FREQUENCY_END_AMBIGUOUS',
+        'frequency_end_ambiguous',
         file,
         line,
         at('end_time')
@@ -1579,27 +1879,45 @@ function riderCategoryDefaults(c: Sweep): void {
       (row.is_default_fare_category ?? '').trim() === '1',
     ])
   );
-  const categoriesByProduct = new Map<string, Set<string>>();
+  const rowsByProduct = new Map<string, Row[]>();
   for (const product of allRows(c.s, 'fare_products')) {
     const productId = product.fare_product_id ?? '';
     const categoryId = (product.rider_category_id ?? '').trim();
     if (productId === '' || categoryId === '') {
       continue;
     }
-    const set = categoriesByProduct.get(productId) ?? new Set<string>();
-    set.add(categoryId);
-    categoriesByProduct.set(productId, set);
+    const rows = rowsByProduct.get(productId) ?? [];
+    rows.push(product);
+    rowsByProduct.set(productId, rows);
   }
-  for (const [productId, eligible] of categoriesByProduct) {
+  const file = GTFS_TABLES.FARE_PRODUCTS;
+  for (const [productId, rows] of rowsByProduct) {
+    const eligible = new Set(
+      rows.map((row) => (row.rider_category_id ?? '').trim())
+    );
     if (eligible.size < 2) {
       continue;
     }
     const defaults = [...eligible].filter((id) => isDefault.get(id) === true);
-    if (defaults.length !== 1) {
+    if (defaults.length === 1) {
+      continue;
+    }
+    // One instance per fare_products row naming one of the categories.
+    for (const row of rows) {
+      const categoryId = row.rider_category_id ?? '';
       c.error(
         `fare_product_id '${productId}' is eligible for ${eligible.size} rider categories but ${defaults.length} of them are marked is_default_fare_category=1; exactly one is required`,
-        'RIDER_CATEGORY_DEFAULT',
-        GTFS_TABLES.RIDER_CATEGORIES
+        defaults.length > 1
+          ? 'fare_product_with_multiple_default_rider_categories'
+          : 'fare_product_without_default_rider_category',
+        file,
+        null,
+        {
+          file,
+          id: rowId('fare_products', row),
+          field: 'rider_category_id',
+          value: categoryId,
+        }
       );
     }
   }
@@ -1647,10 +1965,9 @@ function* foreignKeys(c: Sweep): Pass {
 }
 
 /**
- * Translations that name nothing: a record that no longer exists, a
- * `field_value` no row holds any more, a field the table does not have, or
- * feed_info text in a feed without feed_info. An unknown `table_name` is left
- * to the enum check.
+ * Translations that name nothing: a table that cannot be translated, a record
+ * that no longer exists, a `field_value` no row holds any more, a field the
+ * table does not have, or feed_info text in a feed without feed_info.
  */
 function* translations(c: Sweep): Pass {
   const file = GTFS_TABLES.TRANSLATIONS;
@@ -1691,8 +2008,23 @@ function* translations(c: Sweep): Pass {
 
   yield* eachRow(s, 'translations', (row, index) => {
     const rowNum = index + 1;
+    const warn = (message: string, code: IssueCode, entityField: string) =>
+      c.warning(`Row ${rowNum}: ${message}`, code, file, rowNum, {
+        file,
+        id: rowId('translations', row),
+        field: entityField,
+        value: row[entityField] ?? '',
+      });
     const table = row.table_name ?? '';
     if (!tables.has(table)) {
+      // An empty table_name is the required-field check's.
+      if (table.trim() !== '') {
+        warn(
+          `table_name '${table}' is not a table translations can name`,
+          'translation_unknown_table_name',
+          'table_name'
+        );
+      }
       return;
     }
     const tableFile = `${table}.txt`;
@@ -1700,13 +2032,6 @@ function* translations(c: Sweep): Pass {
     const recordId = row.record_id ?? '';
     const recordSubId = row.record_sub_id ?? '';
     const fieldValue = row.field_value ?? '';
-    const warn = (message: string, code: string, entityField: string) =>
-      c.warning(`Row ${rowNum}: ${message}`, code, file, rowNum, {
-        file,
-        id: rowId('translations', row),
-        field: entityField,
-        value: row[entityField] ?? '',
-      });
 
     let fields = fieldsByTable.get(table);
     if (!fields) {
@@ -1720,7 +2045,7 @@ function* translations(c: Sweep): Pass {
     if (!fields.has(field)) {
       warn(
         `field_name '${field}' is not a field of ${table}`,
-        'TRANSLATION_UNKNOWN_FIELD',
+        'translation_unknown_field_name',
         'field_name'
       );
       return;
@@ -1730,7 +2055,7 @@ function* translations(c: Sweep): Pass {
       if (!c.has('feed_info')) {
         warn(
           `translates feed_info.${field}, but the feed has no feed_info`,
-          'TRANSLATION_ORPHANED_RECORD',
+          'translation_foreign_key_violation',
           'table_name'
         );
       }
@@ -1743,7 +2068,7 @@ function* translations(c: Sweep): Pass {
         const named = ids.sub ? `${recordId}, ${recordSubId}` : recordId;
         warn(
           `record_id '${named}' not found in ${table}.${ids.id}${ids.sub ? ` + ${ids.sub}` : ''}`,
-          'TRANSLATION_ORPHANED_RECORD',
+          'translation_foreign_key_violation',
           'record_id'
         );
       }
@@ -1753,7 +2078,7 @@ function* translations(c: Sweep): Pass {
     if (fieldValue !== '' && !c.values(table, field).has(fieldValue)) {
       warn(
         `field_value '${fieldValue}' not found in ${table}.${field}`,
-        'TRANSLATION_ORPHANED_VALUE',
+        'translation_unknown_field_value',
         'field_value'
       );
     }
@@ -1800,18 +2125,21 @@ function* fieldWhitespace(c: Sweep): Pass {
 function* constrainedCodes(c: Sweep): Pass {
   const checks: Record<
     string,
-    { label: string; valid: (v: string) => boolean }
+    { label: string; code: IssueCode; valid: (v: string) => boolean }
   > = {
     [GTFSFieldType.LanguageCode]: {
       label: 'a valid IETF BCP 47 language code',
+      code: 'invalid_language_code',
       valid: isValidLanguageCode,
     },
     [GTFSFieldType.Timezone]: {
       label: 'a valid IANA timezone',
+      code: 'invalid_timezone',
       valid: isValidTimezone,
     },
     [GTFSFieldType.CurrencyCode]: {
       label: 'a 3-letter ISO 4217 currency code',
+      code: 'invalid_currency',
       valid: isValidCurrencyCode,
     },
   };
@@ -1841,7 +2169,7 @@ function* constrainedCodes(c: Sweep): Pass {
         }
         c.warning(
           `Row ${index + 1}: ${field} '${value}' is not ${check.label}`,
-          'INVALID_CODE',
+          check.code,
           file,
           index + 1,
           { file, id: rowId(table, row), field, value }
@@ -1874,23 +2202,34 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['constrainedCodes', constrainedCodes],
   ['references', references],
   ['shapeCleanup', shapeCleanup],
-  ['serviceBounds', serviceBounds],
+  ['routeTextContrast', routeTextContrast],
+  ['unusedRows', unusedRows],
+  ['redundantExceptions', redundantExceptions],
+  ['feedInfoWindow', feedInfoWindow],
+  ['duplicateShapes', duplicateShapes],
+  ['duplicateServices', duplicateServices],
+  ['duplicateStops', duplicateStops],
 ];
 
 // ─── Cleanup ─────────────────────────────────────────────────────────────────
 
-/** Points of each base shape, and how many the cleanup keeps, once per base. */
-const simplifiedCounts = new WeakMap<
-  ShapeTable,
-  { ids: string[]; next: number; counts: Map<string, [number, number]> }
->();
+/** One scan of a base's shapes at one tolerance. */
+interface SimplifyScan {
+  ids: string[];
+  next: number;
+  /** Points of each shape, and how many the cleanup keeps. */
+  counts: Map<string, [number, number]>;
+}
+
+/** Simplify scans of each base shape table, by tolerance in metres. */
+const simplifiedCounts = new WeakMap<ShapeTable, Map<number, SimplifyScan>>();
 
 /**
- * Points a shape keeps after simplifying at the cleanup tolerance. A shape with
- * a point that is not a number keeps all of them: its coordinates are an
- * error to fix first.
+ * Points a shape keeps after simplifying at `toleranceM`. A shape with a point
+ * that is not a number keeps all of them: its coordinates are an error to fix
+ * first.
  */
-function keptPoints(coords: Float64Array): number {
+function keptPoints(coords: Float64Array, toleranceM: number): number {
   const points: Array<[number, number]> = [];
   for (let i = 0; i < coords.length; i += 2) {
     if (!Number.isFinite(coords[i]) || !Number.isFinite(coords[i + 1])) {
@@ -1898,12 +2237,13 @@ function keptPoints(coords: Float64Array): number {
     }
     points.push([coords[i], coords[i + 1]]);
   }
-  return simplifyIndices(points, CONFIG.SHAPE_CLEANUP_TOLERANCE_M).length;
+  return simplifyIndices(points, toleranceM).length;
 }
 
-/** SHAPE_SIMPLIFIABLE: shapes the simplifier would drop points from. */
+/** shape_simplifiable: shapes the simplifier would drop points from. */
 function* shapeCleanup(c: Sweep): Pass {
   const s = c.s;
+  const tolerance = c.shapeToleranceM;
   if (!c.has('shapes')) {
     return;
   }
@@ -1913,8 +2253,8 @@ function* shapeCleanup(c: Sweep): Pass {
     }
     c.push(
       'cleanup',
-      `Shape '${shapeId}' keeps ${kept} of ${points} points within ${CONFIG.SHAPE_CLEANUP_TOLERANCE_M} m`,
-      'SHAPE_SIMPLIFIABLE',
+      `Shape '${shapeId}' keeps ${kept} of ${points} points within ${tolerance} m`,
+      'shape_simplifiable',
       SHAPES,
       null,
       {
@@ -1929,17 +2269,22 @@ function* shapeCleanup(c: Sweep): Pass {
   const edited = new Set(s.editedShapeIds());
   if (s.shapes) {
     const base = s.shapes;
-    let scan = simplifiedCounts.get(base);
+    let scans = simplifiedCounts.get(base);
+    if (!scans) {
+      scans = new Map();
+      simplifiedCounts.set(base, scans);
+    }
+    let scan = scans.get(tolerance);
     if (!scan) {
       scan = { ids: base.shapeIds(), next: 0, counts: new Map() };
-      simplifiedCounts.set(base, scan);
+      scans.set(tolerance, scan);
     }
     let points = 0;
     while (scan.next < scan.ids.length) {
       const coords = base.coords(scan.ids[scan.next]);
       scan.counts.set(scan.ids[scan.next], [
         coords.length / 2,
-        keptPoints(coords),
+        keptPoints(coords, tolerance),
       ]);
       points += coords.length / 2;
       scan.next++;
@@ -1958,108 +2303,388 @@ function* shapeCleanup(c: Sweep): Pass {
   for (const shapeId of edited) {
     const coords = s.shapeCoords(shapeId);
     if (coords.length > 0) {
-      report(shapeId, coords.length / 2, keptPoints(coords));
+      report(shapeId, coords.length / 2, keptPoints(coords, tolerance));
     }
   }
-}
-
-/** feed_info's first non-blank valid value of `field`, if any. */
-function feedInfoDate(c: Sweep, field: string): string | undefined {
-  for (const row of allRows(c.s, 'feed_info')) {
-    const value = (row[field] ?? '').trim();
-    if (value !== '') {
-      return isValidDate(value) ? value : undefined;
-    }
-  }
-  return undefined;
 }
 
 /**
- * SERVICE_STARTS_BEFORE_FEED and SERVICE_ENDS_BEFORE_FEED: what "Trim all to
- * feed start" and "Extend all to feed end" would change, per service. Trim
- * moves start_date up to feed_start_date (never past the service's own end)
- * and deletes calendar_dates before it; extend moves end_date up to
- * feed_end_date and deletes calendar_dates after it. GTFS dates compare as
- * strings.
+ * route_text_contrast: routes whose route_text_color is hard to read on their
+ * route_color, both taken with the spec's defaults (white fill, black text).
+ * The cleanup sets the text to black or white, whichever reads better. Colors
+ * that are not six hex digits are left to the format check.
  */
-function* serviceBounds(c: Sweep): Pass {
-  const start = feedInfoDate(c, 'feed_start_date');
-  const end = feedInfoDate(c, 'feed_end_date');
-  if (!start && !end) {
-    return;
+function routeTextContrast(c: Sweep): void {
+  for (const route of allRows(c.s, 'routes')) {
+    const color = (route.route_color ?? '').trim();
+    const text = (route.route_text_color ?? '').trim();
+    if (color === '' && text === '') {
+      continue;
+    }
+    const fill = color || 'FFFFFF';
+    const ink = text || '000000';
+    if (!isGtfsHexColor(fill) || !isGtfsHexColor(ink)) {
+      continue;
+    }
+    const ratio = contrastRatio(fill, ink);
+    if (ratio >= CONFIG.ROUTE_TEXT_MIN_CONTRAST) {
+      continue;
+    }
+    const id = rowId('routes', route);
+    c.push(
+      'cleanup',
+      `Route '${id}' text ${ink} on ${fill} has contrast ${ratio.toFixed(1)}:1`,
+      'route_text_contrast',
+      GTFS_TABLES.ROUTES,
+      null,
+      {
+        file: GTFS_TABLES.ROUTES,
+        id,
+        field: 'route_text_color',
+        value: route.route_text_color ?? '',
+        cleanup: { after: legibleTextColor(fill) },
+      }
+    );
   }
+}
+
+/**
+ * Unused rows: shapes, services, routes, agencies, levels and stops no other
+ * row refers to (`usageRefs`). Shapes report as unused_shape, stations as
+ * unused_station, stops as stop_without_stop_time, the rest as unused_row. Only stops and stations count
+ * (entrances, nodes and boarding areas belong to their station), and not a
+ * stop whose zone_id fare_rules uses. A feed's only agency stays: routes may
+ * leave agency_id blank. `cleanup.removes` is the rows of the entity's own
+ * file the delete takes: a shape's points, a service's calendar row.
+ */
+function* unusedRows(c: Sweep): Pass {
+  for (const target of UNUSED_TARGETS) {
+    const { table, field } = target;
+    const file = `${table}.txt`;
+    const used = usageRefs(target).map((ref) => c.values(ref.table, ref.field));
+    const isUsed = (id: string) => used.some((values) => values.has(id));
+    const report = (id: string, removes: number, code: IssueCode) => {
+      c.push(
+        'cleanup',
+        `${file} row '${id}' is not used by any other row`,
+        code,
+        file,
+        null,
+        {
+          file,
+          id,
+          field,
+          value: id,
+          cleanup: { after: '', removes },
+        }
+      );
+    };
+
+    if (table === 'shapes') {
+      for (const id of c.values('shapes', 'shape_id')) {
+        if (!isUsed(id)) {
+          report(id, c.s.shapeCoords(id).length / 2, 'unused_shape');
+        }
+      }
+    } else if (table === 'calendar') {
+      const inCalendar = c.values('calendar', 'service_id');
+      const ids = new Set([
+        ...inCalendar,
+        ...c.values('calendar_dates', 'service_id'),
+      ]);
+      for (const id of ids) {
+        if (!isUsed(id)) {
+          report(id, inCalendar.has(id) ? 1 : 0, 'unused_row');
+        }
+      }
+    } else if (table === 'stops') {
+      const fareZones = new Set([
+        ...c.values('fare_rules', 'origin_id'),
+        ...c.values('fare_rules', 'destination_id'),
+        ...c.values('fare_rules', 'contains_id'),
+      ]);
+      for (const stop of allRows(c.s, 'stops')) {
+        const id = stop.stop_id ?? '';
+        const locType = (stop.location_type ?? '').trim() || '0';
+        if (
+          id === '' ||
+          (locType !== '0' && locType !== '1') ||
+          fareZones.has(stop.zone_id ?? '') ||
+          isUsed(id)
+        ) {
+          continue;
+        }
+        report(
+          id,
+          1,
+          locType === '1' ? 'unused_station' : 'stop_without_stop_time'
+        );
+      }
+    } else {
+      const rows = allRows(c.s, table);
+      if (table === 'agency' && rows.length <= 1) {
+        yield;
+        continue;
+      }
+      for (const row of rows) {
+        const id = row[field] ?? '';
+        if (id !== '' && !isUsed(id)) {
+          report(id, 1, 'unused_row');
+        }
+      }
+    }
+    yield;
+  }
+}
+
+/**
+ * redundant_exception: per service with a calendar row, the calendar_dates
+ * rows that only repeat it (`isRedundantException`). `value` lists their
+ * dates; `cleanup.removes` counts them. Services without a calendar row are
+ * left alone: their calendar_dates are all they have.
+ */
+function* redundantExceptions(c: Sweep): Pass {
   const calendarRows = new Map<string, Row>();
   for (const row of allRows(c.s, 'calendar')) {
     calendarRows.set(row.service_id ?? '', row);
   }
-  const before = new Map<string, number>();
-  const after = new Map<string, number>();
+  if (calendarRows.size === 0) {
+    return;
+  }
+  const dates = new Map<string, string[]>();
   yield* eachRow(c.s, 'calendar_dates', (row) => {
-    const date = (row.date ?? '').trim();
     const sid = row.service_id ?? '';
-    if (date === '' || sid === '') {
-      return;
-    }
-    if (start && date < start) {
-      before.set(sid, (before.get(sid) ?? 0) + 1);
-    }
-    if (end && date > end) {
-      after.set(sid, (after.get(sid) ?? 0) + 1);
+    const calendar = calendarRows.get(sid);
+    if (sid !== '' && calendar && isRedundantException(calendar, row)) {
+      dates.set(sid, [...(dates.get(sid) ?? []), (row.date ?? '').trim()]);
     }
   });
-
-  const report = (
-    code: string,
-    field: 'start_date' | 'end_date',
-    bound: string,
-    removed: Map<string, number>,
-    moves: (row: Row) => boolean
-  ) => {
-    const sids = new Set(removed.keys());
-    for (const [sid, row] of calendarRows) {
-      if (sid !== '' && moves(row)) {
-        sids.add(sid);
+  for (const sid of [...dates.keys()].sort()) {
+    const list = dates.get(sid)!.sort();
+    c.push(
+      'cleanup',
+      `Service '${sid}' has ${list.length} calendar_dates rows that repeat its calendar`,
+      'redundant_exception',
+      GTFS_TABLES.CALENDAR,
+      null,
+      {
+        file: GTFS_TABLES.CALENDAR,
+        id: sid,
+        field: 'service_id',
+        value: list.join(' '),
+        cleanup: { after: '', removes: list.length },
       }
-    }
-    for (const sid of [...sids].sort()) {
-      const row = calendarRows.get(sid);
-      const value = row?.[field] ?? '';
-      const removes = removed.get(sid) ?? 0;
-      c.push(
-        'cleanup',
-        `Service '${sid}' ${field} ${value || '(none)'}, feed ${field === 'start_date' ? 'starts' : 'ends'} ${bound}`,
-        code,
-        GTFS_TABLES.CALENDAR,
-        null,
-        {
-          file: GTFS_TABLES.CALENDAR,
-          id: sid,
-          field,
-          value,
-          cleanup: {
-            after: row && moves(row) ? bound : value,
-            ...(removes > 0 && { removes }),
-          },
-        }
-      );
-    }
-  };
-  if (start) {
-    report(
-      'SERVICE_STARTS_BEFORE_FEED',
-      'start_date',
-      start,
-      before,
-      (row) => (row.start_date ?? '') < start && (row.end_date ?? '') >= start
     );
   }
-  if (end) {
-    report(
-      'SERVICE_ENDS_BEFORE_FEED',
-      'end_date',
-      end,
-      after,
-      (row) => (row.end_date ?? '') < end
+}
+
+/**
+ * service_window_outside_feed_period: feed_start_date after the first date of the
+ * service window, or feed_end_date before its last (`widenServiceWindow`). The
+ * cleanup widens the date to the window's edge. A blank date covers any
+ * window, and one that is not a date is left to the format check.
+ */
+function* feedInfoWindow(c: Sweep): Pass {
+  const rows = allRows(c.s, 'feed_info');
+  const dated = (field: string) =>
+    rows.find((row) => (row[field] ?? '').trim() !== '');
+  const startRow = dated('feed_start_date');
+  const endRow = dated('feed_end_date');
+  if (!startRow && !endRow) {
+    return;
+  }
+  const window: ServiceWindow = {};
+  for (const row of allRows(c.s, 'calendar')) {
+    widenServiceWindow(window, 'calendar', row);
+  }
+  yield* eachRow(c.s, 'calendar_dates', (row) =>
+    widenServiceWindow(window, 'calendar_dates', row)
+  );
+  const report = (
+    field: 'feed_start_date' | 'feed_end_date',
+    row: Row | undefined,
+    edge: string | undefined,
+    outside: (date: string) => boolean
+  ) => {
+    const value = (row?.[field] ?? '').trim();
+    if (!row || !edge || !isValidDate(value) || !outside(value)) {
+      return;
+    }
+    c.push(
+      'cleanup',
+      `feed_info ${field} ${value}, services run ${field === 'feed_start_date' ? 'from' : 'until'} ${edge}`,
+      'service_window_outside_feed_period',
+      GTFS_TABLES.FEED_INFO,
+      null,
+      {
+        file: GTFS_TABLES.FEED_INFO,
+        id: rowId('feed_info', row),
+        field,
+        value: row[field] ?? '',
+        cleanup: { after: edge },
+      }
+    );
+  };
+  report(
+    'feed_start_date',
+    startRow,
+    window.start,
+    (date) => date > window.start!
+  );
+  report('feed_end_date', endRow, window.end, (date) => date < window.end!);
+}
+
+/**
+ * One duplicate_shape or duplicate_service instance per set: the row kept, the
+ * ids merged into it (`cleanup.members`) and the rows the merge deletes.
+ */
+function pushDuplicateSet(
+  c: Sweep,
+  code: IssueCode,
+  file: string,
+  field: string,
+  set: DuplicateSet,
+  removes: number
+): void {
+  c.push(
+    'cleanup',
+    `${file} '${set.keep}' has ${set.members.length} identical copies: ${set.members.join(', ')}`,
+    code,
+    file,
+    null,
+    {
+      file,
+      id: set.keep,
+      field,
+      value: set.members.join(', '),
+      cleanup: { after: set.keep, removes, members: set.members },
+    }
+  );
+}
+
+/**
+ * duplicate_shape: shapes with the same points and shape_dist_traveled, in
+ * sequence order. Shapes are bucketed by point count and a hash, then
+ * compared exactly within a bucket.
+ */
+function* duplicateShapes(c: Sweep): Pass {
+  const s = c.s;
+  if (!c.has('shapes')) {
+    return;
+  }
+  const buckets = new Map<string, string[]>();
+  let points = 0;
+  for (const id of s.shapeIds()) {
+    const coords = s.shapeCoords(id);
+    const key = `${coords.length}:${hashNumbers(coords, s.shapeDists(id))}`;
+    const bucket = buckets.get(key);
+    if (bucket) {
+      bucket.push(id);
+    } else {
+      buckets.set(key, [id]);
+    }
+    points += coords.length / 2;
+    if (points >= CONFIG.VALIDATE_CHUNK_ROWS) {
+      points = 0;
+      yield;
+    }
+  }
+  const runs: string[][] = [];
+  for (const ids of buckets.values()) {
+    if (ids.length > 1) {
+      runs.push(
+        ...splitEqual(ids, (id) => [s.shapeCoords(id), s.shapeDists(id)])
+      );
+    }
+  }
+  for (const set of duplicateSets(runs)) {
+    const removes = set.members.reduce(
+      (sum, id) => sum + s.shapeCoords(id).length / 2,
+      0
+    );
+    pushDuplicateSet(c, 'duplicate_shape', SHAPES, 'shape_id', set, removes);
+  }
+}
+
+/**
+ * duplicate_service: services with the same calendar row (days and range, or
+ * none) and the same calendar_dates rows (`serviceSignature`), so they run on
+ * the same dates. `cleanup.removes` counts the merged services' calendar_dates
+ * rows.
+ */
+function* duplicateServices(c: Sweep): Pass {
+  const calendars = new Map<string, Row>();
+  for (const row of allRows(c.s, 'calendar')) {
+    calendars.set(row.service_id ?? '', row);
+  }
+  const dates = new Map<string, Row[]>();
+  yield* eachRow(c.s, 'calendar_dates', (row) => {
+    const sid = row.service_id ?? '';
+    const list = dates.get(sid);
+    if (list) {
+      list.push(row);
+    } else {
+      dates.set(sid, [row]);
+    }
+  });
+  const bySignature = new Map<string, string[]>();
+  for (const sid of new Set([...calendars.keys(), ...dates.keys()])) {
+    if (sid === '') {
+      continue;
+    }
+    const key = serviceSignature(calendars.get(sid), dates.get(sid) ?? []);
+    const ids = bySignature.get(key);
+    if (ids) {
+      ids.push(sid);
+    } else {
+      bySignature.set(key, [sid]);
+    }
+  }
+  for (const set of duplicateSets(bySignature.values())) {
+    const removes = set.members.reduce(
+      (sum, id) => sum + (dates.get(id)?.length ?? 0),
+      0
+    );
+    pushDuplicateSet(
+      c,
+      'duplicate_service',
+      GTFS_TABLES.CALENDAR,
+      'service_id',
+      set,
+      removes
+    );
+  }
+}
+
+/**
+ * duplicate_stop: stops with the same name, location_type, parent_station,
+ * platform_code, stop_code and level_id within
+ * `CONFIG.DUPLICATE_STOP_RADIUS_M` of the set's kept stop (`nearStopSets`).
+ */
+function* duplicateStops(c: Sweep): Pass {
+  const stops: Row[] = [];
+  yield* eachRow(c.s, GTFS_TABLES.STOPS, (row) => {
+    stops.push(row);
+  });
+  const radius = CONFIG.DUPLICATE_STOP_RADIUS_M;
+  for (const set of nearStopSets(stops, radius)) {
+    c.push(
+      'cleanup',
+      `stops.txt '${set.keep}' has ${set.members.length} stops with the same name within ${radius} m: ${set.members.join(', ')}`,
+      'duplicate_stop',
+      GTFS_TABLES.STOPS,
+      null,
+      {
+        file: GTFS_TABLES.STOPS,
+        id: set.keep,
+        field: 'stop_id',
+        value: set.members.join(', '),
+        cleanup: {
+          after: set.keep,
+          removes: set.members.length,
+          members: set.members,
+        },
+      }
     );
   }
 }
@@ -2067,9 +2692,10 @@ function* serviceBounds(c: Sweep): Pass {
 /** The whole sweep; yields the running pass's name at each chunk boundary. */
 function* sweep(
   s: FeedStore,
-  extensionColumns: Record<string, string[]>
+  extensionColumns: Record<string, string[]>,
+  shapeToleranceM: number
 ): Generator<string, ValidationResults, void> {
-  const c = new Sweep(s, extensionColumns);
+  const c = new Sweep(s, extensionColumns, shapeToleranceM);
   const timings: string[] = [];
   for (const [name, pass] of PASSES) {
     const t0 = performance.now();
@@ -2096,6 +2722,30 @@ function* sweep(
 }
 
 /**
+ * `results` with shape_simplifiable re-run at `shapeToleranceM`: the other
+ * passes do not read the tolerance. The new messages take the old ones' place
+ * in the cleanup list.
+ */
+function* resimplify(
+  results: ValidationResults,
+  s: FeedStore,
+  extensionColumns: Record<string, string[]>,
+  shapeToleranceM: number
+): Generator<string, ValidationResults, void> {
+  const c = new Sweep(s, extensionColumns, shapeToleranceM);
+  const g = shapeCleanup(c);
+  while (!g.next().done) {
+    yield 'shapeCleanup';
+  }
+  const at = results.cleanup.findIndex((m) => m.code === 'shape_simplifiable');
+  const cleanup = results.cleanup.filter(
+    (m) => m.code !== 'shape_simplifiable'
+  );
+  cleanup.splice(at === -1 ? cleanup.length : at, 0, ...c.cleanup);
+  return { ...results, cleanup };
+}
+
+/**
  * Runs sweeps step by step and keeps the last result. `revision` changes
  * with every store change; a step on a new store or revision drops the sweep
  * in progress and starts over.
@@ -2104,36 +2754,50 @@ export class FeedValidator {
   private job: {
     store: FeedStore;
     revision: number;
+    shapeToleranceM: number;
     gen: Generator<string, ValidationResults, void>;
     t0: number;
   } | null = null;
   private last: {
     store: FeedStore;
     revision: number;
+    shapeToleranceM: number;
     results: ValidationResults;
   } | null = null;
 
   step(
     store: FeedStore,
     revision: number,
-    extensionColumns: Record<string, string[]>
+    extensionColumns: Record<string, string[]>,
+    shapeToleranceM: number
   ): ValidateStep {
     const last = this.last;
-    if (last && last.store === store && last.revision === revision) {
+    const sameFeed =
+      last !== null && last.store === store && last.revision === revision;
+    if (sameFeed && last.shapeToleranceM === shapeToleranceM) {
       return { done: true, results: last.results };
     }
     if (
       !this.job ||
       this.job.store !== store ||
-      this.job.revision !== revision
+      this.job.revision !== revision ||
+      this.job.shapeToleranceM !== shapeToleranceM
     ) {
       if (this.job) {
         console.log('[FeedValidator] feed changed mid-sweep, restarting');
       }
+      if (sameFeed) {
+        console.log(
+          `[FeedValidator] shape tolerance ${last.shapeToleranceM} m -> ${shapeToleranceM} m, re-running shapeCleanup`
+        );
+      }
       this.job = {
         store,
         revision,
-        gen: sweep(store, extensionColumns),
+        shapeToleranceM,
+        gen: sameFeed
+          ? resimplify(last.results, store, extensionColumns, shapeToleranceM)
+          : sweep(store, extensionColumns, shapeToleranceM),
         t0: performance.now(),
       };
     }
@@ -2144,7 +2808,7 @@ export class FeedValidator {
         const r = job.gen.next();
         if (r.done) {
           this.job = null;
-          this.last = { store, revision, results: r.value };
+          this.last = { store, revision, shapeToleranceM, results: r.value };
           console.log(
             `[FeedValidator] swept in ${Math.round(performance.now() - job.t0)}ms: ${r.value.errors.length} errors, ${r.value.warnings.length} warnings`
           );

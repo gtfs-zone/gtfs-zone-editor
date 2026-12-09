@@ -31,6 +31,7 @@ import {
   LocationGroupViewController,
   LocationGroupViewDependencies,
 } from './location-group-view-controller';
+import { ShapeViewController } from './shape-view-controller';
 import {
   installInlineEditableFields,
   renderInlineEntityFields,
@@ -38,10 +39,10 @@ import {
 import { installStopAreasField } from '../utils/stop-areas-field';
 import { installGuideButtons } from 'gtfs-zone-web-common/ui/help-modal';
 import {
-  CLEANUP_KEYS,
   feedIssuesNeedRefresh,
   getFeedIssueGroups,
-  refreshFeedIssuesIfStale,
+  rowTitleIssueMarker,
+  waitForCurrentFeedIssues,
 } from './feed-issues';
 import { openCheck } from './check-modal';
 import { ListBoxSlots } from './list-box-slots';
@@ -73,10 +74,12 @@ import {
   setPickerTriggerContent,
 } from '../utils/picker-trigger';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
+import { renderMoreText } from 'gtfs-zone-web-common/ui/more-list';
 import {
   getCurrentPageState,
   navigateToHome,
   navigateToLocationGroup,
+  navigateToShape,
   navigateToZone,
 } from './navigation-actions';
 import type { EditorFeed, FeedRow } from '../feed/editor-feed';
@@ -109,10 +112,11 @@ import {
 import { formatGtfsDateRange, todayGtfsDate } from '../utils/gtfs-date';
 import { CONFIG } from '../config';
 import { normalizeAgencyId } from '../utils/agency-helpers';
-import { feedBounds } from '../utils/feed-bounds';
 import {
   renderAgencyReference,
+  renderShapeReference,
   AGENCY_REF_ROW,
+  SHAPE_REF_ROW,
   PATHWAY_REF_ROW,
   ENTITY_REF_BTN,
   TIMETABLE_REF_ROW,
@@ -164,6 +168,7 @@ export interface ContentRendererDependencies {
     highlightPathway: (pathway_id: string) => void;
     highlightZone: (location_id: string) => void;
     highlightLocationGroup: (location_group_id: string) => void;
+    highlightShape: (shape_id: string) => void;
     hoverStop: (stop_id: string | null) => void;
     hoverTransfer: (
       edge: { from_stop_id: string; to_stop_id: string } | null
@@ -200,6 +205,7 @@ export class PageContentRenderer {
   private pathwayViewController: PathwayViewController;
   private zoneViewController: ZoneViewController;
   private locationGroupViewController: LocationGroupViewController;
+  private shapeViewController: ShapeViewController;
 
   // Time the last focusMap took, folded into the renderHome timing line.
   private lastMapFocusMs = 0;
@@ -265,6 +271,8 @@ export class PageContentRenderer {
     this.locationGroupViewController = new LocationGroupViewController(
       locationGroupViewDependencies
     );
+
+    this.shapeViewController = new ShapeViewController({ feed });
 
     // Initialize AgencyViewController with current dependencies
     const agencyViewDependencies: AgencyViewDependencies = {
@@ -348,6 +356,9 @@ export class PageContentRenderer {
       case 'location_group':
         map.highlightLocationGroup(pageState.location_group_id);
         break;
+      case 'shape':
+        map.highlightShape(pageState.shape_id);
+        break;
       default:
         // home and service: no single object to focus, frame the whole feed
         map.focusFeed();
@@ -392,6 +403,10 @@ export class PageContentRenderer {
           return await this.renderZone(pageState.location_id);
         case 'location_group':
           return await this.renderLocationGroup(pageState.location_group_id);
+        case 'shape':
+          return await this.shapeViewController.renderShapeView(
+            pageState.shape_id
+          );
         default:
           // TypeScript should prevent this, but fallback to home
           return await this.renderHome();
@@ -467,13 +482,6 @@ export class PageContentRenderer {
     const tServices = performance.now();
     const tripCounts = await loadTripCounts(feed);
     const tTripCounts = performance.now();
-    const bounds = feedBounds(feed);
-    const bulkTrimTitle = bounds.start
-      ? t('page.trimAllTitle', { date: bounds.start })
-      : t('page.noFeedStart');
-    const bulkExtendTitle = bounds.end
-      ? t('page.extendAllTitle', { date: bounds.end })
-      : t('page.noFeedEnd');
 
     // Routes without agency_id belong to the agency when there is only one
     const routeCounts = new Map<string, number>();
@@ -506,6 +514,33 @@ export class PageContentRenderer {
           const agency_id = row.dataset.agencyId;
           if (agency_id !== undefined) {
             this.dependencies.onAgencyClick(agency_id);
+          }
+        },
+      }
+    );
+
+    // shapes.txt is not mirrored: ids and counts come from the worker.
+    const shapeSummary = await feed.shapeSummary();
+    const shapeIds = Object.keys(shapeSummary).sort((a, b) =>
+      a.localeCompare(b)
+    );
+    const tShapes = performance.now();
+    const shapesBox = this.listBoxes.slot(
+      'home-shapes',
+      {
+        name: 'home shapes',
+        items: shapeIds,
+        row: (shape_id) =>
+          `<li>${renderShapeReference(shape_id, shapeSummary[shape_id])}</li>`,
+        searchText: (shape_id) => shape_id,
+        empty: t('shapes.none'),
+      },
+      {
+        selector: `.${SHAPE_REF_ROW}`,
+        onClick: (row) => {
+          const shape_id = row.dataset.shapeId;
+          if (shape_id !== undefined) {
+            void navigateToShape(shape_id);
           }
         },
       }
@@ -569,20 +604,6 @@ export class PageContentRenderer {
             <div class="flex items-center gap-2">
               <button
                 type="button"
-                class="btn btn-xs btn-outline"
-                id="bulk-trim-all-btn"
-                title="${escapeHtml(bulkTrimTitle)}"
-                ${bounds.start ? '' : 'disabled'}
-              >${t('page.trimAll')}</button>
-              <button
-                type="button"
-                class="btn btn-xs btn-outline"
-                id="bulk-extend-all-btn"
-                title="${escapeHtml(bulkExtendTitle)}"
-                ${bounds.end ? '' : 'disabled'}
-              >${t('page.extendAll')}</button>
-              <button
-                type="button"
                 class="btn btn-sm btn-primary"
                 data-entity-create="service"
               >${t('page.newService')}</button>
@@ -605,6 +626,19 @@ export class PageContentRenderer {
           }
         </div>
 
+        ${
+          shapeIds.length === 0
+            ? ''
+            : `<div class="space-y-4">
+                <h2 class="text-lg font-semibold">${t('page.shapes')}</h2>
+                <div class="card bg-base-100 shadow-lg">
+                  <div class="card-body p-4">
+                    ${shapesBox}
+                  </div>
+                </div>
+              </div>`
+        }
+
       </div>
     `;
 
@@ -613,10 +647,12 @@ export class PageContentRenderer {
         `meta=${Math.round(tMeta - t0)}ms ` +
         `services=${Math.round(tServices - tMeta)}ms ` +
         `tripCounts=${Math.round(tTripCounts - tServices)}ms ` +
+        `shapes=${Math.round(tShapes - tTripCounts)}ms ` +
         `timeline=${Math.round(tTimeline - tTimelineStart)}ms ` +
         `mapFocus=${Math.round(this.lastMapFocusMs)}ms ` +
         `total=${Math.round(performance.now() - t0)}ms ` +
         `services=${serviceCount} agencies=${agencies.length} ` +
+        `shapes=${shapeIds.length} ` +
         `issues=${issuesPending ? 'pending' : 'current'} ` +
         `html=${Math.round(html.length / 1024)}kb`
     );
@@ -664,10 +700,7 @@ export class PageContentRenderer {
   private async fillHomeIssues(slot: HTMLElement): Promise<void> {
     const feedIsEmpty = slot.dataset.pending === 'empty';
     try {
-      // A pass discarded because the feed moved on leaves the issues stale.
-      do {
-        await refreshFeedIssuesIfStale();
-      } while (slot.isConnected && feedIssuesNeedRefresh());
+      await waitForCurrentFeedIssues(() => slot.isConnected);
     } catch (error) {
       console.error('[PageContentRenderer] home issues failed:', error);
       if (slot.isConnected) {
@@ -825,7 +858,10 @@ export class PageContentRenderer {
 
     return `
       <div class="space-y-4">
-        <h2 class="text-lg font-semibold">${t('page.feedInfo')}</h2>
+        <div class="flex items-center gap-1">
+          <h2 class="text-lg font-semibold">${t('page.feedInfo')}</h2>
+          ${rowTitleIssueMarker(GTFS_TABLES.FEED_INFO, 'feed_info').marker}
+        </div>
         <div class="card bg-base-100 shadow-lg">
           <div class="card-body p-4">
             <div class="max-w-md">
@@ -899,7 +935,10 @@ export class PageContentRenderer {
     const routePropertiesHTML = `
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-2 min-w-0">
-          <h2 class="text-lg font-semibold truncate">${renderCardLabel(getRouteDisplay(routeData))}</h2>
+          <div class="flex items-center gap-1 min-w-0">
+            <h2 class="text-lg font-semibold truncate">${renderCardLabel(getRouteDisplay(routeData))}</h2>
+            ${rowTitleIssueMarker(GTFS_TABLES.ROUTES, route_id).marker}
+          </div>
           <div class="flex items-center gap-2 shrink-0">
             <button class="btn btn-sm btn-outline open-timetable-btn" data-route-id="${route_id}" data-service-id="${escapeHtml(timetableServiceId ?? '')}" title="${t('page.timetable')}"${timetableServiceId ? '' : ' disabled'}>${renderNavIcon('timetable', { sizeClass: 'h-4 w-4' })}</button>
             <button class="btn btn-sm btn-error btn-outline delete-route-btn" data-route-id="${route_id}" title="${t('common.delete')}">${renderTrashIcon()}</button>
@@ -985,11 +1024,70 @@ export class PageContentRenderer {
     // few timetables run are visible from the route page.
     const diagramHTML = await renderRouteDiagram(feed, routeData);
 
+    // Shapes this route's trips use, with this route's trip count per shape.
+    const routeShapeTrips = new Map<string, number>();
+    for (const trip of trips) {
+      if (trip.shape_id) {
+        routeShapeTrips.set(
+          trip.shape_id,
+          (routeShapeTrips.get(trip.shape_id) ?? 0) + 1
+        );
+      }
+    }
+    const shapeSummary =
+      routeShapeTrips.size === 0 ? {} : await feed.shapeSummary();
+    const missingShapes = [...routeShapeTrips.keys()].filter(
+      (id) => !shapeSummary[id]
+    );
+    if (missingShapes.length > 0) {
+      console.warn(
+        `[PageContentRenderer] route ${route_id}: trips name shapes missing from shapes.txt: ${missingShapes.join(', ')}`
+      );
+    }
+    const routeShapeIds = [...routeShapeTrips.keys()]
+      .filter((id) => shapeSummary[id])
+      .sort((a, b) => a.localeCompare(b));
+    const shapesBox = this.listBoxes.slot(
+      'route-shapes',
+      {
+        name: 'route shapes',
+        items: routeShapeIds,
+        row: (shape_id) =>
+          `<li>${renderShapeReference(shape_id, {
+            points: shapeSummary[shape_id].points,
+            trips: routeShapeTrips.get(shape_id) ?? 0,
+          })}</li>`,
+        searchText: (shape_id) => shape_id,
+        empty: t('shapes.none'),
+      },
+      {
+        selector: `.${SHAPE_REF_ROW}`,
+        onClick: (row) => {
+          const shape_id = row.dataset.shapeId;
+          if (shape_id !== undefined) {
+            void navigateToShape(shape_id);
+          }
+        },
+      }
+    );
+    const shapesHTML =
+      routeShapeIds.length === 0
+        ? ''
+        : `<div class="space-y-4">
+            <h2 class="text-lg font-semibold">${t('page.shapes')}</h2>
+            <div class="card bg-base-100 shadow-lg">
+              <div class="card-body p-4">
+                ${shapesBox}
+              </div>
+            </div>
+          </div>`;
+
     return `
       <div class="p-4 space-y-4">
         ${routePropertiesHTML}
         ${servicesListHTML}
         ${diagramHTML}
+        ${shapesHTML}
       </div>
     `;
   }
@@ -1314,6 +1412,7 @@ export class PageContentRenderer {
     // Add zone and location group event listeners
     this.zoneViewController.addEventListeners(container);
     this.locationGroupViewController.addEventListeners(container);
+    this.shapeViewController.addEventListeners(container);
 
     // Add AgencyViewController event listeners
     // It will only attach to agency fields (data-table="agency.txt")
@@ -1322,18 +1421,6 @@ export class PageContentRenderer {
     // Add ServiceViewController event listeners
     // It will only attach to service-related elements
     this.serviceViewController.addEventListeners(container);
-
-    // Bulk trim/extend all services to feed_info bounds
-    container
-      .querySelector('#bulk-trim-all-btn')
-      ?.addEventListener('click', () => {
-        openCheck(CLEANUP_KEYS.trimServices);
-      });
-    container
-      .querySelector('#bulk-extend-all-btn')
-      ?.addEventListener('click', () => {
-        openCheck(CLEANUP_KEYS.extendServices);
-      });
 
     // Add entity creation event listeners
     this.addEntityCreationListeners(container);
@@ -1900,11 +1987,16 @@ export class PageContentRenderer {
     }
 
     const tripIds = [...new Set(stopTimes.map((st) => st.trip_id as string))];
-    const tripSummary =
-      tripIds.slice(0, 5).join(', ') +
-      (tripIds.length > 5
-        ? t('delete.andMore', { count: tripIds.length - 5 })
-        : '');
+    const tripSummary = renderMoreText(
+      escapeHtml(tripIds.slice(0, 5).join(', ')),
+      escapeHtml(
+        tripIds
+          .slice(5)
+          .map((id) => `, ${id}`)
+          .join('')
+      ),
+      tripIds.length - 5
+    );
     await showModal({
       title: t('page.stopHasVisits'),
       body: `<p>${t('page.stopReferenced', {
@@ -2002,11 +2094,16 @@ export class PageContentRenderer {
     }
 
     const tripIds = [...new Set(stopTimes.map((st) => st.trip_id as string))];
-    const tripSummary =
-      tripIds.slice(0, 5).join(', ') +
-      (tripIds.length > 5
-        ? t('delete.andMore', { count: tripIds.length - 5 })
-        : '');
+    const tripSummary = renderMoreText(
+      escapeHtml(tripIds.slice(0, 5).join(', ')),
+      escapeHtml(
+        tripIds
+          .slice(5)
+          .map((id) => `, ${id}`)
+          .join('')
+      ),
+      tripIds.length - 5
+    );
     await showModal({
       title: t('page.zoneHasPickups'),
       body: `<p>${t('page.zoneReferenced', {

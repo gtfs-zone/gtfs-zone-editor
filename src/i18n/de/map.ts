@@ -72,4 +72,6 @@ export const map: Translation<typeof en> = {
   'search.agencies': 'Verkehrsunternehmen',
   'search.zones': 'Zonen',
   'search.locationGroups': 'Ortsgruppen',
+  'search.shapes': 'Linienverläufe',
+  'search.shapeTerms': 'linienverlauf verlauf form shape',
 };

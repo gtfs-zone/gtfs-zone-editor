@@ -90,7 +90,6 @@ export const timetable: Translation<typeof en> = {
   'tt.addFieldTitle': 'Weiteres Feld aus {file} anzeigen',
   'tt.addFieldText':
     'Wählt ein Feld, das als Unterzeile in jeder Zelle dieser Tabelle erscheint. Es wird erst in den Feed geschrieben, wenn ein Wert eingegeben wird, und verschwindet beim Verlassen des Fahrplans.',
-  'tt.noRecord': 'Es gibt keinen Datensatz mit {field} {value}',
   'tt.earlierThanPrevious': 'Früher als die vorherige Haltestelle ({time})',
   'tt.noStopTimeYet': 'noch keine stop_time bei dieser Fahrt',
   'tt.moreFields':

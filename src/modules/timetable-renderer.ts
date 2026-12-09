@@ -53,7 +53,7 @@ import {
   TIMETABLE_SERVICE_PICKER,
   TIMETABLE_VIEW_MODE,
 } from './timetable-selectors';
-import { formatIssueValue, isDanglingReference } from './feed-issues';
+import { fieldIssueMarker } from './feed-issues';
 import {
   renderTrashIcon,
   renderRouteWaypointsIcon,
@@ -77,48 +77,7 @@ import { RouteSequence } from 'gtfs-zone-web-common/gtfs/route-sequence';
 import { RouteGraph } from 'gtfs-zone-web-common/gtfs/route-graph';
 import type { StopTimeRef } from 'gtfs-zone-web-common/gtfs/types';
 import { t } from '../i18n/messages';
-
-function getBrouterProfile(routeType: string | number): string {
-  const t = Number(routeType);
-  if ([0, 1, 2, 12].includes(t)) {
-    return 'rail';
-  }
-  if (t === 4) {
-    return 'river';
-  }
-  return 'car-fast';
-}
-
-function buildBrouterUrl(
-  stops: Stops[],
-  routeType: string | number
-): string | null {
-  // Flex rows contribute a synthetic stop with no coordinates (and are not in
-  // trip.stopTimes at all), so they drop out here and never become waypoints.
-  const geocoded = stops.filter(
-    (s) =>
-      s.stop_lat !== null &&
-      s.stop_lat !== undefined &&
-      s.stop_lon !== null &&
-      s.stop_lon !== undefined
-  );
-  if (geocoded.length < 2) {
-    return null;
-  }
-
-  const lats = geocoded.map((s) => parseFloat(s.stop_lat as string));
-  const lons = geocoded.map((s) => parseFloat(s.stop_lon as string));
-  const centerLat = (lats.reduce((a, b) => a + b, 0) / lats.length).toFixed(4);
-  const centerLon = (lons.reduce((a, b) => a + b, 0) / lons.length).toFixed(4);
-  const lonlats = geocoded
-    .map(
-      (s) =>
-        `${parseFloat(s.stop_lon as string).toFixed(6)},${parseFloat(s.stop_lat as string).toFixed(6)}`
-    )
-    .join(';');
-  const profile = getBrouterProfile(routeType);
-  return `https://brouter.de/brouter-web/#map=12/${centerLat}/${centerLon}/standard&lonlats=${lonlats}&profile=${profile}`;
-}
+import { buildBrouterUrl } from '../utils/brouter';
 
 /** Width of one trip column, and of the field-label sub-column, in rem. */
 const TRIP_COLUMN_REM = 11;
@@ -844,21 +803,22 @@ export class TimetableRenderer {
       display = value;
     }
 
-    // A reference no record matches reads as an error. It stays clickable, so
-    // the picker (which offers the current value back) can repoint it.
-    const dangling = isDanglingReference('trips.txt', config.field, value);
-    const danglingAttrs = dangling
-      ? ` title="${escapeHtml(`No record with ${config.field} ${formatIssueValue(value)} exists`)}"`
+    // A value the last validation pass raised an issue on reads in the issue's
+    // colour, with a marker beside it that opens Check. It stays clickable, so
+    // a dangling reference can be repointed from the picker.
+    const issues = fieldIssueMarker('trips.txt', trip_id, config.field);
+    const issueAttrs = issues.marker
+      ? ` title="${escapeHtml(issues.titles.join('\n'))}"`
       : '';
 
-    const attrs = `${danglingAttrs}
+    const attrs = `${issueAttrs}
           data-trip-id="${trip_id}"
           data-field="${config.field}"
           data-table="trips.txt"
           data-field-kind="${fieldKind}"
           data-value="${escapeHtml(value)}"`;
     const content = escapeHtml(display) || '-';
-    const errorClass = dangling ? ' text-error font-semibold' : '';
+    const errorClass = issues.textClass ? ` ${issues.textClass}` : '';
 
     // shape_id is the one trip property picked from a modal, so it is the one
     // that wears the chevron; the rest open an inline input or menu.
@@ -873,7 +833,7 @@ export class TimetableRenderer {
 
     return `
       <td class="text-center p-2">
-        ${span}
+        ${issues.marker ? `<span class="inline-flex max-w-full items-center gap-1">${span}${issues.marker}</span>` : span}
       </td>
     `;
   }

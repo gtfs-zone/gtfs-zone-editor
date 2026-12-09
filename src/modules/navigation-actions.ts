@@ -155,6 +155,15 @@ export async function navigateToLocationGroup(
 }
 
 /**
+ * Navigate to shape details page
+ * @param shape_id - The shape ID to display
+ */
+export async function navigateToShape(shape_id: string): Promise<void> {
+  const pageState: PageState = { type: 'shape', shape_id };
+  await getPageStateManager().navigateTo(pageState);
+}
+
+/**
  * Get the current page state
  */
 export function getCurrentPageState(): PageState {

@@ -30,7 +30,6 @@ export const common = {
   'entity.zone': 'Zone',
   'common.noneOption': '- none -',
   'delete.cascade': '{label} + {parts}',
-  'delete.andMore': ' … and {count} more',
   'delete.route': 'Delete route',
   'delete.service': 'Delete service',
   'delete.agency': 'Delete agency',

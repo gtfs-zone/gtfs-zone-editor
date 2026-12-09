@@ -84,6 +84,25 @@ export const fields: Translation<typeof en> = {
   'fix.skippedConflict':
     "{count} lignes ignorées dont l'identifiant nettoyé est déjà pris",
   'fix.skippedMissing': "{count} lignes qui n'existent plus ignorées",
+  'fix.deleteUnusedLabel': 'Supprimer {count} lignes inutilisées de {file}',
+  'fix.deletedUnused_one': '{count} ligne supprimée',
+  'fix.deletedUnused_other': '{count} lignes supprimées',
+  'fix.removedAttached': '{count} lignes liées supprimées avec elles',
+  'fix.deleteRedundantLabel':
+    'Supprimer {exceptions} qui répètent le calendrier de {services}',
+  'fix.deletedRedundant': 'Supprimé : {exceptions} de {services}',
+  'fix.widenFeedDatesLabel': 'Élargir {field} à la période de service',
+  'fix.mergeLabel': 'Fusionner {count} identifiants en double de {file}',
+  'fix.merged_one': '{count} copie fusionnée',
+  'fix.merged_other': '{count} copies fusionnées',
+  'fix.repointed_one': "{count} ligne pointe vers l'identifiant gardé",
+  'fix.repointed_other': '{count} lignes pointent vers les identifiants gardés',
+  'fix.skippedChanged': '{count} modifiées depuis la vérification ignorées',
+  'fix.textColorLabel': 'Définir la couleur du texte de {count} lignes',
+  'fix.written_one': '{count} valeur modifiée',
+  'fix.written_other': '{count} valeurs modifiées',
+  'fix.skippedStale':
+    '{count} valeurs modifiées depuis la vérification ignorées',
   'bounds.trimLabel': 'Raccourcir {services} au début du flux',
   'bounds.extendLabel': "Prolonger {services} jusqu'à la fin du flux",
   'bounds.trimRemoveLabel':

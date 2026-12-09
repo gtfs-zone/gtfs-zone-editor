@@ -71,6 +71,11 @@ export const load: Translation<typeof en> = {
   'export.noData':
     'Keine GTFS-Daten zum Exportieren. Bitte fügen Sie zuerst Daten hinzu.',
   'export.preparing': 'GTFS-Export wird vorbereitet...',
+  'export.checking': 'Feed wird geprüft...',
+  'export.errorsTitle_one': 'Der Feed hat {count} Fehler',
+  'export.errorsTitle_other': 'Der Feed hat {count} Fehler',
+  'export.errorsBody':
+    'Nutzer können einen Feed mit Fehlern ablehnen. Öffnen Sie ein Problem, um seine Zeilen zu sehen und zu beheben, oder exportieren Sie ihn unverändert.',
   'export.done': 'GTFS-Daten erfolgreich exportiert!',
   'export.writing': '{file} wird geschrieben...',
   'export.cancelled': 'Export abgebrochen.',

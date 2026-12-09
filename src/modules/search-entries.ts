@@ -41,21 +41,22 @@ interface GroupEntries {
   agencies: Entries;
   zones: Entries;
   locationGroups: Entries;
+  shapes: Entries;
 }
 
 let memo: {
   generation: number;
   version: number;
-  entries: GroupEntries;
+  entries: Promise<GroupEntries>;
 } | null = null;
 
 /**
  * The feed's search groups. Entry arrays are built once per feed generation
  * and version, so the controller's haystack cache hits on every keystroke.
  */
-export function buildSearchGroups(
+export async function buildSearchGroups(
   feed: EditorFeed
-): SearchGroup<SearchPayload>[] {
+): Promise<SearchGroup<SearchPayload>[]> {
   if (!feed.isOpen) {
     return [];
   }
@@ -63,23 +64,34 @@ export function buildSearchGroups(
     memo?.generation !== feed.feedGeneration ||
     memo.version !== feed.version
   ) {
+    const entries = buildEntries(feed);
     memo = {
       generation: feed.feedGeneration,
       version: feed.version,
-      entries: buildEntries(feed),
+      entries,
     };
+    // A failed build is not kept, so the next query retries it.
+    entries.catch(() => {
+      if (memo?.entries === entries) {
+        memo = null;
+      }
+    });
   }
-  const { stops, routes, agencies, zones, locationGroups } = memo.entries;
+  const { stops, routes, agencies, zones, locationGroups, shapes } =
+    await memo.entries;
   return [
     { label: t('search.stops'), entries: stops },
     { label: t('search.routes'), entries: routes },
     { label: t('search.agencies'), entries: agencies },
     { label: t('search.zones'), entries: zones },
     { label: t('search.locationGroups'), entries: locationGroups },
+    { label: t('search.shapes'), entries: shapes },
   ];
 }
 
-function buildEntries(feed: EditorFeed): GroupEntries {
+async function buildEntries(feed: EditorFeed): Promise<GroupEntries> {
+  // shapes.txt is not mirrored: its ids come from the worker.
+  const shapeSummary = await feed.shapeSummary();
   const table = (name: string): readonly FeedRow[] =>
     feed.table(name.replace(/\.txt$/, ''));
   const entries: GroupEntries = {
@@ -88,6 +100,7 @@ function buildEntries(feed: EditorFeed): GroupEntries {
     agencies: [],
     zones: [],
     locationGroups: [],
+    shapes: [],
   };
 
   for (const stop of table(GTFS_TABLES.STOPS)) {
@@ -173,6 +186,16 @@ function buildEntries(feed: EditorFeed): GroupEntries {
       primary: name || location_group_id,
       secondary: location_group_id,
       haystack: haystack(name, location_group_id, t('search.groupTerms')),
+    });
+  }
+
+  for (const [shape_id, summary] of Object.entries(shapeSummary)) {
+    entries.shapes.push({
+      payload: { kind: 'entity', state: { type: 'shape', shape_id } },
+      icon: neutralMarker(),
+      primary: shape_id,
+      secondary: t('shapes.pts', { count: summary.points }),
+      haystack: haystack(shape_id, t('search.shapeTerms')),
     });
   }
 

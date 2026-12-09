@@ -398,6 +398,90 @@ function shapeDetails(
   return out;
 }
 
+/** The routes and stops of the trips using one shape, for its page's map. */
+export interface ShapeStops {
+  route_ids: string[];
+  /** Distinct stop_ids over every trip's stops, in first-seen order. */
+  stop_ids: string[];
+}
+
+/** Routes and stops of the trips using `shapeId`; trips sharing a stop list are read once. */
+function shapeStops(s: FeedStore, shapeId: string): ShapeStops {
+  const routes = new Set<string>();
+  const stops = new Set<string>();
+  if (!s.hasTable('trips')) {
+    return { route_ids: [], stop_ids: [] };
+  }
+  const lists = new Set<string>();
+  const withTimes = s.hasTable('stop_times');
+  for (const { row } of s.find('trips', 'shape_id', shapeId)) {
+    const trip = row.trip_id ?? '';
+    routes.add(row.route_id ?? '');
+    if (!withTimes) {
+      continue;
+    }
+    const key = s.stopListKey(trip);
+    if (key === null || lists.has(key)) {
+      continue;
+    }
+    lists.add(key);
+    for (const stop of s.tripStops(trip)) {
+      if (stop.stop_id) {
+        stops.add(stop.stop_id);
+      }
+    }
+  }
+  routes.delete('');
+  return { route_ids: [...routes], stop_ids: [...stops] };
+}
+
+/** A trips.txt row's fields the shape page lists. */
+export interface ShapeTrip {
+  trip_id: string;
+  route_id: string;
+  service_id: string;
+  direction_id: string;
+  trip_headsign: string;
+}
+
+/** Trips of one shape sharing a stop list. */
+export interface ShapeSequence {
+  /** The stop list in order; empty for trips without stop_times. */
+  stop_ids: string[];
+  trips: ShapeTrip[];
+}
+
+/** The trips using `shapeId`, grouped by stop list, most trips first. */
+function shapeSequences(s: FeedStore, shapeId: string): ShapeSequence[] {
+  if (!s.hasTable('trips')) {
+    return [];
+  }
+  const withTimes = s.hasTable('stop_times');
+  const groups = new Map<string, ShapeSequence>();
+  for (const { row } of s.find('trips', 'shape_id', shapeId)) {
+    const trip_id = row.trip_id ?? '';
+    const key = withTimes ? s.stopListKey(trip_id) : null;
+    const groupKey = key ?? '';
+    let group = groups.get(groupKey);
+    if (!group) {
+      group = {
+        stop_ids:
+          key === null ? [] : s.tripStops(trip_id).map((t) => t.stop_id),
+        trips: [],
+      };
+      groups.set(groupKey, group);
+    }
+    group.trips.push({
+      trip_id,
+      route_id: row.route_id ?? '',
+      service_id: row.service_id ?? '',
+      direction_id: row.direction_id ?? '',
+      trip_headsign: row.trip_headsign ?? '',
+    });
+  }
+  return [...groups.values()].sort((a, b) => b.trips.length - a.trips.length);
+}
+
 /** How far `recover` brought the store towards the stored version. */
 /** A non-table entry parsed as CSV, for a read-only view. */
 export interface FileTable {
@@ -1054,6 +1138,14 @@ export function feedWorkerApi(ctx: StoreContext) {
     shapeDetails: (ids: string[]): Record<string, ShapeDetail> =>
       shapeDetails(ctx.store(), ids),
 
+    /** Routes and stops of the trips using one shape. */
+    shapeStops: (shapeId: string): ShapeStops =>
+      shapeStops(ctx.store(), shapeId),
+
+    /** Trips of one shape grouped by stop list. */
+    shapeSequences: (shapeId: string): ShapeSequence[] =>
+      shapeSequences(ctx.store(), shapeId),
+
     /** Re-index the map's route lines; returns each route's bounds. */
     mapRoutes: (): MapRoutesBuilt => mapTiles.buildRoutes(ctx.store()),
 
@@ -1143,8 +1235,13 @@ export function feedWorkerApi(ctx: StoreContext) {
      * Run the feed validation for one short step. Call until `done`; other
      * calls run between steps, and a store change restarts the sweep.
      */
-    validateStep: (): ValidateStep =>
-      validator.step(ctx.store(), revision, requireState().extensionColumns),
+    validateStep: (shapeToleranceM: number): ValidateStep =>
+      validator.step(
+        ctx.store(),
+        revision,
+        requireState().extensionColumns,
+        shapeToleranceM
+      ),
 
     /**
      * Run the zip export for one short step. Call until `done`; other calls

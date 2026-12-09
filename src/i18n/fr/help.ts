@@ -69,6 +69,17 @@ export const help: Translation<typeof en> = {
     "Importez ce fichier GPX ici, dans le gestionnaire de tracés. Le même bouton accepte aussi un flux GTFS, pour copier un tracé d'un flux existant.",
   'help.shapes.link': 'Associer le tracé',
   'help.shapes.linkText': 'Associez le tracé importé à vos voyages.',
+  'help.shapes.editLede':
+    'Pour retracer un tracé existant, ouvrez sa page de tracé.',
+  'help.shapes.find': 'Trouver le tracé',
+  'help.shapes.findText':
+    'Tous les tracés sont listés sur la page du flux, et chaque page de ligne liste les tracés utilisés par ses voyages. La recherche les trouve aussi par identifiant.',
+  'help.shapes.sequences': "Choisir une séquence d'arrêts",
+  'help.shapes.sequencesText':
+    'La page du tracé regroupe ses voyages selon les arrêts desservis. Cliquez sur « Modifier dans BRouter » sur un groupe pour relier ces arrêts, puis exportez le chemin en GPX.',
+  'help.shapes.replace': 'Remplacer depuis un GPX',
+  'help.shapes.replaceText':
+    "De retour sur la page du tracé, « Remplacer depuis un GPX » insère les nouveaux points. Tous les voyages qui utilisent ce tracé suivent la nouvelle ligne, et Annuler rétablit l'ancienne.",
   'help.fares.label': 'Tarifs',
   'help.fares.title': 'Décrire les tarifs dans votre flux GTFS',
   'help.fares.lede':

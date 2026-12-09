@@ -72,4 +72,6 @@ export const map: Translation<typeof en> = {
   'search.agencies': 'Agences',
   'search.zones': 'Zones',
   'search.locationGroups': "Groupes d'emplacements",
+  'search.shapes': 'Tracés',
+  'search.shapeTerms': 'tracé forme shape',
 };

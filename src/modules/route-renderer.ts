@@ -367,6 +367,24 @@ export class RouteRenderer {
     this.applySpotlight(route_ids);
   }
 
+  /**
+   * Dim every route line and hide every label and arrow, for a page that
+   * draws its own line on top. `clearHighlight` or a spotlight undoes it.
+   */
+  public dimAllRoutes(): void {
+    if (!this.map.getLayer(ROUTES_BACKGROUND_LAYER)) {
+      return;
+    }
+    this.applySpotlight(null);
+    for (const id of [ROUTES_BACKGROUND_LAYER, ROUTES_CASING_LAYER]) {
+      this.map.setPaintProperty(id, 'line-opacity', CONFIG.SPOTLIGHT_ROUTE_DIM);
+    }
+    if (this.map.getLayer(ROUTE_LABELS_LAYER)) {
+      this.map.setFilter(ROUTE_LABELS_LAYER, routeLabelFilter([]));
+    }
+    console.log('[RouteRenderer] Dimmed every route');
+  }
+
   public clearHighlight(): void {
     if (!this.initialized) {
       return;

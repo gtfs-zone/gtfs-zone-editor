@@ -21,8 +21,10 @@ import {
 } from '../utils/entity-display';
 import { renderEntityChip } from '../utils/entity-references';
 import { routeColor } from 'gtfs-zone-web-common/gtfs/route-colors';
-import { openTimetable } from './navigation-actions';
+import { navigateToShape, openTimetable } from './navigation-actions';
+import { pageStateHref } from './page-state-manager';
 import { formatDistance, simplifyShapeRows } from '../utils/shape-simplify';
+import { SIMPLIFY_LEVELS, shapeToleranceLevel } from '../utils/shape-tolerance';
 import { openCheck } from './check-modal';
 import { CLEANUP_KEYS } from './feed-issues';
 import { encodeGeojsonIoUrl } from '../utils/geojson-io';
@@ -51,16 +53,6 @@ import {
   mountLazyList,
   type LazyList,
 } from 'gtfs-zone-web-common/ui/lazy-list';
-
-/**
- * The stops of the simplify slider, in metres of allowed deviation. The
- * tolerance is a real distance: no dropped point ends up further than this
- * from the simplified line, so the stops are labelled with the distance
- * itself rather than with a vibe. 5 m is the default: it strips the dense
- * sampling a routing engine emits without visibly moving the line.
- */
-const SIMPLIFY_LEVELS = [1, 2, 5, 10, 25];
-const DEFAULT_SIMPLIFY_LEVEL = 2;
 
 /** "Within 16 ft (5 m) of the original line." for a slider stop. */
 function toleranceSentence(toleranceMetres: number): string {
@@ -301,7 +293,7 @@ function renumberPoints(points: Shapes[], shapeId: string): Shapes[] {
 }
 
 /** Turn `[lon, lat]` pairs into shape rows numbered 1..n. */
-function pointsToShapeRows(
+export function pointsToShapeRows(
   shapeId: string,
   points: Array<[number, number]>
 ): Shapes[] {
@@ -620,7 +612,9 @@ async function pickSimplifyLevel(
   introHtml: string,
   describe: (index: number) => string
 ): Promise<number | null> {
-  let levelIndex = DEFAULT_SIMPLIFY_LEVEL;
+  // Starts at the Check slider's tolerance.
+  const startIndex = shapeToleranceLevel();
+  let levelIndex = startIndex;
   let confirmed = false;
 
   await showModal({
@@ -629,13 +623,13 @@ async function pickSimplifyLevel(
       <div class="space-y-4">
         ${introHtml}
         <fieldset class="fieldset">
-          <input id="simplify-level" class="range range-primary w-full" type="range" min="0" max="${SIMPLIFY_LEVELS.length - 1}" step="1" value="${DEFAULT_SIMPLIFY_LEVEL}" />
+          <input id="simplify-level" class="range range-primary w-full" type="range" min="0" max="${SIMPLIFY_LEVELS.length - 1}" step="1" value="${startIndex}" />
           <div class="flex justify-between text-xs text-base-content/60 px-1">
             ${SIMPLIFY_LEVELS.map((toleranceMetres) => `<span>${escapeHtml(formatDistance(toleranceMetres))}</span>`).join('')}
           </div>
         </fieldset>
-        <p id="simplify-headline" class="text-sm font-medium">${escapeHtml(toleranceSentence(SIMPLIFY_LEVELS[DEFAULT_SIMPLIFY_LEVEL]))}</p>
-        <p id="simplify-result" class="text-sm whitespace-pre-line text-base-content/70">${escapeHtml(describe(DEFAULT_SIMPLIFY_LEVEL))}</p>
+        <p id="simplify-headline" class="text-sm font-medium">${escapeHtml(toleranceSentence(SIMPLIFY_LEVELS[startIndex]))}</p>
+        <p id="simplify-result" class="text-sm whitespace-pre-line text-base-content/70">${escapeHtml(describe(startIndex))}</p>
       </div>
     `,
     escapeAction: 1,
@@ -712,7 +706,7 @@ function renderRow(shapeId: string, usage: ShapeUsage): string {
     '<span class="loading loading-spinner loading-xs opacity-50"></span>';
   return `
     <tr data-shape-row="${escapeHtml(shapeId)}">
-      <td class="font-mono text-sm break-all">${escapeHtml(shapeId)}</td>
+      <td class="font-mono text-sm break-all"><a class="link link-hover" href="${escapeHtml(pageStateHref({ type: 'shape', shape_id: shapeId }))}" data-action="open" data-shape-id="${escapeHtml(shapeId)}">${escapeHtml(shapeId)}</a></td>
       <td>${formatNumber(usage.pointCount)}</td>
       <td>${formatNumber(usage.tripCount)}</td>
       <td class="text-sm" data-runs>${usage.tripCount > 0 ? pending : renderEndpoints({ timetables: [] })}</td>
@@ -771,6 +765,171 @@ function renderBody(view: ShapesView, needle: string): string {
       ${simplifyAllBtn}
     </div>
   `;
+}
+
+/** One shape's rows, in shape_pt_sequence order. */
+export async function readShapeRows(
+  feed: EditorFeed,
+  shapeId: string
+): Promise<Shapes[]> {
+  const rows = (await feed.read('shapeRows', shapeId)) as unknown as Shapes[];
+  return rows.sort(
+    (a, b) => Number(a.shape_pt_sequence) - Number(b.shape_pt_sequence)
+  );
+}
+
+/**
+ * Swap every row of `shapeId` for `newRows`, as one undo step.
+ *
+ * One batch with the deletes ordered first: the renumbered points reuse
+ * the old composite keys, so no step may hold two rows on one key.
+ */
+export async function replaceShapeRows(
+  feed: EditorFeed,
+  shapeId: string,
+  newRows: Shapes[],
+  label: string
+): Promise<void> {
+  const toDelete = await readShapeRows(feed, shapeId);
+  await feed.apply(
+    [
+      ...toDelete.map((r) => deleteOp('shapes', r)),
+      ...newRows.map((r) => insertOp('shapes', r)),
+    ],
+    label
+  );
+  console.log(
+    `[ShapesManager] Replaced shape ${shapeId}: ${toDelete.length} -> ${newRows.length} points`
+  );
+}
+
+/**
+ * Confirm, then delete a shape's points and clear shape_id on the trips using
+ * it, as one patch. The confirm states the point and trip counts.
+ *
+ * @returns true once deleted, false on cancel.
+ */
+export async function deleteShape(
+  feed: EditorFeed,
+  shapeId: string
+): Promise<boolean> {
+  const [points, trips] = await Promise.all([
+    readShapeRows(feed, shapeId),
+    feed.where('trips', [{ col: 'shape_id', eq: shapeId }]),
+  ]);
+  const id = `<strong class="font-mono">${escapeHtml(shapeId)}</strong>`;
+  const pointCount = t('shapes.points', { count: points.length });
+  let confirmed = false;
+  await showModal({
+    title: t('shapes.deleteShape'),
+    body: `<p>${
+      trips.length === 0
+        ? t('shapes.deleteBody', { id, points: pointCount })
+        : t('shapes.deleteBodyTrips', {
+            id,
+            points: pointCount,
+            count: trips.length,
+          })
+    }</p>`,
+    escapeAction: 1,
+    actions: [
+      {
+        label: t('common.delete'),
+        className: 'btn-error',
+        onClick: () => {
+          confirmed = true;
+        },
+      },
+      { label: t('common.cancel'), onClick: () => {} },
+    ],
+  });
+  if (!confirmed) {
+    return false;
+  }
+
+  await feed.apply(
+    [
+      ...trips.map((trip) => updateOp('trips', trip, { shape_id: '' })),
+      ...points.map((r) => deleteOp('shapes', r)),
+    ],
+    trips.length === 0
+      ? t('shapes.labelDelete', { id: shapeId })
+      : t('shapes.labelDeleteTrips', {
+          id: shapeId,
+          trips: t('count.trips', { count: trips.length }),
+        })
+  );
+  console.log(
+    `[ShapesManager] Deleted shape ${shapeId} (${points.length} points), cleared shape_id on ${trips.length} trips`
+  );
+  return true;
+}
+
+/**
+ * Pick a GPX file, confirm, then swap every point of `shapeId` for the
+ * track's points as one patch. The confirm states the point counts and how
+ * many trips use the shape.
+ *
+ * @returns true once replaced, false on cancel or an unreadable file.
+ */
+export async function replaceShapeFromGpx(
+  feed: EditorFeed,
+  shapeId: string
+): Promise<boolean> {
+  const file = await pickFile('.gpx');
+  if (!file) {
+    return false;
+  }
+  let newRows: Shapes[];
+  try {
+    newRows = await parseGPX(file, shapeId);
+  } catch (e) {
+    console.warn(`[ShapesManager] GPX ${file.name} unreadable:`, e);
+    await showSourceError(t('shapes.errorGpx'), e);
+    return false;
+  }
+
+  const [points, trips] = await Promise.all([
+    readShapeRows(feed, shapeId),
+    feed.where('trips', [{ col: 'shape_id', eq: shapeId }]),
+  ]);
+  const params = {
+    id: `<strong class="font-mono">${escapeHtml(shapeId)}</strong>`,
+    from: t('shapes.points', { count: points.length }),
+    to: t('shapes.points', { count: newRows.length }),
+    name: `<span class="font-mono">${escapeHtml(file.name)}</span>`,
+  };
+  let confirmed = false;
+  await showModal({
+    title: t('shapes.replaceGpx'),
+    body: `<p>${
+      trips.length === 0
+        ? t('shapes.replaceGpxBody', params)
+        : t('shapes.replaceGpxBodyTrips', { ...params, count: trips.length })
+    }</p>`,
+    escapeAction: 1,
+    actions: [
+      {
+        label: t('shapes.replace'),
+        className: 'btn-primary',
+        onClick: () => {
+          confirmed = true;
+        },
+      },
+      { label: t('common.cancel'), onClick: () => {} },
+    ],
+  });
+  if (!confirmed) {
+    return false;
+  }
+
+  await replaceShapeRows(
+    feed,
+    shapeId,
+    newRows,
+    t('shapes.labelReplace', { id: shapeId, count: newRows.length })
+  );
+  return true;
 }
 
 export class ShapesManager {
@@ -956,10 +1115,7 @@ export class ShapesManager {
           const shapeId = btn.dataset.shapeId ?? '';
 
           if (action === 'delete' && shapeId) {
-            void this.deleteShape(
-              shapeId,
-              view.shapes.get(shapeId)?.pointCount ?? 0
-            ).then(refreshPanel);
+            void deleteShape(this.feed, shapeId).then(refreshPanel);
           } else if (action === 'replace' && shapeId) {
             void this.replaceShape(shapeId).then(refreshPanel);
           } else if (action === 'geojson-io' && shapeId) {
@@ -970,6 +1126,10 @@ export class ShapesManager {
             openCheck(CLEANUP_KEYS.simplifyShapes);
           } else if (action === 'new') {
             void this.newShape(view.shapes).then(refreshPanel);
+          } else if (action === 'open' && shapeId) {
+            // The page state carries no modal, so the router closes this one.
+            e.preventDefault();
+            void navigateToShape(shapeId);
           } else if (action === 'timetable') {
             // Navigating behind an open modal would leave the timetable
             // hidden, so the modal goes first.
@@ -985,78 +1145,6 @@ export class ShapesManager {
         refreshPanel().catch(onError);
       },
     });
-  }
-
-  private async deleteShape(
-    shapeId: string,
-    pointCount: number
-  ): Promise<void> {
-    let confirmed = false;
-    await showModal({
-      title: t('shapes.deleteShape'),
-      body: `<p>${t('shapes.deleteBody', {
-        id: `<strong class="font-mono">${escapeHtml(shapeId)}</strong>`,
-        points: t('shapes.points', { count: pointCount }),
-      })}</p>`,
-      escapeAction: 1,
-      actions: [
-        {
-          label: t('common.delete'),
-          className: 'btn-error',
-          onClick: () => {
-            confirmed = true;
-          },
-        },
-        { label: t('common.cancel'), onClick: () => {} },
-      ],
-    });
-    if (!confirmed) {
-      return;
-    }
-
-    const toDelete = await this.getShapeRows(shapeId);
-    await this.feed.apply(
-      toDelete.map((r) => deleteOp('shapes', r)),
-      t('shapes.labelDelete', { id: shapeId })
-    );
-    console.log(
-      `[ShapesManager] Deleted shape ${shapeId} (${toDelete.length} points)`
-    );
-  }
-
-  /** One shape's rows, in shape_pt_sequence order. */
-  private async getShapeRows(shapeId: string): Promise<Shapes[]> {
-    const rows = (await this.feed.read(
-      'shapeRows',
-      shapeId
-    )) as unknown as Shapes[];
-    return rows.sort(
-      (a, b) => Number(a.shape_pt_sequence) - Number(b.shape_pt_sequence)
-    );
-  }
-
-  /**
-   * Swap every row of `shapeId` for `newRows`, as one undo step.
-   *
-   * One batch with the deletes ordered first: the renumbered points reuse
-   * the old composite keys, so no step may hold two rows on one key.
-   */
-  private async replaceShapeRows(
-    shapeId: string,
-    newRows: Shapes[],
-    label: string
-  ): Promise<void> {
-    const toDelete = await this.getShapeRows(shapeId);
-    await this.feed.apply(
-      [
-        ...toDelete.map((r) => deleteOp('shapes', r)),
-        ...newRows.map((r) => insertOp('shapes', r)),
-      ],
-      label
-    );
-    console.log(
-      `[ShapesManager] Replaced shape ${shapeId}: ${toDelete.length} -> ${newRows.length} points`
-    );
   }
 
   private async replaceShape(shapeId: string): Promise<void> {
@@ -1075,7 +1163,8 @@ export class ShapesManager {
       return;
     }
 
-    await this.replaceShapeRows(
+    await replaceShapeRows(
+      this.feed,
       shapeId,
       newRows,
       t('shapes.labelReplace', { id: shapeId, count: newRows.length })
@@ -1090,7 +1179,7 @@ export class ShapesManager {
    * trip the popup blocker.
    */
   private async editShapeGeojson(shapeId: string): Promise<void> {
-    const rows = await this.getShapeRows(shapeId);
+    const rows = await readShapeRows(this.feed, shapeId);
     if (rows.length === 0) {
       await showModal({
         title: t('shapes.editGeojsonIo'),
@@ -1127,7 +1216,8 @@ export class ShapesManager {
           prepare: (f) => ({ ...f, id: shapeId }),
           onApply: async (edited) => {
             const points = shapeFeatureToPoints(edited);
-            await this.replaceShapeRows(
+            await replaceShapeRows(
+              this.feed,
               shapeId,
               pointsToShapeRows(shapeId, points),
               t('shapes.labelEdit', {
@@ -1154,7 +1244,7 @@ export class ShapesManager {
    * one mixed batch (deletes first) so a single undo restores the shape.
    */
   private async simplifyShape(shapeId: string): Promise<void> {
-    const rows = await this.getShapeRows(shapeId);
+    const rows = await readShapeRows(this.feed, shapeId);
 
     if (rows.length <= 2) {
       await showModal({
@@ -1292,7 +1382,8 @@ export class ShapesManager {
         }
         // The id is unchanged, so no trips update: the delete-then-insert of
         // the points is the whole edit, and one undo takes it back.
-        await this.replaceShapeRows(
+        await replaceShapeRows(
+          this.feed,
           currentShapeId,
           newRows,
           t('shapes.labelReplace', {

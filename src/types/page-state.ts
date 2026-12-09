@@ -22,7 +22,8 @@ export type PageLocation =
   | { type: 'service'; service_id: string }
   | { type: 'pathway'; pathway_id: string }
   | { type: 'zone'; location_id: string }
-  | { type: 'location_group'; location_group_id: string };
+  | { type: 'location_group'; location_group_id: string }
+  | { type: 'shape'; shape_id: string };
 
 /**
  * The content modals that live in the URL hash, with `table` naming the pane
@@ -67,6 +68,8 @@ export type PaneModalState = {
     type: T;
     /** Which pane a multi-table modal opens on. */
     table?: string;
+    /** A row the pane opens on (Check: the record to scroll to and select). */
+    row?: string;
   };
 }[PaneModalType];
 
@@ -88,6 +91,7 @@ export function isModalState(value: unknown): value is ModalState {
   const modal = value as {
     type?: unknown;
     table?: unknown;
+    row?: unknown;
     route_id?: unknown;
     service_id?: unknown;
     direction_id?: unknown;
@@ -117,7 +121,10 @@ export function isModalState(value: unknown): value is ModalState {
   if (modal.table !== undefined && typeof modal.table !== 'string') {
     return false;
   }
-  return Object.keys(modal).every((k) => k === 'type' || k === 'table');
+  if (modal.row !== undefined && typeof modal.row !== 'string') {
+    return false;
+  }
+  return Object.keys(modal).every((k) => ['type', 'table', 'row'].includes(k));
 }
 
 /**
@@ -197,6 +204,14 @@ export function isPageState(value: unknown): value is PageState {
       return (
         Object.keys(state).length === 2 &&
         typeof groupState.location_group_id === 'string'
+      );
+    }
+
+    case 'shape': {
+      const shapeState = state as { type: string; shape_id?: string };
+      return (
+        Object.keys(state).length === 2 &&
+        typeof shapeState.shape_id === 'string'
       );
     }
 

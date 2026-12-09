@@ -1,0 +1,145 @@
+/**
+ * Every code the Check pass emits, with its provenance: `validator` codes are
+ * MobilityData GTFS validator notice codes, reported for the same problem
+ * (https://gtfs-validator.mobilitydata.org/rules.html); `editor` codes have no
+ * matching notice. `tests/issue-codes.test.ts` holds each validator code to a
+ * notice in docs/validation-coverage.md.
+ */
+
+export type IssueProvenance = 'validator' | 'editor';
+
+export const ISSUE_CODES = {
+  // Files
+  missing_required_file: 'validator',
+  empty_required_file: 'validator',
+  missing_calendar_and_calendar_date_files: 'validator',
+  unknown_file: 'validator',
+  malformed_json: 'validator',
+  // Fields and values
+  missing_required_field: 'validator',
+  missing_required_agency_id: 'validator',
+  route_both_short_and_long_name_missing: 'validator',
+  missing_stop_name: 'validator',
+  stop_without_location: 'validator',
+  station_with_parent_station: 'validator',
+  location_without_parent_station: 'validator',
+  wrong_parent_location_type: 'validator',
+  stop_access_specified_for_incorrect_location: 'validator',
+  stop_access_specified_for_stop_with_no_parent_station: 'validator',
+  location_with_unexpected_stop_time: 'validator',
+  missing_level_id: 'validator',
+  missing_required_element: 'validator',
+  duplicate_key: 'validator',
+  duplicate_geography_id: 'validator',
+  foreign_key_violation: 'validator',
+  number_out_of_range: 'validator',
+  invalid_date: 'validator',
+  invalid_time: 'validator',
+  invalid_integer: 'validator',
+  invalid_url: 'validator',
+  invalid_language_code: 'validator',
+  invalid_timezone: 'validator',
+  invalid_currency: 'validator',
+  unexpected_enum_value: 'validator',
+  leading_or_trailing_whitespaces: 'validator',
+  new_line_in_value: 'validator',
+  non_ascii_or_non_printable_char: 'validator',
+  start_and_end_range_equal: 'validator',
+  start_and_end_range_out_of_order: 'validator',
+  // Routes, stops, trips, calendar
+  route_networks_specified_in_more_than_one_file: 'validator',
+  unused_trip: 'validator',
+  overlapping_frequency: 'validator',
+  // Fares
+  fare_product_with_multiple_default_rider_categories: 'validator',
+  fare_transfer_rule_duration_limit_without_type: 'validator',
+  fare_transfer_rule_duration_limit_type_without_duration_limit: 'validator',
+  timeframe_only_start_or_end_time_specified: 'validator',
+  timeframe_start_or_end_time_greater_than_twenty_four_hours: 'validator',
+  // Flex
+  unsupported_geometry_type: 'validator',
+  invalid_geometry: 'validator',
+  forbidden_geography_id: 'validator',
+  forbidden_arrival_or_departure_time: 'validator',
+  missing_pickup_or_drop_off_window: 'validator',
+  invalid_pickup_drop_off_window: 'validator',
+  forbidden_pickup_type: 'validator',
+  forbidden_drop_off_type: 'validator',
+  forbidden_continuous_pickup_drop_off: 'validator',
+  forbidden_prior_day_booking_field_value: 'validator',
+  forbidden_real_time_booking_field_value: 'validator',
+  forbidden_same_day_booking_field_value: 'validator',
+  forbidden_prior_notice_start_day: 'validator',
+  forbidden_prior_notice_start_time: 'validator',
+  missing_prior_notice_duration_min: 'validator',
+  missing_prior_notice_last_day: 'validator',
+  missing_prior_notice_last_time: 'validator',
+  missing_prior_notice_start_time: 'validator',
+  // Translations
+  translation_foreign_key_violation: 'validator',
+  translation_unknown_table_name: 'validator',
+  translation_unknown_field_name: 'validator',
+  translation_unknown_field_value: 'validator',
+  // Cleanups backed by a notice
+  unused_shape: 'validator',
+  unused_station: 'validator',
+  stop_without_stop_time: 'validator',
+  service_window_outside_feed_period: 'validator',
+
+  // Editor-only
+  conditional_presence: 'editor',
+  missing_coords_inherited: 'editor',
+  orphaned_stop: 'editor',
+  unpaired_flex_row: 'editor',
+  invalid_area_assignment: 'editor',
+  frequency_end_ambiguous: 'editor',
+  fare_product_without_default_rider_category: 'editor',
+  shape_simplifiable: 'editor',
+  route_text_contrast: 'editor',
+  unused_row: 'editor',
+  redundant_exception: 'editor',
+  duplicate_shape: 'editor',
+  duplicate_service: 'editor',
+  duplicate_stop: 'editor',
+} as const satisfies Record<string, IssueProvenance>;
+
+export type IssueCode = keyof typeof ISSUE_CODES;
+
+/**
+ * Codes raised with no row to name: a missing, empty or unreadable file, or
+ * neither calendar file. Every other code is raised with its row.
+ */
+export const FEED_LEVEL_CODES = [
+  'missing_required_file',
+  'empty_required_file',
+  'missing_calendar_and_calendar_date_files',
+  'malformed_json',
+] as const satisfies readonly IssueCode[];
+
+export type FeedLevelCode = (typeof FEED_LEVEL_CODES)[number];
+
+/** The validator's rule page for a `validator` code; undefined for `editor` ones. */
+export function validatorRuleUrl(code: IssueCode): string | undefined {
+  return ISSUE_CODES[code] === 'validator'
+    ? `https://gtfs-validator.mobilitydata.org/rules.html#${code}-rule`
+    : undefined;
+}
+
+/** Codes of the info level: row counts, not problems. Editor-only. */
+export type InfoCode =
+  | 'agency_count'
+  | 'route_count'
+  | 'stop_count'
+  | 'trip_count'
+  | 'stop_time_count'
+  | 'shape_point_count';
+
+/**
+ * One broken rule: the code it reports under, the field it blames (the
+ * issue entity's field) and the message for the row.
+ */
+export interface RuleProblem {
+  code: IssueCode;
+  field: string;
+  message: string;
+}

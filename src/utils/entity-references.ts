@@ -22,6 +22,7 @@ function escapeAttr(text: unknown): string {
 export const ROUTE_REF_ROW = 'route-ref-row';
 export const STOP_REF_ROW = 'stop-ref-row';
 export const AGENCY_REF_ROW = 'agency-card';
+export const SHAPE_REF_ROW = 'shape-ref-row';
 export const PATHWAY_REF_ROW = 'pathway-ref-row';
 export const ENTITY_REF_BTN = 'entity-ref-btn';
 export const TIMETABLE_REF_ROW = 'timetable-ref-row';
@@ -186,6 +187,22 @@ export function renderAgencyReference(agency: Record<string, unknown>): string {
   <div class="flex-1 min-w-0">
     ${label}
   </div>
+</div>`;
+}
+
+export interface ShapeReferenceOpts {
+  points: number;
+  trips: number;
+}
+
+export function renderShapeReference(
+  shape_id: string,
+  opts: ShapeReferenceOpts
+): string {
+  return `<div class="flex items-center gap-3 p-3 rounded-lg hover:bg-base-200 cursor-pointer transition-colors ${SHAPE_REF_ROW}" data-shape-id="${escapeAttr(shape_id)}">
+  <div class="flex-1 min-w-0 font-mono text-sm break-all">${escapeHtml(shape_id)}</div>
+  <div class="badge badge-outline badge-sm">${t('shapes.points', { count: opts.points })}</div>
+  <div class="badge badge-outline badge-sm">${t('count.trips', { count: opts.trips })}</div>
 </div>`;
 }
 

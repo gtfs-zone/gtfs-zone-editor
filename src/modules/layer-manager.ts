@@ -35,8 +35,11 @@ import {
   stopsBackgroundPaint,
   type StopStyleOptions,
 } from 'gtfs-zone-web-common/map/stop-layer-style';
+import { casingColor } from 'gtfs-zone-web-common/gtfs/route-colors';
 import {
   ROUTES_CASING_LAYER,
+  ROUTE_CASING_WIDTH_STOPS,
+  ROUTE_WIDTH_STOPS,
   STOPS_BACKGROUND_LAYER,
   STOPS_CLICKAREA_LAYER,
   STOPS_SOURCE,
@@ -48,6 +51,7 @@ import {
   stopClickAreaRadius,
   stopFadeOpacity,
   type StopFadeBands,
+  zoomWidth,
 } from 'gtfs-zone-web-common/map/layer-specs';
 
 export interface StopLayerOptions {
@@ -85,6 +89,16 @@ const TRANSFER_LAYER_IDS = [
 ];
 /** Below this the two endpoints are the same place and the line has nothing to draw. */
 const TRANSFER_STUB_LENGTH_M = 5;
+
+const SHAPE_SOURCE = 'focused-shape';
+const SHAPE_CASING_LAYER = 'focused-shape-casing';
+const SHAPE_LINE_LAYER = 'focused-shape-line';
+const SHAPE_DIRECTION_LAYER = 'focused-shape-direction';
+const SHAPE_LAYER_IDS = [
+  SHAPE_DIRECTION_LAYER,
+  SHAPE_LINE_LAYER,
+  SHAPE_CASING_LAYER,
+];
 const TRANSFER_WIDTH = 2.5;
 const TRANSFER_WIDTH_HOVERED = 4.5;
 const TRANSFER_OPACITY = 0.9;
@@ -281,6 +295,7 @@ export class LayerManager {
       STOP_FOCUS_TOP_LAYER,
       STOPS_CLICKAREA_LAYER,
       ...TRANSFER_LAYER_IDS,
+      ...SHAPE_LAYER_IDS,
       ZONE_FILL_LAYER,
       ZONE_OUTLINE_LAYER,
       // Legacy layers for backward compatibility
@@ -294,6 +309,7 @@ export class LayerManager {
       'station-ground',
       STOPS_SOURCE,
       TRANSFER_SOURCE,
+      SHAPE_SOURCE,
       ZONE_SOURCE,
     ];
 
@@ -1063,6 +1079,101 @@ export class LayerManager {
     }
     if (this.map.getSource(TRANSFER_SOURCE)) {
       this.map.removeSource(TRANSFER_SOURCE);
+    }
+  }
+
+  /**
+   * Draw one shape's line with direction arrows, below the stops, in `color`
+   * or the accent color. Replaces any shape drawn before.
+   */
+  public showShapeLine(
+    coordinates: [number, number][],
+    color: string | null
+  ): void {
+    this.clearShapeLine();
+    const lineColor = color ?? this.accent();
+    if (coordinates.length < 2) {
+      console.warn(
+        `[LayerManager] shape line needs two points, got ${coordinates.length}`
+      );
+      return;
+    }
+    this.map.addSource(SHAPE_SOURCE, {
+      type: 'geojson',
+      data: {
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'LineString', coordinates },
+      },
+    });
+    const before = this.belowStops();
+    const layout = {
+      'line-cap': 'round',
+      'line-join': 'round',
+    } as const;
+    this.map.addLayer(
+      {
+        id: SHAPE_CASING_LAYER,
+        type: 'line',
+        source: SHAPE_SOURCE,
+        paint: {
+          'line-color': casingColor(lineColor),
+          'line-width': zoomWidth(
+            ROUTE_CASING_WIDTH_STOPS,
+            null,
+            CONFIG.SPOTLIGHT_CASING_BUMP
+          ),
+        },
+        layout,
+      },
+      before
+    );
+    this.map.addLayer(
+      {
+        id: SHAPE_LINE_LAYER,
+        type: 'line',
+        source: SHAPE_SOURCE,
+        paint: {
+          'line-color': lineColor,
+          'line-width': zoomWidth(
+            ROUTE_WIDTH_STOPS,
+            null,
+            CONFIG.SPOTLIGHT_LINE_BUMP
+          ),
+        },
+        layout,
+      },
+      before
+    );
+    ensureMapIcons(this.map);
+    this.map.addLayer(
+      {
+        id: SHAPE_DIRECTION_LAYER,
+        type: 'symbol',
+        source: SHAPE_SOURCE,
+        layout: {
+          'symbol-placement': 'line',
+          'symbol-spacing': 100,
+          'icon-image': 'route-arrow',
+          'icon-rotation-alignment': 'map',
+          'icon-keep-upright': false,
+          'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.5, 16, 1],
+        },
+        paint: { 'icon-opacity': CONFIG.ROUTE_ARROW_OPACITY },
+      },
+      before
+    );
+    console.log(`[LayerManager] shape line: ${coordinates.length} points`);
+  }
+
+  public clearShapeLine(): void {
+    for (const layerId of SHAPE_LAYER_IDS) {
+      if (this.map.getLayer(layerId)) {
+        this.map.removeLayer(layerId);
+      }
+    }
+    if (this.map.getSource(SHAPE_SOURCE)) {
+      this.map.removeSource(SHAPE_SOURCE);
     }
   }
 

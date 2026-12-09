@@ -30,10 +30,12 @@ import type {
 import { generateCompositeKeyFromRecord } from '../utils/gtfs-primary-keys';
 import {
   WORKER_ONLY_TABLES,
+  exportFileSizes,
   exportZip,
   type ExportProgress,
   type FeedClient,
 } from './feed-boot';
+import type { ExportFileSize } from './feed-export';
 import type { FeedState, NetworksMode } from './feed-log';
 import { QUOTA_MESSAGE } from './quota';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
@@ -46,6 +48,8 @@ import type {
   Persistence,
   RouteRefs,
   ShapeDetail,
+  ShapeSequence,
+  ShapeStops,
   ShapeSummary,
   Versions,
 } from './feed-worker-api';
@@ -400,6 +404,16 @@ export class EditorFeed {
     return this.requireClient().call('shapeDetails', ids);
   }
 
+  /** Routes and stops of the trips using one shape (built in the worker). */
+  shapeStops(shapeId: string): Promise<ShapeStops> {
+    return this.requireClient().call('shapeStops', shapeId);
+  }
+
+  /** Trips of one shape grouped by stop list, most trips first. */
+  shapeSequences(shapeId: string): Promise<ShapeSequence[]> {
+    return this.requireClient().call('shapeSequences', shapeId);
+  }
+
   /** Re-index the map's route lines in the worker; each route's bounds. */
   mapRoutes(): Promise<MapRoutesBuilt> {
     return this.requireClient().call('mapRoutes');
@@ -430,9 +444,19 @@ export class EditorFeed {
     return exportZip(this.requireClient(), hooks);
   }
 
+  /** Each zip entry's rows and sizes (see `exportFileSizes`). */
+  exportFileSizes(
+    hooks: {
+      onProgress?: (p: ExportProgress) => void;
+      signal?: AbortSignal;
+    } = {}
+  ): Promise<ExportFileSize[]> {
+    return exportFileSizes(this.requireClient(), hooks);
+  }
+
   /** One step of the feed validation in the worker (see `validateStep`). */
-  validateStep(): Promise<ValidateStep> {
-    return this.requireClient().call('validateStep');
+  validateStep(shapeToleranceM: number): Promise<ValidateStep> {
+    return this.requireClient().call('validateStep', shapeToleranceM);
   }
 
   /** Every route's stop_times references, by kind (built in the worker). */

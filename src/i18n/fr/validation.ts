@@ -106,4 +106,18 @@ export const validation: Translation<typeof en> = {
   'coords.lat': 'Latitude invalide : {lat}. Doit être comprise entre -90 et 90',
   'coords.lng':
     'Longitude invalide : {lng}. Doit être comprise entre -180 et 180',
+  'stopRule.stationWithParent':
+    "une station (location_type=1) ne doit pas avoir de parent_station, trouvé '{parent}'",
+  'stopRule.parentRequired':
+    'parent_station est obligatoire pour location_type={type}',
+  'stopRule.wrongParentType':
+    "parent_station '{parent}' a location_type={parentType} ; un location_type={type} demande un parent de location_type={expected}",
+  'stopRule.accessIncorrectLocation':
+    'stop_access est interdit pour location_type={type}',
+  'stopRule.accessNoParent':
+    'stop_access est interdit quand parent_station est vide',
+  'stopRule.unexpectedStopTime':
+    'stop_times nomme ce lieu de location_type={type} ; seuls les arrêts et quais (0) peuvent avoir des horaires',
+  'stopRule.missingLevel':
+    'level_id est obligatoire pour un arrêt relié par un ascenseur (pathway_mode=5)',
 };

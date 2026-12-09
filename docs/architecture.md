@@ -144,3 +144,15 @@ subscribe to `onFeedReplaced`.
 open, its log replayed. Use the pull side (`feed.feedGeneration` as part of
 the memo key) for anything recomputable synchronously; use `onFeedReplaced`
 only when the invalidation needs imperative or async work.
+
+## Check issues
+
+Every issue the Check pass raises names its row as a `ValidationEntity`
+(file, key, field, value), so Check lists each row, the entity pages mark the
+field and a fix knows what to write. In `src/feed/feed-validate.ts`,
+`Sweep.error` and `Sweep.warning` take the entity; `Sweep.feedError` is
+the only way to raise without one, and takes only a `FEED_LEVEL_CODES` code
+(`src/utils/issue-codes.ts`): a missing, empty or unreadable file, or
+neither calendar file. A problem spanning rows (a route_networks conflict, a
+fare product's rider categories) is raised once per row.
+`tests/issue-entities.test.ts` holds this over a broken feed.

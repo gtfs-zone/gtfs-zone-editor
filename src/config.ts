@@ -46,9 +46,23 @@ export const CONFIG = {
   // between checks of that budget.
   VALIDATE_STEP_MS: 30,
   VALIDATE_CHUNK_ROWS: 5_000,
-  // Tolerance of the "shapes that simplify" cleanup issue, in metres: the
-  // Shapes modal slider's default.
-  SHAPE_CLEANUP_TOLERANCE_M: 5,
+  // Quiet time after the last edit before the feed is validated again.
+  VALIDATE_DEBOUNCE_MS: 1_000,
+  // Default shape simplify tolerance, in metres (8 ft): the "shapes with
+  // redundant points" cleanup and the Shapes modal slider start here until
+  // the Check slider stores another stop.
+  SHAPE_CLEANUP_TOLERANCE_M: 2.44,
+  // WCAG contrast below which a route's text color is a cleanup issue (3:1 is
+  // the large-text minimum).
+  ROUTE_TEXT_MIN_CONTRAST: 3,
+  // Stops with the same name and identifying fields this close, in metres,
+  // are a duplicate-stop cleanup issue. Kept small: stops on opposite sides
+  // of a street often share a name and sit 15 to 30 m apart.
+  DUPLICATE_STOP_RADIUS_M: 10,
+  // Dates an issue instance lists before "and n more".
+  ISSUE_DETAIL_DATES: 5,
+  // Ids a duplicate set lists before "and n more".
+  ISSUE_DETAIL_IDS: 5,
   // Export in the worker: work per `exportStep` call, CSV rows encoded and
   // zipped at a time, and zip output gathered per Blob part.
   EXPORT_STEP_MS: 50,

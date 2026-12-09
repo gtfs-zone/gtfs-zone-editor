@@ -5,6 +5,7 @@
 
 import type { EditorFeed } from '../feed/editor-feed';
 import type { ValidationResults } from '../feed/feed-validate';
+import { getShapeTolerance } from '../utils/shape-tolerance';
 
 export type {
   ValidationEntity,
@@ -29,9 +30,10 @@ export class GTFSValidator {
       return emptyResults();
     }
     const t0 = performance.now();
+    const shapeToleranceM = getShapeTolerance();
     let steps = 0;
     for (;;) {
-      const step = await this.feed.validateStep();
+      const step = await this.feed.validateStep(shapeToleranceM);
       steps++;
       if (step.done) {
         console.log(

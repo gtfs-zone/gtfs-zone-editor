@@ -3,7 +3,7 @@
  *
  * The editor's hash codec and its subclass of `gtfs-zone-web-common`'s generic
  * `PageStateManager`. The shared class owns the current state and the hash;
- * what is the editor's own is here: the codec for its eight page variants
+ * what is the editor's own is here: the codec for its nine page variants
  * and its routed content modals, the inline-edit flush before every
  * navigation, the same-page guard, breadcrumbs resolved against IndexedDB,
  * and the validated boot restore.
@@ -58,9 +58,11 @@ function parseModalParams(params: URLSearchParams): ModalState | null {
     };
   }
   const table = params.get('modal_table');
+  const row = params.get('modal_row');
   return {
     type: type as PaneModalType,
     ...(table !== null && { table }),
+    ...(row !== null && { row }),
   };
 }
 
@@ -100,6 +102,10 @@ const pageStateCodec: PageStateCodec<PageState> = {
         params.set('location_group', pageState.location_group_id);
         break;
 
+      case 'shape':
+        params.set('shape', pageState.shape_id);
+        break;
+
       default:
         break;
     }
@@ -116,8 +122,13 @@ const pageStateCodec: PageStateCodec<PageState> = {
         if (modal.direction_id) {
           params.set('modal_direction', modal.direction_id);
         }
-      } else if (modal.table) {
-        params.set('modal_table', modal.table);
+      } else {
+        if (modal.table) {
+          params.set('modal_table', modal.table);
+        }
+        if (modal.row !== undefined) {
+          params.set('modal_row', modal.row);
+        }
       }
     }
 
@@ -125,7 +136,7 @@ const pageStateCodec: PageStateCodec<PageState> = {
   },
 
   /**
-   * Priority: stop -> pathway -> zone -> location_group -> service (no
+   * Priority: stop -> pathway -> zone -> location_group -> shape -> service (no
    * route) -> route -> agency -> home. The `load=` command param is not page
    * state and is ignored with every other unknown param.
    */
@@ -153,6 +164,10 @@ const pageStateCodec: PageStateCodec<PageState> = {
       });
     }
 
+    if (params.has('shape')) {
+      return withModal({ type: 'shape', shape_id: params.get('shape')! });
+    }
+
     if (params.has('service') && !params.has('route')) {
       return withModal({ type: 'service', service_id: params.get('service')! });
     }
@@ -168,6 +183,11 @@ const pageStateCodec: PageStateCodec<PageState> = {
     return withModal({ type: 'home' });
   },
 };
+
+/** A page state as an anchor's `#...` href. */
+export function pageStateHref(state: PageState): string {
+  return `#${pageStateCodec.toParams(state).toString()}`;
+}
 
 export interface PageStateManagerOptions {
   enableUrlSync?: boolean;

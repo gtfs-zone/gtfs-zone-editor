@@ -4,26 +4,32 @@
  * Turns the validator's per-row messages into groups (one per issue kind and
  * file / field) and their instances, which the Check modal lists, and holds the
  * latest set so nothing re-runs validation on every draw (a full pass walks
- * stop_times). `ISSUE_KINDS` gives each validator code its label, note and,
+ * stop_times). `ISSUE_KINDS` gives each issue code its label, note and,
  * optionally, a fix: a preview of what it changes on each instance and the
  * actions that apply it to a selection.
  *
  * Errors, warnings and cleanups are grouped: the info level carries row counts
- * (ROUTE_COUNT, STOP_COUNT, ...), which are not problems. A cleanup is what a
- * bulk tool would change (shapes that simplify, services short of the feed's
- * dates); the sweep works out its value, which the kind previews.
+ * (route_count, stop_count, ...), which are not problems. A cleanup is a
+ * change that makes the feed smaller or tidier (shapes that simplify, unused
+ * rows, duplicates); the sweep works out its value, which the kind previews.
  */
 
 import type { ValidationEntity, ValidationResults } from './gtfs-validator';
-import { renderIssueCard } from 'gtfs-zone-web-common/ui/issue-card';
 import type {
   IssueListRow,
   IssueSeverity,
 } from 'gtfs-zone-web-common/ui/issue-list';
-import type {
-  InstanceChange,
-  IssueInstance,
+import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
+import {
+  instanceSummary,
+  type InstanceChange,
+  type InstanceLink,
+  type InstanceText,
+  type IssueInstance,
+  type IssueInstanceMember,
 } from 'gtfs-zone-web-common/ui/instance-list';
+import type { PageState } from '../types/page-state';
+import { pageStateHref } from './page-state-manager';
 import type { EditableTableDeps } from './editable-table';
 import {
   applyWhitespaceFix,
@@ -41,14 +47,28 @@ import {
   simplifyShapes,
 } from '../utils/shape-simplify';
 import {
-  describeTrimOrExtend,
-  feedBounds,
-  trimOrExtendServices,
-} from '../utils/feed-bounds';
+  applyCleanupValues,
+  type CleanupValuesResult,
+} from '../utils/cleanup-values';
+import { deleteUnusedRows, describeUnusedDelete } from '../utils/unused-delete';
+import { unusedTarget, usageRefs } from '../utils/unused-rows';
+import {
+  deleteRedundantExceptions,
+  describeRedundantDelete,
+} from '../utils/redundant-exceptions-delete';
+import { describeMerge, mergeDuplicates } from '../utils/merge-duplicates';
+import { formatGtfsDate } from '../utils/gtfs-date';
 import { getEntityDisplay, renderOptionLabel } from '../utils/entity-display';
 import { CONFIG } from '../config';
+import { getShapeTolerance } from '../utils/shape-tolerance';
+import { runWhenIdle } from '../utils/run-when-idle';
 import type { EditorFeed } from '../feed/editor-feed';
 import { t } from '../i18n/messages';
+import {
+  ISSUE_CODES,
+  validatorRuleUrl,
+  type IssueCode,
+} from '../utils/issue-codes';
 
 /** Rows for the entity labels: the feed's mirrors. */
 export type FeedIssueRowSource = EditorFeed;
@@ -70,14 +90,59 @@ export interface FeedIssueRevalidator {
  * trips.txt is the one exception, handled by `timetableNav`: a trip has no
  * page but does have a timetable to open.
  */
-const ENTITY_PAGES: Record<string, { nav: string; idField: string }> = {
-  'agency.txt': { nav: 'agency', idField: 'agency_id' },
-  'routes.txt': { nav: 'route', idField: 'route_id' },
-  'stops.txt': { nav: 'stop', idField: 'stop_id' },
-  'calendar.txt': { nav: 'service', idField: 'service_id' },
-  'calendar_dates.txt': { nav: 'service', idField: 'service_id' },
-  'pathways.txt': { nav: 'pathway', idField: 'pathway_id' },
+const ENTITY_PAGES: Record<
+  string,
+  { idField: string; page(id: string): PageState }
+> = {
+  'agency.txt': {
+    idField: 'agency_id',
+    page: (agency_id) => ({ type: 'agency', agency_id }),
+  },
+  'routes.txt': {
+    idField: 'route_id',
+    page: (route_id) => ({ type: 'route', route_id }),
+  },
+  'stops.txt': {
+    idField: 'stop_id',
+    page: (stop_id) => ({ type: 'stop', stop_id }),
+  },
+  'calendar.txt': {
+    idField: 'service_id',
+    page: (service_id) => ({ type: 'service', service_id }),
+  },
+  'calendar_dates.txt': {
+    idField: 'service_id',
+    page: (service_id) => ({ type: 'service', service_id }),
+  },
+  'pathways.txt': {
+    idField: 'pathway_id',
+    page: (pathway_id) => ({ type: 'pathway', pathway_id }),
+  },
 };
+
+/** The href of an id's page, or undefined when its file has no page. */
+function idHref(file: string, id: string): string | undefined {
+  const page = ENTITY_PAGES[file];
+  return page && id !== '' ? pageStateHref(page.page(id)) : undefined;
+}
+
+/** An id as an instance text part: linked when its file has a page. */
+function idPart(file: string, id: string): string | InstanceLink {
+  const href = idHref(file, id);
+  return href ? { text: id, href } : id;
+}
+
+/** Marks where `withLink` puts the link in a message. */
+const LINK_SLOT = '\u0000';
+
+/** A message with `LINK_SLOT` in it, the slot replaced by `link`. */
+function withLink(message: string, link: string | InstanceLink): InstanceText {
+  const [before, after] = message.split(LINK_SLOT);
+  if (after === undefined) {
+    throw new Error(`[FeedIssues] message has no link slot: ${message}`);
+  }
+  return [before, link, after];
+}
 
 /**
  * One action of an issue kind, run on the selected instances only, and only on
@@ -111,73 +176,51 @@ export interface IssueKind {
   label(group: IssueGroup): string;
   note?(group: IssueGroup): string | undefined;
   /** An instance's detail line; default `field: value`. */
-  detail?(entity: ValidationEntity): string | undefined;
+  detail?(entity: ValidationEntity): InstanceText | undefined;
+  /** The rows an instance groups, listed under it in place of its detail. */
+  members?(entity: ValidationEntity): IssueInstanceMember[];
+  /** Each instance is a file: its label is the entity's file name. */
+  fileInstances?: boolean;
+  /**
+   * The issue is about the whole row, not its key field: an entity page marks
+   * it beside the page title instead of on the field.
+   */
+  wholeRow?: boolean;
   fix?: IssueKindFix;
+  /** The rows the fix would delete across every entity, for Storage. */
+  removes?(entities: ValidationEntity[]): RowsRemoved;
+}
+
+/** Rows a cleanup would delete from one file. */
+interface RowsRemoved {
+  file: string;
+  rows: number;
 }
 
 /** Keys of the cleanup groups the bulk-tool buttons open Check on. */
 export const CLEANUP_KEYS = {
-  simplifyShapes: 'shapes.txt:SHAPE_SIMPLIFIABLE:shape_id',
-  trimServices: 'calendar.txt:SERVICE_STARTS_BEFORE_FEED:start_date',
-  extendServices: 'calendar.txt:SERVICE_ENDS_BEFORE_FEED:end_date',
+  simplifyShapes: 'shapes.txt:shape_simplifiable:shape_id',
 } as const;
 
-/**
- * Preview of a trim or extend: the date it moves and the calendar_dates rows
- * it deletes, from the proposal the sweep attached.
- */
-function serviceBoundPreview(
-  entities: ValidationEntity[]
-): (InstanceChange | undefined)[] {
-  return entities.map((entity) => {
-    const after = entity.cleanup?.after ?? entity.value;
-    const removes = entity.cleanup?.removes ?? 0;
-    const exceptions = t('count.exceptions', { count: removes });
-    if (after !== entity.value && removes > 0) {
-      return {
-        text: t('issues.moveAndDelete', {
-          from: entity.value,
-          to: after,
-          exceptions,
-        }),
-      };
-    }
-    if (after !== entity.value) {
-      return { from: formatIssueValue(entity.value), to: after };
-    }
-    return removes > 0
-      ? { text: t('issues.deleteExceptions', { exceptions }) }
-      : undefined;
-  });
+/** The notification text after a cleanup wrote proposed values. */
+function describeCleanupValues(result: CleanupValuesResult): string {
+  const parts = [t('fix.written', { count: result.written })];
+  if (result.skippedStale > 0) {
+    parts.push(t('fix.skippedStale', { count: result.skippedStale }));
+  }
+  if (result.skippedMissing > 0) {
+    parts.push(t('fix.skippedMissing', { count: result.skippedMissing }));
+  }
+  return parts.join('; ');
 }
 
-/** The action of a trim or extend, on the selected services. */
-function serviceBoundAction(field: 'start_date' | 'end_date'): IssueKindAction {
-  const trim = field === 'start_date';
-  return {
-    id: trim ? 'trim-services' : 'extend-services',
-    label: t(trim ? 'issues.trim' : 'issues.extend'),
-    confirm: (entities) =>
-      t(trim ? 'issues.trimConfirm' : 'issues.extendConfirm', {
-        services: t('count.services', { count: entities.length }),
-      }),
-    run: async (entities, deps) => {
-      const bounds = feedBounds(deps.feed);
-      const bound = trim ? bounds.start : bounds.end;
-      if (!bound) {
-        throw new Error(`[FeedIssues] feed_info has no ${field} bound`);
-      }
-      return describeTrimOrExtend(
-        field,
-        await trimOrExtendServices(
-          deps.feed,
-          field,
-          bound,
-          new Set(entities.map((entity) => entity.id))
-        )
-      );
-    },
-  };
+/** `items` joined by ", ", those past `shown` collapsed behind "and N more". */
+function collapsedList(items: string[], shown: number): InstanceText {
+  const head = items.slice(0, shown).join(', ');
+  const rest = items.slice(shown);
+  return rest.length > 0
+    ? [head, { more: [`, ${rest.join(', ')}`], count: rest.length }]
+    : head;
 }
 
 /** `${file} rows ${text}`, the shape most labels take. */
@@ -185,12 +228,243 @@ function rowsLabel(text: string): IssueKind['label'] {
   return (group) => t('issues.rows', { file: group.file, text });
 }
 
-const ISSUE_KINDS: Record<string, IssueKind> = {
-  MISSING_REQUIRED_FIELD: {
-    label: rowsLabel(t('issues.missingRequiredField')),
+/**
+ * A duplicate-set cleanup: each instance is a kept row and the ids merged
+ * into it; `removedFile` is the file whose rows `cleanup.removes` counts.
+ */
+function duplicateKind(
+  label: IssueKind['label'],
+  note: IssueKind['note'],
+  removedFile: string
+): IssueKind {
+  return {
+    label,
+    note,
+    wholeRow: true,
+    detail: (entity) => {
+      // Only the tooltip shows this; the instance list has the members.
+      const ids = collapsedList(
+        entity.cleanup?.members ?? [],
+        CONFIG.ISSUE_DETAIL_IDS
+      );
+      return t('issues.copies', { ids: instanceSummary(ids) });
+    },
+    members: (entity) =>
+      (entity.cleanup?.members ?? []).map((id) => {
+        const href = idHref(entity.file, id);
+        return href ? { label: id, href } : { label: id };
+      }),
+    removes: (entities) => ({
+      file: removedFile,
+      rows: entities.reduce(
+        (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
+        0
+      ),
+    }),
+    fix: {
+      preview: (entities) =>
+        entities.map((entity) => ({
+          text: withLink(
+            t('issues.mergeInto', {
+              count: entity.cleanup?.members?.length ?? 0,
+              keep: LINK_SLOT,
+            }),
+            idPart(entity.file, entity.id)
+          ),
+        })),
+      actions: [
+        {
+          id: 'merge-duplicates',
+          label: t('issues.merge'),
+          destructive: true,
+          confirm: (entities) =>
+            t('issues.mergeConfirm', {
+              count: entities.reduce(
+                (sum, entity) => sum + (entity.cleanup?.members?.length ?? 0),
+                0
+              ),
+              file: entities[0]?.file ?? '',
+            }),
+          run: async (entities, deps) =>
+            describeMerge(await mergeDuplicates(entities, deps.feed)),
+        },
+      ],
+    },
+  };
+}
+
+/** `${file} rows ${text}`, naming the field when the group has one. */
+function fieldLabel(
+  withField: (field: string) => string,
+  without: string
+): IssueKind['label'] {
+  return (group) =>
+    t('issues.rows', {
+      file: group.file,
+      text: group.field ? withField(group.field) : without,
+    });
+}
+
+/** The unclean-value notices: one fix for all three. */
+function uncleanKind(label: IssueKind['label']): IssueKind {
+  return {
+    label,
+    note: () => t('issues.hiddenWhitespaceNote'),
+    fix: {
+      // From the value the validator read, so a worker-only table previews
+      // too. A value the fix would empty in a required field stays unfixed.
+      preview: (entities) =>
+        entities.map((entity) => {
+          const cleaned = whitespaceFixValue(
+            entity.file,
+            entity.field,
+            entity.value
+          );
+          return cleaned === undefined
+            ? undefined
+            : {
+                from: formatIssueValue(entity.value),
+                to: formatIssueValue(cleaned),
+              };
+        }),
+      actions: [
+        {
+          id: 'fix-whitespace',
+          label: t('issues.fix'),
+          confirm: (entities) =>
+            t('issues.fixConfirm', {
+              values: t('issues.values', { count: entities.length }),
+            }),
+          run: async (entities, deps) =>
+            describeWhitespaceFix(
+              await applyWhitespaceFix(entities, deps.feed)
+            ),
+        },
+      ],
+    },
+  };
+}
+
+/** An unclean-value label: `key` names the field, `fallback` does not. */
+function uncleanLabel(
+  key:
+    | 'issues.hiddenWhitespaceField'
+    | 'issues.newLineField'
+    | 'issues.nonPrintableField'
+): IssueKind['label'] {
+  return (group) =>
+    t(key, { file: group.file, field: group.field || t('issues.value') });
+}
+
+/** The unused-row cleanups: one delete for every file. */
+function unusedKind(label: IssueKind['label']): IssueKind {
+  return {
+    label,
+    wholeRow: true,
+    note: (group) => {
+      const target = unusedTarget(group.file);
+      if (!target) {
+        throw new Error(`[FeedIssues] unused rows on ${group.file}`);
+      }
+      const refs = usageRefs(target)
+        .map((ref) => `${ref.table}.${ref.field}`)
+        .join(', ');
+      const note = t('issues.unusedNote', { refs });
+      return group.file === 'stops.txt'
+        ? `${note} ${t('issues.unusedStopsNote')}`
+        : note;
+    },
+    detail: () => undefined,
+    removes: (entities) => ({
+      file: entities[0]?.file ?? 'feed',
+      rows: entities.reduce(
+        (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
+        0
+      ),
+    }),
+    fix: {
+      preview: (entities) => entities.map(() => ({ text: t('issues.delete') })),
+      actions: [
+        {
+          id: 'delete-unused',
+          label: t('issues.deleteUnused'),
+          destructive: true,
+          confirm: (entities) =>
+            t('issues.deleteUnusedConfirm', {
+              count: entities.length,
+              file: entities[0]?.file ?? '',
+            }),
+          run: async (entities, deps) =>
+            describeUnusedDelete(await deleteUnusedRows(entities, deps.feed)),
+        },
+      ],
+    },
+  };
+}
+
+/** A prior-notice field the booking type forbids. */
+function bookingForbiddenKind(type: string): IssueKind {
+  return { label: rowsLabel(t('issues.bookingForbidden', { type })) };
+}
+
+/** A field a pickup/drop-off window forbids. */
+function windowForbiddenKind(field: string): IssueKind {
+  return { label: rowsLabel(t('issues.flexForbidden', { field })) };
+}
+
+/** A missing prior-notice field. */
+function missingNamedKind(field: string): IssueKind {
+  return { label: rowsLabel(t('issues.missingNamed', { field })) };
+}
+
+const invalidCodeKind: IssueKind = {
+  label: (group) =>
+    t('issues.invalidCode', {
+      file: group.file,
+      field: group.field || t('issues.value'),
+    }),
+};
+
+const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
+  missing_required_field: {
+    label: fieldLabel(
+      (field) => t('issues.missingNamed', { field }),
+      t('issues.missingRequiredField')
+    ),
   },
-  MISSING_REQUIRED_FILE: { label: rowsLabel(t('issues.missingRequiredFile')) },
-  INVALID_REFERENCE: {
+  missing_required_agency_id: { label: rowsLabel(t('issues.missingAgencyId')) },
+  route_both_short_and_long_name_missing: {
+    label: rowsLabel(t('issues.routeNameMissing')),
+  },
+  missing_stop_name: { label: rowsLabel(t('issues.missingStopName')) },
+  stop_without_location: {
+    label: rowsLabel(t('issues.stopWithoutLocation')),
+  },
+  station_with_parent_station: {
+    label: rowsLabel(t('issues.stationWithParent')),
+  },
+  location_without_parent_station: {
+    label: rowsLabel(t('issues.parentRequired')),
+  },
+  wrong_parent_location_type: {
+    label: rowsLabel(t('issues.wrongParentType')),
+  },
+  stop_access_specified_for_incorrect_location: {
+    label: rowsLabel(t('issues.accessIncorrectLocation')),
+  },
+  stop_access_specified_for_stop_with_no_parent_station: {
+    label: rowsLabel(t('issues.accessNoParent')),
+  },
+  location_with_unexpected_stop_time: {
+    label: rowsLabel(t('issues.unexpectedStopTime')),
+  },
+  missing_level_id: { label: rowsLabel(t('issues.missingLevel')) },
+  missing_required_element: missingNamedKind('id'),
+  missing_required_file: { label: rowsLabel(t('issues.missingRequiredFile')) },
+  missing_calendar_and_calendar_date_files: {
+    label: rowsLabel(t('issues.missingCalendar')),
+  },
+  foreign_key_violation: {
     label: (group) => {
       if (group.file === 'routes.txt' && group.field === 'agency_id') {
         return t('issues.routesBadAgency');
@@ -204,42 +478,118 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
         ? t('issues.routesBadAgencyNote')
         : undefined,
   },
-  EMPTY_FILE: { label: rowsLabel(t('issues.empty')) },
-  DUPLICATE_ID: { label: rowsLabel(t('issues.duplicateId')) },
-  INVALID_COORDINATE: { label: rowsLabel(t('issues.invalidCoordinate')) },
-  INVALID_DATE_FORMAT: { label: rowsLabel(t('issues.invalidDate')) },
-  INVALID_TIME_FORMAT: { label: rowsLabel(t('issues.invalidTime')) },
-  INVALID_NUMBER: { label: rowsLabel(t('issues.invalidNumber')) },
-  INVALID_URL: { label: rowsLabel(t('issues.invalidUrl')) },
-  INVALID_CODE: {
+  empty_required_file: { label: rowsLabel(t('issues.empty')) },
+  duplicate_key: { label: rowsLabel(t('issues.duplicateKey')) },
+  duplicate_geography_id: {
+    label: rowsLabel(t('issues.duplicateGeographyId')),
+  },
+  number_out_of_range: {
+    label: fieldLabel(
+      (field) => t('issues.outOfRangeField', { field }),
+      t('issues.outOfRange')
+    ),
+  },
+  invalid_date: { label: rowsLabel(t('issues.invalidDate')) },
+  invalid_time: { label: rowsLabel(t('issues.invalidTime')) },
+  invalid_integer: { label: rowsLabel(t('issues.invalidNumber')) },
+  invalid_url: { label: rowsLabel(t('issues.invalidUrl')) },
+  invalid_language_code: invalidCodeKind,
+  invalid_timezone: invalidCodeKind,
+  invalid_currency: invalidCodeKind,
+  unexpected_enum_value: {
     label: (group) =>
-      t('issues.invalidCode', {
+      t('issues.unexpectedEnum', {
         file: group.file,
         field: group.field || t('issues.value'),
       }),
   },
-  INVALID_GEOMETRY: {
+  start_and_end_range_equal: { label: rowsLabel(t('issues.rangeEqual')) },
+  start_and_end_range_out_of_order: {
+    label: rowsLabel(t('issues.rangeOrder')),
+  },
+  malformed_json: {
+    label: (group) => t('issues.malformedJson', { file: group.file }),
+  },
+  unsupported_geometry_type: {
+    label: (group) => t('issues.unsupportedGeometry', { file: group.file }),
+  },
+  invalid_geometry: {
     label: (group) => t('issues.invalidGeometry', { file: group.file }),
   },
-  CONDITIONAL_PRESENCE: {
+  conditional_presence: {
     label: rowsLabel(t('issues.conditional')),
   },
-  UNKNOWN_ROUTE_TYPE: { label: rowsLabel(t('issues.unknownRouteType')) },
-  UNKNOWN_LOCATION_TYPE: { label: rowsLabel(t('issues.unknownLocationType')) },
-  INVALID_EXCEPTION_TYPE: {
-    label: rowsLabel(t('issues.invalidExceptionType')),
+  forbidden_geography_id: { label: rowsLabel(t('issues.flexIdConflict')) },
+  missing_pickup_or_drop_off_window: {
+    label: rowsLabel(t('issues.flexWindowMissing')),
   },
-  INVALID_AREA_ASSIGNMENT: { label: rowsLabel(t('issues.invalidArea')) },
-  TRANSLATION_UNKNOWN_FIELD: {
+  forbidden_arrival_or_departure_time: {
+    label: rowsLabel(t('issues.flexTimesWithWindow')),
+  },
+  invalid_pickup_drop_off_window: {
+    label: rowsLabel(t('issues.flexWindowOrder')),
+  },
+  forbidden_pickup_type: windowForbiddenKind('pickup_type'),
+  forbidden_drop_off_type: windowForbiddenKind('drop_off_type'),
+  forbidden_continuous_pickup_drop_off: windowForbiddenKind(
+    'continuous_pickup / continuous_drop_off'
+  ),
+  forbidden_real_time_booking_field_value: bookingForbiddenKind('0'),
+  forbidden_same_day_booking_field_value: bookingForbiddenKind('1'),
+  forbidden_prior_day_booking_field_value: bookingForbiddenKind('2'),
+  forbidden_prior_notice_start_day: {
+    label: rowsLabel(t('issues.startDayWithMax')),
+  },
+  forbidden_prior_notice_start_time: {
+    label: rowsLabel(
+      t('issues.withoutField', {
+        field: 'prior_notice_start_time',
+        other: 'prior_notice_start_day',
+      })
+    ),
+  },
+  missing_prior_notice_duration_min: missingNamedKind(
+    'prior_notice_duration_min'
+  ),
+  missing_prior_notice_last_day: missingNamedKind('prior_notice_last_day'),
+  missing_prior_notice_last_time: missingNamedKind('prior_notice_last_time'),
+  missing_prior_notice_start_time: missingNamedKind('prior_notice_start_time'),
+  timeframe_only_start_or_end_time_specified: {
+    label: rowsLabel(t('issues.onlyOneOf', { a: 'start_time', b: 'end_time' })),
+  },
+  timeframe_start_or_end_time_greater_than_twenty_four_hours: {
+    label: rowsLabel(t('issues.timeAfter24')),
+  },
+  fare_transfer_rule_duration_limit_without_type: {
+    label: rowsLabel(
+      t('issues.withoutField', {
+        field: 'duration_limit',
+        other: 'duration_limit_type',
+      })
+    ),
+  },
+  fare_transfer_rule_duration_limit_type_without_duration_limit: {
+    label: rowsLabel(
+      t('issues.withoutField', {
+        field: 'duration_limit_type',
+        other: 'duration_limit',
+      })
+    ),
+  },
+  invalid_area_assignment: { label: rowsLabel(t('issues.invalidArea')) },
+  translation_unknown_table_name: {
+    label: () => t('issues.translationUnknownTable'),
+  },
+  translation_unknown_field_name: {
     label: () => t('issues.translationUnknownField'),
   },
-  TRANSLATION_ORPHANED_RECORD: {
+  translation_foreign_key_violation: {
     label: () => t('issues.translationOrphanedRecord'),
   },
-  TRANSLATION_ORPHANED_VALUE: {
+  translation_unknown_field_value: {
     label: () => t('issues.translationOrphanedValue'),
   },
-  TRIP_WITHOUT_STOP_TIMES: {
+  unused_trip: {
     label: rowsLabel(t('issues.noStopTimes')),
     fix: {
       preview: (entities, source) => {
@@ -274,80 +624,60 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
       ],
     },
   },
-  ORPHANED_STOP: {
+  orphaned_stop: {
     label: rowsLabel(t('issues.orphaned')),
     note: () => t('issues.orphanedNote'),
   },
-  UNPAIRED_FLEX_ROW: {
+  unpaired_flex_row: {
     label: rowsLabel(t('issues.unpairedFlex')),
     note: () => t('issues.unpairedFlexNote'),
   },
-  RIDER_CATEGORY_DEFAULT: {
-    label: () => t('issues.riderDefault'),
+  fare_product_with_multiple_default_rider_categories: {
+    label: () => t('issues.riderDefaultMany'),
   },
-  NETWORK_ID_CONFLICT: { label: rowsLabel(t('issues.networkConflict')) },
-  MISSING_CALENDAR_FILE: { label: rowsLabel(t('issues.missingCalendar')) },
-  MISSING_COORDS_INHERITED: {
+  fare_product_without_default_rider_category: {
+    label: () => t('issues.riderDefaultNone'),
+  },
+  route_networks_specified_in_more_than_one_file: {
+    label: rowsLabel(t('issues.networkConflict')),
+  },
+  missing_coords_inherited: {
     label: rowsLabel(t('issues.inheritedCoords')),
   },
-  UNCLEAN_VALUE: {
-    label: (group) =>
-      group.field
-        ? t('issues.hiddenWhitespaceField', {
-            file: group.file,
-            field: group.field,
-          })
-        : rowsLabel(t('issues.hiddenWhitespace'))(group),
-    note: () => t('issues.hiddenWhitespaceNote'),
-    fix: {
-      // From the value the validator read, so a worker-only table previews
-      // too. A value the fix would empty in a required field stays unfixed.
-      preview: (entities) =>
-        entities.map((entity) => {
-          const cleaned = whitespaceFixValue(
-            entity.file,
-            entity.field,
-            entity.value
-          );
-          return cleaned === undefined
-            ? undefined
-            : {
-                from: formatIssueValue(entity.value),
-                to: formatIssueValue(cleaned),
-              };
-        }),
-      actions: [
-        {
-          id: 'fix-whitespace',
-          label: t('issues.fix'),
-          confirm: (entities) =>
-            t('issues.fixConfirm', {
-              values: t('issues.values', { count: entities.length }),
-            }),
-          run: async (entities, deps) =>
-            describeWhitespaceFix(
-              await applyWhitespaceFix(entities, deps.feed)
-            ),
-        },
-      ],
-    },
-  },
-  DUPLICATE_KEY: { label: rowsLabel(t('issues.duplicateKey')) },
-  FREQUENCY_OVERLAP: { label: rowsLabel(t('issues.frequencyOverlap')) },
-  FREQUENCY_END_AMBIGUOUS: {
+  leading_or_trailing_whitespaces: uncleanKind(
+    uncleanLabel('issues.hiddenWhitespaceField')
+  ),
+  new_line_in_value: uncleanKind(uncleanLabel('issues.newLineField')),
+  non_ascii_or_non_printable_char: uncleanKind(
+    uncleanLabel('issues.nonPrintableField')
+  ),
+  overlapping_frequency: { label: rowsLabel(t('issues.frequencyOverlap')) },
+  frequency_end_ambiguous: {
     label: rowsLabel(t('issues.frequencyEnd')),
   },
-  UNKNOWN_FILE: {
-    label: (group) => t('issues.unknownFile', { file: group.file }),
+  unknown_file: {
+    label: () => t('issues.unknownFiles'),
     note: () => t('issues.unknownFileNote'),
+    detail: () => undefined,
+    fileInstances: true,
   },
-  SHAPE_SIMPLIFIABLE: {
+  shape_simplifiable: {
     label: () => t('issues.shapesSimplify'),
     note: () =>
       t('issues.shapesSimplifyNote', {
-        distance: formatDistance(CONFIG.SHAPE_CLEANUP_TOLERANCE_M),
+        distance: formatDistance(getShapeTolerance()),
       }),
     detail: () => undefined,
+    removes: (entities) => ({
+      file: 'shapes.txt',
+      rows: entities.reduce(
+        (sum, entity) =>
+          sum +
+          Number(entity.value) -
+          Number(entity.cleanup?.after ?? entity.value),
+        0
+      ),
+    }),
     fix: {
       preview: (entities) =>
         entities.map((entity) => ({
@@ -363,54 +693,166 @@ const ISSUE_KINDS: Record<string, IssueKind> = {
           confirm: (entities) =>
             t('issues.simplifyConfirm', {
               shapes: t('shapes.count', { count: entities.length }),
-              distance: formatDistance(CONFIG.SHAPE_CLEANUP_TOLERANCE_M),
+              distance: formatDistance(getShapeTolerance()),
             }),
           run: async (entities, deps) =>
             describeShapeSimplify(
               await simplifyShapes(
                 entities.map((entity) => entity.id),
                 deps.feed,
-                CONFIG.SHAPE_CLEANUP_TOLERANCE_M
+                getShapeTolerance()
               )
             ),
         },
       ],
     },
   },
-  SERVICE_STARTS_BEFORE_FEED: {
-    label: () => t('issues.servicesBeforeStart'),
-    note: () => t('issues.servicesBeforeStartNote'),
+  route_text_contrast: {
+    label: () => t('issues.routeTextContrast'),
+    note: () => t('issues.routeTextContrastNote'),
     fix: {
-      preview: serviceBoundPreview,
-      actions: [serviceBoundAction('start_date')],
+      preview: (entities) =>
+        entities.map((entity) => ({
+          from: formatIssueValue(entity.value),
+          to: entity.cleanup?.after ?? entity.value,
+        })),
+      actions: [
+        {
+          id: 'route-text-color',
+          label: t('issues.setTextColor'),
+          confirm: (entities) =>
+            t('issues.setTextColorConfirm', {
+              routes: t('count.routes', { count: entities.length }),
+            }),
+          run: async (entities, deps) =>
+            describeCleanupValues(
+              await applyCleanupValues(
+                entities,
+                deps.feed,
+                t('fix.textColorLabel', { count: entities.length })
+              )
+            ),
+        },
+      ],
     },
   },
-  SERVICE_ENDS_BEFORE_FEED: {
-    label: () => t('issues.servicesBeforeEnd'),
-    note: () => t('issues.servicesBeforeEndNote'),
+  unused_row: unusedKind((group) => t('issues.unused', { file: group.file })),
+  unused_shape: unusedKind((group) => t('issues.unused', { file: group.file })),
+  unused_station: unusedKind(() => t('issues.unusedStations')),
+  stop_without_stop_time: unusedKind((group) =>
+    t('issues.unused', { file: group.file })
+  ),
+  redundant_exception: {
+    label: () => t('issues.redundantExceptions'),
+    note: () => t('issues.redundantExceptionsNote'),
+    detail: (entity) => {
+      return collapsedList(
+        entity.value.split(' ').map(formatGtfsDate),
+        CONFIG.ISSUE_DETAIL_DATES
+      );
+    },
+    removes: (entities) => ({
+      file: 'calendar_dates.txt',
+      rows: entities.reduce(
+        (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
+        0
+      ),
+    }),
     fix: {
-      preview: serviceBoundPreview,
-      actions: [serviceBoundAction('end_date')],
+      preview: (entities) =>
+        entities.map((entity) => ({
+          text: t('issues.deleteExceptions', {
+            exceptions: t('count.exceptions', {
+              count: entity.cleanup?.removes ?? 0,
+            }),
+          }),
+        })),
+      actions: [
+        {
+          id: 'delete-redundant-exceptions',
+          label: t('issues.deleteRedundant'),
+          destructive: true,
+          confirm: (entities) =>
+            t('issues.deleteRedundantConfirm', {
+              exceptions: t('count.exceptions', {
+                count: entities.reduce(
+                  (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
+                  0
+                ),
+              }),
+              services: t('count.services', { count: entities.length }),
+            }),
+          run: async (entities, deps) =>
+            describeRedundantDelete(
+              await deleteRedundantExceptions(entities, deps.feed)
+            ),
+        },
+      ],
+    },
+  },
+  duplicate_shape: duplicateKind(
+    () => t('issues.duplicateShapes'),
+    () => t('issues.duplicateShapesNote'),
+    'shapes.txt'
+  ),
+  duplicate_service: duplicateKind(
+    () => t('issues.duplicateServices'),
+    () => t('issues.duplicateServicesNote'),
+    'calendar_dates.txt'
+  ),
+  duplicate_stop: duplicateKind(
+    () => t('issues.duplicateStops'),
+    () =>
+      t('issues.duplicateStopsNote', {
+        radius: CONFIG.DUPLICATE_STOP_RADIUS_M,
+      }),
+    'stops.txt'
+  ),
+  service_window_outside_feed_period: {
+    label: (group) =>
+      t(
+        group.field === 'feed_start_date'
+          ? 'issues.feedStartsLate'
+          : 'issues.feedEndsEarly'
+      ),
+    note: () => t('issues.feedInfoWindowNote'),
+    detail: () => undefined,
+    fix: {
+      preview: (entities) =>
+        entities.map((entity) => ({
+          from: formatGtfsDate(entity.value.trim()),
+          to: formatGtfsDate(entity.cleanup?.after ?? entity.value),
+        })),
+      actions: [
+        {
+          id: 'widen-feed-dates',
+          label: t('issues.widenFeedDates'),
+          confirm: (entities) =>
+            t('issues.widenFeedDatesConfirm', { field: entities[0]?.field }),
+          run: async (entities, deps) =>
+            describeCleanupValues(
+              await applyCleanupValues(
+                entities,
+                deps.feed,
+                t('fix.widenFeedDatesLabel', { field: entities[0]?.field })
+              )
+            ),
+        },
+      ],
     },
   },
 };
 
-/** Codes already warned about for having no kind, so each warns once. */
-const warnedCodes = new Set<string>();
+function issueKind(code: IssueCode): IssueKind {
+  return ISSUE_KINDS[code];
+}
 
-/** The kind for a code, or a generic one built from the code itself. */
-function issueKind(code: string): IssueKind {
-  const kind = ISSUE_KINDS[code];
-  if (kind) {
-    return kind;
+/** A message's code as an issue code; an info code here is a bug. */
+function asIssueCode(code: string): IssueCode {
+  if (!(code in ISSUE_CODES)) {
+    throw new Error(`[FeedIssues] ${code} is not an issue code`);
   }
-  if (!warnedCodes.has(code)) {
-    warnedCodes.add(code);
-    console.warn(
-      `[FeedIssues] no issue kind for ${code}, using a generic label`
-    );
-  }
-  return { label: rowsLabel(code.toLowerCase().replace(/_/g, ' ')) };
+  return code as IssueCode;
 }
 
 /** Every group the last pass produced, most instances first. */
@@ -472,7 +914,7 @@ let publishCount = 0;
 /** One issue kind in one file / field, with every row it was raised on. */
 export interface IssueGroup {
   file: string;
-  code: string;
+  code: IssueCode;
   field: string;
   severity: Extract<IssueSeverity, 'error' | 'warning' | 'cleanup'>;
   count: number;
@@ -488,7 +930,7 @@ export function groupKey(group: IssueGroup): string {
 
 /**
  * Groups messages by file, code and field. Field is part of the key because a
- * single file raises INVALID_REFERENCE for several different columns, and
+ * single file raises foreign_key_violation for several different columns, and
  * "stop_times rows with a stop_id that does not exist" is actionable where
  * "stop_times rows referencing a record that does not exist" is not.
  */
@@ -505,7 +947,7 @@ export function deriveFeedIssueGroups(
     for (const message of messages) {
       const candidate: IssueGroup = {
         file: message.file ?? 'feed',
-        code: message.code ?? 'UNKNOWN',
+        code: asIssueCode(message.code),
         field: message.field ?? '',
         severity,
         count: 0,
@@ -536,11 +978,9 @@ export function feedIssueGroupLabel(group: IssueGroup): {
   return { label: kind.label(group), note: kind.note?.(group) };
 }
 
-/** Spec anchor of a file's section, or nothing for a non-file group. */
-function specUrl(file: string): string | undefined {
-  return file.endsWith('.txt')
-    ? `https://gtfs.org/documentation/schedule/reference/#${file.replace('.', '')}`
-    : undefined;
+/** The rows a group's fix would delete, or undefined when its kind has none. */
+export function feedIssueRemoves(group: IssueGroup): RowsRemoved | undefined {
+  return issueKind(group.code).removes?.(group.entities);
 }
 
 /** A group's row in the Check issue list. */
@@ -552,31 +992,19 @@ export function feedIssueListRow(group: IssueGroup): IssueListRow {
     label,
     count: group.count,
     why: note,
-    specUrl: specUrl(group.file),
   };
 }
-
-/** Where an instance's link goes. */
-export type IssueNav =
-  | { kind: 'page'; nav: string; id: string }
-  | {
-      kind: 'timetable';
-      route_id: string;
-      service_id: string;
-      direction_id?: string;
-    };
 
 /** One instance of a group, with the entity it stands for. */
 export interface FeedIssueInstance {
   instance: IssueInstance;
   /** Absent for a message raised without a row. */
   entity?: ValidationEntity;
-  nav?: IssueNav;
 }
 
 /**
  * A group's instances, labelled from the rows of the last pass. Ids are the
- * entity's file, key and field (plus an occurrence count, as DUPLICATE_ID
+ * entity's file, key and field (plus an occurrence count, as duplicate_key
  * raises the same key twice), so a selection follows a row across re-checks.
  * An instance the kind's fix previews gets that change, which makes it
  * selectable; the others only link to their page.
@@ -590,20 +1018,28 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
     const base = `${entity.file}|${entity.id}|${entity.field}`;
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
-    const { label, nav } = describeEntity(entity, index);
+    const { label, href } = kind.fileInstances
+      ? { label: entity.file, href: undefined }
+      : describeEntity(entity, index);
+    const members = kind.members?.(entity);
     const instance: IssueInstance = {
       id: n === 0 ? base : `${base}#${n}`,
       label,
-      detail: kind.detail
-        ? kind.detail(entity)
-        : `${entity.field}: ${formatIssueValue(entity.value)}`,
-      link: nav !== undefined,
+      ...(kind.fileInstances && { file: true }),
+      ...(href !== undefined && { href }),
     };
+    if (members) {
+      instance.members = members;
+    } else {
+      instance.detail = kind.detail
+        ? kind.detail(entity)
+        : `${entity.field}: ${formatIssueValue(entity.value)}`;
+    }
     const change = changes[i];
     if (change) {
       instance.change = change;
     }
-    return { instance, entity, nav };
+    return { instance, entity };
   });
   group.loose.forEach((message, i) => {
     out.push({ instance: { id: `loose#${i}`, label: message } });
@@ -615,7 +1051,7 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
 function describeEntity(
   entity: ValidationEntity,
   index: RowIndex
-): { label: string; nav?: IssueNav } {
+): { label: string; href?: string } {
   const page = ENTITY_PAGES[entity.file];
   const row = index.get(entity.file, entity.id);
   const table = entity.file.replace(/\.txt$/, '');
@@ -624,24 +1060,21 @@ function describeEntity(
     : entity.id || entity.file;
 
   if (page && row && String(row[page.idField] ?? '') !== '') {
-    return {
-      label,
-      nav: { kind: 'page', nav: page.nav, id: String(row[page.idField]) },
-    };
+    return { label, href: idHref(entity.file, String(row[page.idField])) };
   }
   if (entity.file === 'calendar.txt' && !row && entity.id !== '') {
     // A service defined only in calendar_dates.txt still has its page.
-    return { label, nav: { kind: 'page', nav: 'service', id: entity.id } };
+    return { label, href: idHref(entity.file, entity.id) };
   }
   if (entity.file === 'trips.txt' && row) {
-    return { label, nav: timetableNav(row) };
+    return { label, href: timetableHref(row) };
   }
   if (entity.file === 'frequencies.txt' && row) {
     // A headway period is edited in the timetable band of its trip's
     // timetable, so it navigates by the trip's route and service. A period
     // whose trip does not exist has nothing to open.
     const trip = index.get('trips.txt', String(row.trip_id ?? ''));
-    return { label, nav: trip ? timetableNav(trip) : undefined };
+    return { label, href: trip ? timetableHref(trip) : undefined };
   }
   return { label };
 }
@@ -653,19 +1086,23 @@ function describeEntity(
  * route and service, which takes three fields off the row rather than the one
  * id `ENTITY_PAGES` carries. A trip missing either id has no timetable to open.
  */
-function timetableNav(row: Record<string, unknown>): IssueNav | undefined {
+function timetableHref(row: Record<string, unknown>): string | undefined {
   const route_id = String(row.route_id ?? '');
   const service_id = String(row.service_id ?? '');
   if (route_id === '' || service_id === '') {
     return undefined;
   }
   const direction_id = String(row.direction_id ?? '');
-  return {
-    kind: 'timetable',
-    route_id,
-    service_id,
-    ...(direction_id !== '' && { direction_id }),
-  };
+  // The timetable is a modal; the link opens it over home.
+  return pageStateHref({
+    type: 'home',
+    modal: {
+      type: 'timetable',
+      route_id,
+      service_id,
+      ...(direction_id !== '' && { direction_id }),
+    },
+  });
 }
 
 /**
@@ -711,43 +1148,89 @@ class RowIndex {
   }
 }
 
-// ─── Dangling references ──────────────────────────────────────────────────────
-// The use sites (entity fields, timetable trip properties) ask whether the
-// value they are about to render is one the last validation pass flagged. Keyed
-// two ways: by value for the read-only render, by row for the per-entity note.
+// ─── Issues by row ────────────────────────────────────────────────────────────
+// The use sites (entity pages, the timetable) ask what the last pass raised
+// on the row they are about to render, by file and primary key.
 
-const danglingByValue = new Set<string>();
-const danglingByRow = new Map<string, ValidationEntity[]>();
+/** One issue raised on a row, with the group the Check modal opens on. */
+export interface RowIssue {
+  key: string;
+  code: IssueCode;
+  severity: IssueGroup['severity'];
+  entity: ValidationEntity;
+}
 
-function valueKey(file: string, field: string, value: string): string {
-  return `${file}:${field}:${value}`;
+const issuesByRow = new Map<string, RowIssue[]>();
+
+/** The timetable's files: a publish that changes their issues redraws it. */
+const TIMETABLE_FILES = new Set(['trips.txt', 'stop_times.txt']);
+
+let timetableIssueSig = '';
+
+/** Bumped by a publish that changes the issues on trips or stop_times rows. */
+let timetableIssuesVersion = 0;
+
+/** Moves when a publish changes the issues the timetable marks. */
+export function getTimetableIssuesVersion(): number {
+  return timetableIssuesVersion;
+}
+
+function rowKey(file: string, id: string): string {
+  return `${file}:${id}`;
+}
+
+const SEVERITY_RANK: Record<RowIssue['severity'], number> = {
+  error: 0,
+  warning: 1,
+  cleanup: 2,
+};
+
+/** Index the groups' entities by row. */
+function indexRowIssues(groups: IssueGroup[]): void {
+  issuesByRow.clear();
+  const timetableParts: string[] = [];
+  for (const group of groups) {
+    const key = groupKey(group);
+    for (const entity of group.entities) {
+      const row = rowKey(entity.file, entity.id);
+      const issue: RowIssue = {
+        key,
+        code: group.code,
+        severity: group.severity,
+        entity,
+      };
+      issuesByRow.set(row, [...(issuesByRow.get(row) ?? []), issue]);
+      if (TIMETABLE_FILES.has(entity.file)) {
+        timetableParts.push(`${key}|${entity.id}|${entity.value}`);
+      }
+    }
+  }
+  for (const issues of issuesByRow.values()) {
+    issues.sort(
+      (a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]
+    );
+  }
+  const sig = timetableParts.join('\n');
+  if (sig !== timetableIssueSig) {
+    timetableIssueSig = sig;
+    timetableIssuesVersion += 1;
+  }
 }
 
 /**
- * Publish the groups the Check modal lists, index the dangling references so
- * the use sites can colour them, and tell the listeners.
+ * Publish the groups the Check modal lists, index them by row so the use
+ * sites can mark them, and tell the listeners.
  */
 function publishFeedIssues(
   results: ValidationResults,
   source?: FeedIssueRowSource
 ): void {
-  danglingByValue.clear();
-  danglingByRow.clear();
-  for (const message of results.errors) {
-    const entity = message.entity;
-    if (!entity || message.code !== 'INVALID_REFERENCE') {
-      continue;
-    }
-    danglingByValue.add(valueKey(entity.file, entity.field, entity.value));
-    const key = `${entity.file}:${entity.id}`;
-    danglingByRow.set(key, [...(danglingByRow.get(key) ?? []), entity]);
-  }
-
   currentGroups = deriveFeedIssueGroups(results);
   groupsByKey.clear();
   for (const group of currentGroups) {
     groupsByKey.set(groupKey(group), group);
   }
+  indexRowIssues(currentGroups);
   publishedSource = source;
   validatedKey = revalidator?.getStalenessKey() ?? null;
   publishCount += 1;
@@ -770,20 +1253,21 @@ export function feedIssuesNeedRefresh(): boolean {
 }
 
 /**
- * Re-run validation if the feed has changed since the issues were published.
+ * Re-run validation now if the feed has changed since the issues were
+ * published.
  *
- * Called by whatever is about to draw the issues (the home panel, the Check
- * modal). Validation
- * is a full synchronous pass over every table including stop_times, so it is
- * deliberately not wired to the patch events: an edit costs nothing until
- * something asks to see the issues again.
+ * The scheduled pass (`scheduleFeedIssuePass`) calls this once edits settle;
+ * callers that act on the issues (the Check modal, export) call it directly so
+ * they never act on a pass that is behind the feed.
  *
- * The patch version is half the staleness watermark because every user edit
+ * The patch version is part of the staleness watermark because every user edit
  * goes through the patch log, and it moves on undo, redo and jump too, so
- * undoing a fix brings the issue back. The feed generation is the other half:
+ * undoing a fix brings the issue back. The feed generation is another part:
  * the patch version resets to 0 on a feed swap, so a fresh unedited feed and
  * the empty boot scaffold both read 0 and the version alone would report "not
  * stale" while these issues describe a feed that is no longer loaded.
+ * The shape simplify tolerance is the last: moving the Check slider re-runs
+ * shape_simplifiable.
  *
  * The pass yields to the event loop, so callers arriving during one are
  * serialized behind it rather than sweeping every table alongside it, and a
@@ -837,12 +1321,82 @@ export async function refreshFeedIssuesIfStale(): Promise<boolean> {
   return publishCount !== publishedBefore;
 }
 
-export function isDanglingReference(
-  file: string,
-  field: string,
-  value: string
-): boolean {
-  return value !== '' && danglingByValue.has(valueKey(file, field, value));
+/** The debounce timer of the scheduled pass, while it is counting down. */
+let passTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Cancels the scheduled pass's idle callback, while it is waiting. */
+let cancelPassIdle: (() => void) | null = null;
+
+/** Told after each scheduled pass, with the error if it failed. */
+const passSettledListeners = new Set<(error?: unknown) => void>();
+
+function passScheduled(): boolean {
+  return passTimer !== null || cancelPassIdle !== null;
+}
+
+/**
+ * Validate once the feed has been quiet for `VALIDATE_DEBOUNCE_MS` and the
+ * browser is idle. Called after a feed load and after every patch (undo and
+ * redo included); each call restarts the countdown, so a burst of edits costs
+ * one pass.
+ */
+export function scheduleFeedIssuePass(): void {
+  if (passTimer !== null) {
+    clearTimeout(passTimer);
+  }
+  cancelPassIdle?.();
+  cancelPassIdle = null;
+  passTimer = setTimeout(() => {
+    passTimer = null;
+    cancelPassIdle = runWhenIdle(() => {
+      cancelPassIdle = null;
+      void runScheduledPass();
+    });
+  }, CONFIG.VALIDATE_DEBOUNCE_MS);
+}
+
+async function runScheduledPass(): Promise<void> {
+  let failure: unknown;
+  try {
+    await refreshFeedIssuesIfStale();
+  } catch (error) {
+    console.error('[FeedIssues] scheduled pass failed:', error);
+    failure = error;
+  }
+  // A pass discarded because the feed moved on: the edit that moved it has
+  // normally scheduled the next one already.
+  if (failure === undefined && feedIssuesNeedRefresh() && !passScheduled()) {
+    scheduleFeedIssuePass();
+  }
+  for (const listener of passSettledListeners) {
+    listener(failure);
+  }
+}
+
+/**
+ * Resolve once the published issues describe the feed as it is, or once
+ * `stillWanted` turns false. Waits on the scheduled pass rather than running
+ * one, scheduling it if none is due. Rejects if a scheduled pass fails.
+ */
+export async function waitForCurrentFeedIssues(
+  stillWanted: () => boolean
+): Promise<void> {
+  while (stillWanted() && feedIssuesNeedRefresh()) {
+    if (!passScheduled()) {
+      scheduleFeedIssuePass();
+    }
+    await new Promise<void>((resolve, reject) => {
+      const listener = (error?: unknown): void => {
+        passSettledListeners.delete(listener);
+        if (error === undefined) {
+          resolve();
+        } else {
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
+      };
+      passSettledListeners.add(listener);
+    });
+  }
 }
 
 /**
@@ -854,48 +1408,183 @@ export function markReferenceResolved(
   field: string,
   value: string
 ): void {
-  danglingByValue.delete(valueKey(file, field, value));
-  for (const [key, entities] of danglingByRow) {
-    const kept = entities.filter(
-      (entity) =>
+  for (const [row, issues] of issuesByRow) {
+    const kept = issues.filter(
+      (issue) =>
         !(
-          entity.file === file &&
-          entity.field === field &&
-          entity.value === value
+          issue.code === 'foreign_key_violation' &&
+          issue.entity.file === file &&
+          issue.entity.field === field &&
+          issue.entity.value === value
         )
     );
     if (kept.length === 0) {
-      danglingByRow.delete(key);
-    } else {
-      danglingByRow.set(key, kept);
+      issuesByRow.delete(row);
+    } else if (kept.length !== issues.length) {
+      issuesByRow.set(row, kept);
     }
   }
 }
 
-/** The dangling references on one row, for the note on its own page. */
-export function getRowDanglingRefs(
+/** Every issue the last pass raised on one row, errors first. */
+export function getRowIssues(file: string, recordId: string): RowIssue[] {
+  return issuesByRow.get(rowKey(file, recordId)) ?? [];
+}
+
+/** Whether an issue is marked beside the page title rather than a field. */
+function isWholeRowIssue(issue: RowIssue): boolean {
+  return !issue.entity.field || issueKind(issue.code).wholeRow === true;
+}
+
+/** The issues on one field of one row, errors first. */
+export function getFieldIssues(
   file: string,
-  recordId: string
-): ValidationEntity[] {
-  return danglingByRow.get(`${file}:${recordId}`) ?? [];
+  recordId: string,
+  field: string
+): RowIssue[] {
+  return getRowIssues(file, recordId).filter(
+    (issue) => issue.entity.field === field && !isWholeRowIssue(issue)
+  );
 }
 
 /**
- * The warning note an entity page carries when its own row has a broken
- * reference, so arriving from the Check modal lands on something that
- * explains itself.
+ * What a row's issue markers show, so a page can tell whether a publish
+ * changed them and it needs a redraw.
  */
-export function renderEntityIssueNote(file: string, recordId: string): string {
-  const refs = getRowDanglingRefs(file, recordId);
-  if (refs.length === 0) {
-    return '';
+export function rowIssueSignature(file: string, recordId: string): string {
+  return getRowIssues(file, recordId)
+    .map((issue) => `${issue.key}=${issue.entity.value}`)
+    .join('\n');
+}
+
+/** daisyUI classes per severity: badge, and a field box's border. */
+const SEVERITY_CLASSES: Record<
+  RowIssue['severity'],
+  { badge: string; field: string; text: string }
+> = {
+  error: {
+    badge: 'badge-error',
+    field: 'text-error border-error',
+    text: 'text-error font-semibold',
+  },
+  warning: {
+    badge: 'badge-warning',
+    field: 'border-warning',
+    text: 'text-warning font-semibold',
+  },
+  cleanup: {
+    badge: 'badge-info',
+    field: 'border-info',
+    text: 'text-info',
+  },
+};
+
+/** The attributes the Check link listener opens an issue's group by. */
+function checkLinkAttrs(issue: RowIssue): string {
+  return `data-check-issue="${escapeHtml(issue.key)}" data-check-row="${escapeHtml(issue.entity.id)}"`;
+}
+
+/** One issue's detail: what is wrong with which field. */
+function rowIssueDetail(issue: RowIssue): string {
+  const { entity } = issue;
+  if (issue.code === 'foreign_key_violation') {
+    return t('issues.danglingRef', {
+      field: entity.field,
+      value: formatIssueValue(entity.value),
+    });
   }
-  return renderIssueCard(
-    t('issues.recordTitle'),
-    refs.map((ref) => ({
-      label: t('issues.danglingRef', { field: ref.field, value: ref.value }),
-      count: 1,
-      note: t('issues.danglingNote'),
-    }))
+  const kind = issueKind(issue.code);
+  if (kind.detail) {
+    return instanceSummary(kind.detail(entity) ?? '');
+  }
+  return entity.field
+    ? `${entity.field}: ${formatIssueValue(entity.value)}`
+    : '';
+}
+
+function rowIssueLabel(issue: RowIssue): string {
+  const group = getFeedIssueGroup(issue.key);
+  return group ? feedIssueGroupLabel(group).label : issue.code;
+}
+
+/**
+ * Marks the element wrapping an entity page's fields with its row's issue
+ * signature, which the redraw after a validation pass compares.
+ */
+export function rowIssuesSlotAttrs(file: string, recordId: string): string {
+  return `data-row-issues data-file="${escapeHtml(file)}" data-row="${escapeHtml(recordId)}" data-sig="${escapeHtml(rowIssueSignature(file, recordId))}"`;
+}
+
+/** How a field or row with issues is marked; all empty without issues. */
+export interface IssueMarking {
+  /** A badge button opening Check on the worst issue. */
+  marker: string;
+  /** Border and text classes for an entity page's field box. */
+  fieldClass: string;
+  /** Text classes for a timetable value. */
+  textClass: string;
+  /** One line per issue: its label and detail. */
+  titles: string[];
+}
+
+/**
+ * An issue's full description for a hover tooltip: label, detail, note and,
+ * for a validator notice, its rule.
+ */
+function issueDescription(issue: RowIssue): string {
+  const group = getFeedIssueGroup(issue.key);
+  const note = group ? issueKind(issue.code).note?.(group) : undefined;
+  const rule = validatorRuleUrl(issue.code)
+    ? t('issues.validatorRuleTip', { code: issue.code })
+    : undefined;
+  return [
+    [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': '),
+    note,
+    rule,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function markIssues(issues: RowIssue[]): IssueMarking {
+  if (issues.length === 0) {
+    return { marker: '', fieldClass: '', textClass: '', titles: [] };
+  }
+  const worst = issues[0];
+  const classes = SEVERITY_CLASSES[worst.severity];
+  const titles = issues.map((issue) =>
+    [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': ')
   );
+  const title = escapeHtml(issues.map(issueDescription).join('\n\n'));
+  return {
+    marker: `<button type="button" tabindex="-1" class="badge badge-xs ${classes.badge} cursor-pointer" data-field-issue-marker ${checkLinkAttrs(worst)} title="${title}" aria-label="${title}">!</button>`,
+    fieldClass: classes.field,
+    textClass: classes.text,
+    titles,
+  };
+}
+
+/** A field's marking, from its worst issue. */
+export function fieldIssueMarker(
+  file: string,
+  recordId: string,
+  field: string
+): IssueMarking {
+  return markIssues(getFieldIssues(file, recordId, field));
+}
+
+/**
+ * The marking beside an entity page's title: issues about the whole row, or
+ * raised on no field.
+ */
+export function rowTitleIssueMarker(
+  file: string,
+  recordId: string
+): IssueMarking {
+  return markIssues(getRowIssues(file, recordId).filter(isWholeRowIssue));
+}
+
+/** A whole row's marking, from its worst issue on any field. */
+export function rowIssueMarker(file: string, recordId: string): IssueMarking {
+  return markIssues(getRowIssues(file, recordId));
 }
