@@ -1413,7 +1413,7 @@ export class UIController {
       );
       if (addPathwayTooltip) {
         addPathwayTooltip.setAttribute(
-          'data-tip',
+          'title',
           mode === MapMode.ADD_PATHWAY
             ? t('shell.addPathwayActive')
             : hasExpandedStation

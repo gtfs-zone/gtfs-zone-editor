@@ -11,17 +11,17 @@ import { introHtml } from './intro';
 const MAP_TOOLS = `
   <div class="card card-bordered bg-base-100 shadow-lg p-1 flex-shrink-0 pointer-events-auto">
     <div class="join">
-      <button id="pointer-btn" class="btn btn-sm btn-square join-item btn-primary tooltip tooltip-bottom" data-tip="${t('shell.pointer')}">
+      <button id="pointer-btn" class="btn btn-sm btn-square join-item btn-primary" title="${t('shell.pointer')}">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 2l12 10-6 1-3 6L6 2z" />
         </svg>
       </button>
-      <button id="add-stop-btn" class="btn btn-sm btn-square join-item tooltip tooltip-bottom" data-tip="${t('shell.addStop')}">
+      <button id="add-stop-btn" class="btn btn-sm btn-square join-item" title="${t('shell.addStop')}">
         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
         </svg>
       </button>
-      <div class="tooltip tooltip-bottom join-item" id="add-pathway-tooltip" data-tip="${t('shell.addPathwayExpand')}">
+      <div class="inline-block join-item" id="add-pathway-tooltip" title="${t('shell.addPathwayExpand')}">
         <button id="add-pathway-btn" class="btn btn-sm btn-square" disabled>
           <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <circle cx="13.5" cy="4.5" r="1.75" stroke-width="2" />

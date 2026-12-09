@@ -961,10 +961,10 @@ export class GTFSEditor {
 
     if (!canUndo && !canRedo) {
       if (undoTooltip) {
-        undoTooltip.dataset.tip = t('nav.nothingToUndo');
+        undoTooltip.title = t('nav.nothingToUndo');
       }
       if (redoTooltip) {
-        redoTooltip.dataset.tip = t('nav.nothingToRedo');
+        redoTooltip.title = t('nav.nothingToRedo');
       }
       return;
     }
@@ -977,11 +977,11 @@ export class GTFSEditor {
         if (undoTooltip) {
           if (canUndo) {
             const undoPatch = history.find((r) => r.version === currentVersion);
-            undoTooltip.dataset.tip = undoPatch
+            undoTooltip.title = undoPatch
               ? t('nav.undoLabel', { label: humanLabel(undoPatch.patch) })
               : t('nav.nothingToUndo');
           } else {
-            undoTooltip.dataset.tip = t('nav.nothingToUndo');
+            undoTooltip.title = t('nav.nothingToUndo');
           }
         }
 
@@ -990,11 +990,11 @@ export class GTFSEditor {
             const redoPatch = history.find(
               (r) => r.version === currentVersion + 1
             );
-            redoTooltip.dataset.tip = redoPatch
+            redoTooltip.title = redoPatch
               ? t('nav.redoLabel', { label: humanLabel(redoPatch.patch) })
               : t('nav.nothingToRedo');
           } else {
-            redoTooltip.dataset.tip = t('nav.nothingToRedo');
+            redoTooltip.title = t('nav.nothingToRedo');
           }
         }
       })
