@@ -132,7 +132,7 @@ Open work (partly or not covered) by severity and cost:
 | Notice | Severity | Ours | Status | Cost | Notes |
 | --- | --- | --- | --- | --- | --- |
 | [`route_both_short_and_long_name_missing`](https://gtfs-validator.mobilitydata.org/rules.html#route_both_short_and_long_name_missing-rule) | error | `route_both_short_and_long_name_missing` | covered | cheap |  |
-| [`route_color_contrast`](https://gtfs-validator.mobilitydata.org/rules.html#route_color_contrast-rule) | warning | `route_text_contrast` | partly | cheap | ours is a cleanup on WCAG contrast under 3:1 with spec defaults; theirs a warning on a Rec. 601 luma difference under 72, explicit colors only |
+| [`route_color_contrast`](https://gtfs-validator.mobilitydata.org/rules.html#route_color_contrast-rule) | warning | `route_text_contrast` | partly | cheap | ours is an info on WCAG contrast under 3:1 with spec defaults; theirs a warning on a Rec. 601 luma difference under 72, explicit colors only |
 | [`route_long_name_contains_short_name`](https://gtfs-validator.mobilitydata.org/rules.html#route_long_name_contains_short_name-rule) | warning |  | not covered | cheap |  |
 | [`route_short_name_too_long`](https://gtfs-validator.mobilitydata.org/rules.html#route_short_name_too_long-rule) | warning |  | not covered | cheap |  |
 | [`same_name_and_description_for_route`](https://gtfs-validator.mobilitydata.org/rules.html#same_name_and_description_for_route-rule) | warning |  | not covered | cheap |  |
@@ -163,7 +163,7 @@ Open work (partly or not covered) by severity and cost:
 | [`stops_too_close`](https://gtfs-validator.mobilitydata.org/rules.html#stops_too_close-rule) | warning |  | not covered | heavy | pairwise distance over all stops; needs a spatial index |
 | [`stations_too_close`](https://gtfs-validator.mobilitydata.org/rules.html#stations_too_close-rule) | warning |  | not covered | heavy | pairwise distance over all stations |
 | [`stop_too_close_to_non_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#stop_too_close_to_non_parent_station-rule) | warning |  | not covered | heavy | pairwise distance, stops against stations |
-| [`unused_station`](https://gtfs-validator.mobilitydata.org/rules.html#unused_station-rule) | warning | `unused_station` | covered | cheap | ours is a cleanup with a delete fix |
+| [`unused_station`](https://gtfs-validator.mobilitydata.org/rules.html#unused_station-rule) | warning | `unused_station` | covered | cheap | ours is an info with a delete fix |
 | [`stop_without_stop_time`](https://gtfs-validator.mobilitydata.org/rules.html#stop_without_stop_time-rule) | warning | `stop_without_stop_time` | partly | cheap | ours skips a stop any other file names (transfers, stop_areas, ...); theirs looks at stop_times only |
 | [`location_with_unexpected_stop_time`](https://gtfs-validator.mobilitydata.org/rules.html#location_with_unexpected_stop_time-rule) | error | `location_with_unexpected_stop_time` | covered | cheap | stop_times.stop_id pointing at a station, entrance, node or boarding area |
 | [`stop_without_zone_id`](https://gtfs-validator.mobilitydata.org/rules.html#stop_without_zone_id-rule) | info |  | not covered | cheap | fare_rules zone fares only |
@@ -205,7 +205,7 @@ Open work (partly or not covered) by severity and cost:
 | [`equal_shape_distance_diff_coordinates_distance_below_threshold`](https://gtfs-validator.mobilitydata.org/rules.html#equal_shape_distance_diff_coordinates_distance_below_threshold-rule) | warning |  | not covered | cheap | per shape, in the shape scan |
 | [`equal_shape_distance_same_coordinates`](https://gtfs-validator.mobilitydata.org/rules.html#equal_shape_distance_same_coordinates-rule) | warning |  | not covered | cheap | per shape, in the shape scan; shape_simplifiable already drops these points |
 | [`single_shape_point`](https://gtfs-validator.mobilitydata.org/rules.html#single_shape_point-rule) | warning |  | not covered | cheap |  |
-| [`unused_shape`](https://gtfs-validator.mobilitydata.org/rules.html#unused_shape-rule) | warning | `unused_shape` | covered | cheap | ours is a cleanup with a delete fix |
+| [`unused_shape`](https://gtfs-validator.mobilitydata.org/rules.html#unused_shape-rule) | warning | `unused_shape` | covered | cheap | ours is an info with a delete fix |
 
 ### Calendar and feed window
 
@@ -221,7 +221,7 @@ Open work (partly or not covered) by severity and cost:
 | [`trip_coverage_not_active_for_next7_days`](https://gtfs-validator.mobilitydata.org/rules.html#trip_coverage_not_active_for_next7_days-rule) | warning |  | not covered | cheap | relative to today; trips per service date |
 | [`big_gap_in_service`](https://gtfs-validator.mobilitydata.org/rules.html#big_gap_in_service-rule) | info |  | not covered | cheap |  |
 | [`service_extends_far_in_the_future`](https://gtfs-validator.mobilitydata.org/rules.html#service_extends_far_in_the_future-rule) | info |  | not covered | cheap | relative to today |
-| [`service_window_outside_feed_period`](https://gtfs-validator.mobilitydata.org/rules.html#service_window_outside_feed_period-rule) | info | `service_window_outside_feed_period` | covered | cheap | ours is a cleanup that moves the feed_info date; theirs info |
+| [`service_window_outside_feed_period`](https://gtfs-validator.mobilitydata.org/rules.html#service_window_outside_feed_period-rule) | info | `service_window_outside_feed_period` | covered | cheap | ours has a fix that moves the feed_info date |
 | [`feed_valid_beyond_total_service_window`](https://gtfs-validator.mobilitydata.org/rules.html#feed_valid_beyond_total_service_window-rule) | info |  | not covered | cheap | the opposite of `service_window_outside_feed_period` |
 
 ### Frequencies and transfers
@@ -342,11 +342,10 @@ above. The `editor` codes have no matching notice:
 | `invalid_area_assignment` | error | stop_areas naming a location_type other than 0 or 1 |
 | `frequency_end_ambiguous` | warning | an exact_times end_time on a departure |
 | `fare_product_without_default_rider_category` | error | a fare product with several rider categories and no default |
-| `shape_simplifiable` | cleanup | shapes the simplifier would drop points from |
-| `route_text_contrast` | cleanup | near `route_color_contrast`, on a different metric |
-| `unused_row` | cleanup | unused services, routes, agencies and levels (shapes, stations and stops report as `unused_shape`, `unused_station` and `stop_without_stop_time`) |
-| `redundant_exception` | cleanup | calendar_dates rows that repeat the calendar |
-| `duplicate_shape` | cleanup | identical shapes |
-| `duplicate_service` | cleanup | services that run on the same dates |
-| `duplicate_stop` | cleanup | stops with the same name close together |
-| `agency_count`, `route_count`, `stop_count`, `trip_count`, `stop_time_count`, `shape_point_count` | info | row counts |
+| `shape_simplifiable` | info | shapes the simplifier would drop points from |
+| `route_text_contrast` | info | near `route_color_contrast`, on a different metric |
+| `unused_row` | info | unused services, routes, agencies and levels (shapes, stations and stops report as `unused_shape`, `unused_station` and `stop_without_stop_time`) |
+| `redundant_exception` | info | calendar_dates rows that repeat the calendar |
+| `duplicate_shape` | info | identical shapes |
+| `duplicate_service` | info | services that run on the same dates |
+| `duplicate_stop` | info | stops with the same name close together |

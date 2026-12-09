@@ -1,7 +1,7 @@
 /**
  * The Check modal: every feed issue in one place, in two levels.
  *
- * Level 1 lists the issue groups by severity (`ui/issue-list`); a click opens
+ * Level 1 lists the issue groups in one list, by severity (`ui/issue-list`); a click opens
  * level 2, that group's instances (`ui/instance-list`), where the group's
  * actions run on the selected instances only. The open group lives in
  * `modal_table` and an optional row in `modal_row` (an entity page's issue
@@ -24,6 +24,7 @@ import type { NavigationEvent } from 'gtfs-zone-web-common/ui/page-state-manager
 import {
   issueBadgeCount,
   renderIssueList,
+  severityLabel,
 } from 'gtfs-zone-web-common/ui/issue-list';
 import {
   mountInstanceList,
@@ -372,7 +373,15 @@ export async function showCheckModal(
       : storageFailed
         ? storageError()
         : renderModalLoading();
-    root.innerHTML = `<div class="flex-1 min-h-0 overflow-y-auto space-y-4">${renderIssueList(rows)}${storageRows}</div>`;
+    root.innerHTML = `
+      <div class="flex-1 min-h-0 overflow-y-auto space-y-4">
+        ${renderIssueList(rows)}
+        <section class="space-y-1">
+          <h3 class="font-semibold text-sm">${escapeHtml(severityLabel('storage'))}</h3>
+          ${storageRows}
+        </section>
+      </div>
+    `;
   };
 
   /**

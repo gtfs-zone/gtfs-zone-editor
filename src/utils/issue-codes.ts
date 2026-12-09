@@ -125,15 +125,6 @@ export function validatorRuleUrl(code: IssueCode): string | undefined {
     : undefined;
 }
 
-/** Codes of the info level: row counts, not problems. Editor-only. */
-export type InfoCode =
-  | 'agency_count'
-  | 'route_count'
-  | 'stop_count'
-  | 'trip_count'
-  | 'stop_time_count'
-  | 'shape_point_count';
-
 /**
  * One broken rule: the code it reports under, the field it blames (the
  * issue entity's field) and the message for the row.

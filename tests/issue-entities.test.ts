@@ -119,11 +119,7 @@ async function sweep(
 describe('Check issue entities', () => {
   it('raises every row-scoped code with its row', async () => {
     const results = await sweep(BROKEN_FEED);
-    const messages = [
-      ...results.errors,
-      ...results.warnings,
-      ...results.cleanup,
-    ];
+    const messages = [...results.errors, ...results.warnings, ...results.info];
     const feedLevel = new Set<string>(FEED_LEVEL_CODES);
     const rowless = messages
       .filter((m) => !m.entity && !feedLevel.has(m.code))

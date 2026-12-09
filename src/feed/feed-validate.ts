@@ -11,8 +11,8 @@
  * for each trip using it. The times of unedited trips and the points of
  * unedited shapes are checked once per base and cached.
  *
- * Besides errors and warnings the sweep proposes cleanups: rows a fix would
- * rewrite or delete (shapes that simplify, unused rows, duplicates).
+ * Besides errors and warnings the sweep raises infos, mostly cleanups: rows a
+ * fix would rewrite or delete (shapes that simplify, unused rows, duplicates).
  * Each carries what the cleanup would write, so the Check modal can preview it
  * without reading the rows again.
  */
@@ -62,7 +62,6 @@ import {
 import { generateCompositeKeyFromRecord } from '../utils/gtfs-primary-keys';
 import type {
   FeedLevelCode,
-  InfoCode,
   IssueCode,
   RuleProblem,
 } from '../utils/issue-codes';
@@ -118,9 +117,9 @@ export interface ValidationEntity {
 }
 
 export interface ValidationMessage {
-  level: 'error' | 'warning' | 'cleanup' | 'info';
+  level: 'error' | 'warning' | 'info';
   message: string;
-  code: IssueCode | InfoCode;
+  code: IssueCode;
   file?: string;
   line?: number;
   field?: string;
@@ -130,7 +129,6 @@ export interface ValidationMessage {
 export interface ValidationResults {
   errors: ValidationMessage[];
   warnings: ValidationMessage[];
-  cleanup: ValidationMessage[];
   info: ValidationMessage[];
   summary: {
     isValid: boolean;
@@ -198,7 +196,7 @@ function rowId(table: string, row: Record<string, unknown>): string {
   }
 }
 
-type MessageLevel = 'error' | 'warning' | 'cleanup';
+type MessageLevel = 'error' | 'warning' | 'info';
 
 /** A message before it is tied to a row of stop_times or shapes. */
 interface RowIssue {
@@ -212,7 +210,6 @@ interface RowIssue {
 class Sweep {
   readonly errors: ValidationMessage[] = [];
   readonly warnings: ValidationMessage[] = [];
-  readonly cleanup: ValidationMessage[] = [];
   readonly info: ValidationMessage[] = [];
   readonly counts: Record<string, number>;
   /** Non-empty locations.geojson feature ids. */
@@ -267,7 +264,7 @@ class Sweep {
         ? this.errors
         : level === 'warning'
           ? this.warnings
-          : this.cleanup;
+          : this.info;
     list.push({
       level,
       message,
@@ -311,10 +308,6 @@ class Sweep {
       code,
       file: file || undefined,
     });
-  }
-
-  addInfo(message: string, code: InfoCode): void {
-    this.info.push({ level: 'info', message, code });
   }
 
   /** Distinct non-empty values of one column of any table, memoized. */
@@ -606,7 +599,6 @@ function agencies(c: Sweep): void {
       );
     }
   });
-  c.addInfo(`Found ${rows.length} agencies`, 'agency_count');
 }
 
 function routes(c: Sweep): void {
@@ -694,7 +686,6 @@ function routes(c: Sweep): void {
       );
     }
   });
-  c.addInfo(`Found ${rows.length} routes`, 'route_count');
 }
 
 function* stops(c: Sweep): Pass {
@@ -886,7 +877,6 @@ function* stops(c: Sweep): Pass {
       );
     }
   }
-  c.addInfo(`Found ${rows.length} stops`, 'stop_count');
 }
 
 function* trips(c: Sweep): Pass {
@@ -945,7 +935,6 @@ function* trips(c: Sweep): Pass {
       }
     }
   });
-  c.addInfo(`Found ${c.counts.trips} trips`, 'trip_count');
 }
 
 // ─── stop_times ──────────────────────────────────────────────────────────────
@@ -1246,7 +1235,6 @@ function* stopTimes(c: Sweep): Pass {
   }
 
   yield* flexPairing(c, flexLists, report);
-  c.addInfo(`Found ${c.counts.stop_times} stop times`, 'stop_time_count');
 }
 
 function conditionalIssue(row: Row, out: RowIssue[]): void {
@@ -1450,7 +1438,6 @@ function* shapes(c: Sweep): Pass {
       }
     }
   }
-  c.addInfo(`Found ${c.counts.shapes} shape points`, 'shape_point_count');
 }
 
 // ─── Other tables ────────────────────────────────────────────────────────────
@@ -2252,7 +2239,7 @@ function* shapeCleanup(c: Sweep): Pass {
       return;
     }
     c.push(
-      'cleanup',
+      'info',
       `Shape '${shapeId}' keeps ${kept} of ${points} points within ${tolerance} m`,
       'shape_simplifiable',
       SHAPES,
@@ -2332,7 +2319,7 @@ function routeTextContrast(c: Sweep): void {
     }
     const id = rowId('routes', route);
     c.push(
-      'cleanup',
+      'info',
       `Route '${id}' text ${ink} on ${fill} has contrast ${ratio.toFixed(1)}:1`,
       'route_text_contrast',
       GTFS_TABLES.ROUTES,
@@ -2365,7 +2352,7 @@ function* unusedRows(c: Sweep): Pass {
     const isUsed = (id: string) => used.some((values) => values.has(id));
     const report = (id: string, removes: number, code: IssueCode) => {
       c.push(
-        'cleanup',
+        'info',
         `${file} row '${id}' is not used by any other row`,
         code,
         file,
@@ -2462,7 +2449,7 @@ function* redundantExceptions(c: Sweep): Pass {
   for (const sid of [...dates.keys()].sort()) {
     const list = dates.get(sid)!.sort();
     c.push(
-      'cleanup',
+      'info',
       `Service '${sid}' has ${list.length} calendar_dates rows that repeat its calendar`,
       'redundant_exception',
       GTFS_TABLES.CALENDAR,
@@ -2511,7 +2498,7 @@ function* feedInfoWindow(c: Sweep): Pass {
       return;
     }
     c.push(
-      'cleanup',
+      'info',
       `feed_info ${field} ${value}, services run ${field === 'feed_start_date' ? 'from' : 'until'} ${edge}`,
       'service_window_outside_feed_period',
       GTFS_TABLES.FEED_INFO,
@@ -2547,7 +2534,7 @@ function pushDuplicateSet(
   removes: number
 ): void {
   c.push(
-    'cleanup',
+    'info',
     `${file} '${set.keep}' has ${set.members.length} identical copies: ${set.members.join(', ')}`,
     code,
     file,
@@ -2669,7 +2656,7 @@ function* duplicateStops(c: Sweep): Pass {
   const radius = CONFIG.DUPLICATE_STOP_RADIUS_M;
   for (const set of nearStopSets(stops, radius)) {
     c.push(
-      'cleanup',
+      'info',
       `stops.txt '${set.keep}' has ${set.members.length} stops with the same name within ${radius} m: ${set.members.join(', ')}`,
       'duplicate_stop',
       GTFS_TABLES.STOPS,
@@ -2710,7 +2697,6 @@ function* sweep(
   return {
     errors: c.errors,
     warnings: c.warnings,
-    cleanup: c.cleanup,
     info: c.info,
     summary: {
       isValid: c.errors.length === 0,
@@ -2724,7 +2710,7 @@ function* sweep(
 /**
  * `results` with shape_simplifiable re-run at `shapeToleranceM`: the other
  * passes do not read the tolerance. The new messages take the old ones' place
- * in the cleanup list.
+ * in the info list.
  */
 function* resimplify(
   results: ValidationResults,
@@ -2737,12 +2723,10 @@ function* resimplify(
   while (!g.next().done) {
     yield 'shapeCleanup';
   }
-  const at = results.cleanup.findIndex((m) => m.code === 'shape_simplifiable');
-  const cleanup = results.cleanup.filter(
-    (m) => m.code !== 'shape_simplifiable'
-  );
-  cleanup.splice(at === -1 ? cleanup.length : at, 0, ...c.cleanup);
-  return { ...results, cleanup };
+  const at = results.info.findIndex((m) => m.code === 'shape_simplifiable');
+  const info = results.info.filter((m) => m.code !== 'shape_simplifiable');
+  info.splice(at === -1 ? info.length : at, 0, ...c.info);
+  return { ...results, info };
 }
 
 /**

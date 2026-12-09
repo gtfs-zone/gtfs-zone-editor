@@ -115,7 +115,7 @@ function cleanupSavings(files: ExportFileSize[]): Saving[] {
   const byFile = new Map(files.map((file) => [file.file, file]));
   const savings: Saving[] = [];
   for (const group of getFeedIssueGroups()) {
-    const removes = group.severity === 'cleanup' && feedIssueRemoves(group);
+    const removes = group.severity === 'info' && feedIssueRemoves(group);
     const file = removes && byFile.get(removes.file);
     if (!removes || removes.rows === 0 || !file || file.rows === 0) {
       continue;

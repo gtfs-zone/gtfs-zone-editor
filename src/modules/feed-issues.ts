@@ -8,10 +8,10 @@
  * optionally, a fix: a preview of what it changes on each instance and the
  * actions that apply it to a selection.
  *
- * Errors, warnings and cleanups are grouped: the info level carries row counts
- * (route_count, stop_count, ...), which are not problems. A cleanup is a
- * change that makes the feed smaller or tidier (shapes that simplify, unused
- * rows, duplicates); the sweep works out its value, which the kind previews.
+ * Severities are the validator's three: error, warning and info. Most infos
+ * are cleanups, changes that make the feed smaller or tidier (shapes that
+ * simplify, unused rows, duplicates); the sweep works out the value, which
+ * the kind previews.
  */
 
 import type { ValidationEntity, ValidationResults } from './gtfs-validator';
@@ -958,7 +958,7 @@ export interface IssueGroup {
   file: string;
   code: IssueCode;
   field: string;
-  severity: Extract<IssueSeverity, 'error' | 'warning' | 'cleanup'>;
+  severity: Extract<IssueSeverity, 'error' | 'warning' | 'info'>;
   count: number;
   entities: ValidationEntity[];
   /** Messages raised without a row, e.g. a missing file. */
@@ -983,7 +983,7 @@ export function deriveFeedIssueGroups(
   const levels = [
     ['error', results.errors],
     ['warning', results.warnings],
-    ['cleanup', results.cleanup],
+    ['info', results.info],
   ] as const;
   for (const [severity, messages] of levels) {
     for (const message of messages) {
@@ -1028,12 +1028,17 @@ export function feedIssueRemoves(group: IssueGroup): RowsRemoved | undefined {
 /** A group's row in the Check issue list. */
 export function feedIssueListRow(group: IssueGroup): IssueListRow {
   const { label, note } = feedIssueGroupLabel(group);
+  const ruleUrl = validatorRuleUrl(group.code);
   return {
     key: groupKey(group),
     severity: group.severity,
     label,
     count: group.count,
     why: note,
+    ...(ruleUrl
+      ? { rule: { href: ruleUrl, text: t('issues.validatorRule') } }
+      : { tag: 'GTFS.zone' }),
+    quickFix: issueKind(group.code).fix !== undefined,
   };
 }
 
@@ -1224,7 +1229,7 @@ function rowKey(file: string, id: string): string {
 const SEVERITY_RANK: Record<RowIssue['severity'], number> = {
   error: 0,
   warning: 1,
-  cleanup: 2,
+  info: 2,
 };
 
 /** Index the groups' entities by row. */
@@ -1514,7 +1519,7 @@ const SEVERITY_CLASSES: Record<
     field: 'border-warning',
     text: 'text-warning font-semibold',
   },
-  cleanup: {
+  info: {
     badge: 'badge-info',
     field: 'border-info',
     text: 'text-info',
