@@ -80,6 +80,15 @@ export const issues: Translation<typeof en> = {
   'issues.unexpectedStopTime':
     'die stop_times nennt, die aber keine Haltestellen oder Bahnsteige sind',
   'issues.missingLevel': 'an einem Aufzug ohne level_id',
+  'issues.bidirectionalExitGate':
+    'die Ausgangssperren mit is_bidirectional=1 sind',
+  'issues.pathwayToStation': 'die an einer Station enden',
+  'issues.pathwayToPlatformWithBoardingAreas':
+    'die an einem Bahnsteig mit Einstiegsbereichen enden',
+  'issues.pathwayToStreetAccessStop':
+    'die an einer Haltestelle mit stop_access=1 enden',
+  'issues.pathwayUnreachable':
+    'die Pathways nicht mit einem Eingang und einem Ausgang verbinden',
   'issues.duplicateGeographyId':
     'deren location_group_id schon die ID einer Haltestelle oder Zone ist',
   'issues.outOfRange': 'mit einer Zahl außerhalb des Bereichs',

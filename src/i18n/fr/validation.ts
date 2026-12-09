@@ -120,4 +120,18 @@ export const validation: Translation<typeof en> = {
     'stop_times nomme ce lieu de location_type={type} ; seuls les arrêts et quais (0) peuvent avoir des horaires',
   'stopRule.missingLevel':
     'level_id est obligatoire pour un arrêt relié par un ascenseur (pathway_mode=5)',
+  'pathwayRule.bidirectionalExitGate':
+    'un portique de sortie (pathway_mode=7) ne doit pas être bidirectionnel',
+  'pathwayRule.toStation':
+    "{field} '{stop}' est une station (location_type=1) ; un pathway doit aboutir à un quai, une entrée, un nœud générique ou une zone d'embarquement",
+  'pathwayRule.toPlatformWithBoardingAreas':
+    "{field} '{stop}' est un quai avec des zones d'embarquement ; reliez plutôt le pathway à ses zones d'embarquement",
+  'pathwayRule.toStreetAccessStop':
+    "{field} '{stop}' a stop_access=1 (accès depuis la rue), aucun pathway ne doit y aboutir",
+  'pathwayRule.unreachableFromEntrance':
+    "aucune entrée n'atteint ce lieu par les pathways",
+  'pathwayRule.unreachableToExit':
+    "aucune sortie n'est accessible depuis ce lieu par les pathways",
+  'pathwayRule.unreachableBoth':
+    'les pathways ne relient ce lieu à aucune entrée ni aucune sortie',
 };

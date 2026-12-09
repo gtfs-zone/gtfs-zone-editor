@@ -72,6 +72,14 @@ export const issues = {
   'issues.unexpectedStopTime':
     'that stop_times names but are not stops or platforms',
   'issues.missingLevel': 'on an elevator pathway without a level_id',
+  'issues.bidirectionalExitGate':
+    'that are exit gates marked is_bidirectional=1',
+  'issues.pathwayToStation': 'that end at a station',
+  'issues.pathwayToPlatformWithBoardingAreas':
+    'that end at a platform with boarding areas',
+  'issues.pathwayToStreetAccessStop': 'that end at a stop with stop_access=1',
+  'issues.pathwayUnreachable':
+    'that pathways do not connect to an entrance and an exit',
   'issues.duplicateGeographyId':
     'whose location_group_id is already a stop or zone id',
   'issues.outOfRange': 'with a number out of range',

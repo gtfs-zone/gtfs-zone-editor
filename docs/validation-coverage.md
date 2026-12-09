@@ -34,9 +34,9 @@ deprecated ones.
 
 | Status | Notices |
 | --- | --- |
-| covered | 50 |
+| covered | 55 |
 | partly | 23 |
-| not covered | 107 |
+| not covered | 102 |
 | not covered (import) | 10 |
 | can't run | 6 |
 | **total** | **196** |
@@ -45,7 +45,7 @@ Open work (partly or not covered) by severity and cost:
 
 | Severity | Cheap | Heavy |
 | --- | --- | --- |
-| error | 66 | 1 |
+| error | 61 | 1 |
 | warning | 46 | 10 |
 | info | 17 | 0 |
 
@@ -242,14 +242,14 @@ Open work (partly or not covered) by severity and cost:
 
 | Notice | Severity | Ours | Status | Cost | Notes |
 | --- | --- | --- | --- | --- | --- |
-| [`bidirectional_exit_gate`](https://gtfs-validator.mobilitydata.org/rules.html#bidirectional_exit_gate-rule) | error |  | not covered | cheap |  |
+| [`bidirectional_exit_gate`](https://gtfs-validator.mobilitydata.org/rules.html#bidirectional_exit_gate-rule) | error | `bidirectional_exit_gate` | covered | cheap |  |
 | [`irrelevant_max_slope_set_for_pathway_mode`](https://gtfs-validator.mobilitydata.org/rules.html#irrelevant_max_slope_set_for_pathway_mode-rule) | warning |  | not covered | cheap |  |
 | [`pathway_dangling_generic_node`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_dangling_generic_node-rule) | warning |  | not covered | cheap |  |
 | [`pathway_loop`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_loop-rule) | warning |  | not covered | cheap |  |
-| [`pathway_to_platform_with_boarding_areas`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_to_platform_with_boarding_areas-rule) | error |  | not covered | cheap |  |
-| [`pathway_to_stop_with_access_outside_of_station_pathways`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_to_stop_with_access_outside_of_station_pathways-rule) | error |  | not covered | cheap |  |
-| [`pathway_to_wrong_location_type`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_to_wrong_location_type-rule) | error |  | not covered | cheap |  |
-| [`pathway_unreachable_location`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_unreachable_location-rule) | error |  | not covered | cheap | graph walk per station; linear |
+| [`pathway_to_platform_with_boarding_areas`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_to_platform_with_boarding_areas-rule) | error | `pathway_to_platform_with_boarding_areas` | covered | cheap |  |
+| [`pathway_to_stop_with_access_outside_of_station_pathways`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_to_stop_with_access_outside_of_station_pathways-rule) | error | `pathway_to_stop_with_access_outside_of_station_pathways` | covered | cheap |  |
+| [`pathway_to_wrong_location_type`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_to_wrong_location_type-rule) | error | `pathway_to_wrong_location_type` | covered | cheap |  |
+| [`pathway_unreachable_location`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_unreachable_location-rule) | error | `pathway_unreachable_location` | covered | cheap | graph walk per station; linear |
 
 ### Fares
 

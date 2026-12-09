@@ -80,6 +80,13 @@ import {
   serviceSignature,
   splitEqual,
 } from '../utils/duplicate-sets';
+import {
+  bidirectionalExitGateProblem,
+  pathwayEndpointProblems,
+  pathwayStops,
+  unreachableLocations,
+  unreachableProblem,
+} from '../utils/pathway-rules';
 import { isRedundantException } from '../utils/redundant-exceptions';
 import {
   elevatorEndpoints,
@@ -1635,6 +1642,67 @@ function stopAreas(c: Sweep): void {
 }
 
 /**
+ * pathways.txt endpoints and the reachability of each station's locations
+ * (`utils/pathway-rules.ts`). Endpoint problems are on the pathway row,
+ * unreachable locations on their stops row.
+ */
+function pathways(c: Sweep): void {
+  const rows = allRows(c.s, 'pathways');
+  if (rows.length === 0) {
+    return;
+  }
+  const file = GTFS_TABLES.PATHWAYS;
+  const stopRows = allRows(c.s, 'stops');
+  const stops = pathwayStops(stopRows);
+  rows.forEach((row, index) => {
+    for (const problem of [
+      bidirectionalExitGateProblem(row),
+      ...pathwayEndpointProblems(row, stops),
+    ]) {
+      if (problem) {
+        c.error(
+          `Row ${index + 1}: ${problem.message}`,
+          problem.code,
+          file,
+          index + 1,
+          {
+            file,
+            id: rowId('pathways', row),
+            field: problem.field,
+            value: row[problem.field] ?? '',
+          }
+        );
+      }
+    }
+  });
+
+  const rowNumbers = new Map<string, number>();
+  stopRows.forEach((stop, index) => {
+    const id = (stop.stop_id ?? '').trim();
+    if (!rowNumbers.has(id)) {
+      rowNumbers.set(id, index + 1);
+    }
+  });
+  for (const u of unreachableLocations(stops, stopRows, rows)) {
+    const problem = unreachableProblem(u);
+    const rowNum = rowNumbers.get(u.stopId) ?? 0;
+    const stop = stopRows[rowNum - 1];
+    c.error(
+      `Row ${rowNum}: ${problem.message}`,
+      problem.code,
+      GTFS_TABLES.STOPS,
+      rowNum,
+      {
+        file: GTFS_TABLES.STOPS,
+        id: rowId('stops', stop),
+        field: problem.field,
+        value: u.stopId,
+      }
+    );
+  }
+}
+
+/**
  * The flex rules the generic sweeps cannot express: the locations.geojson
  * features, and `location_group_id` sharing one ID namespace with
  * `stops.stop_id` and locations.geojson `id`. stop_times.location_id is
@@ -2179,6 +2247,7 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['shapes', shapes],
   ['networks', networks],
   ['stopAreas', stopAreas],
+  ['pathways', pathways],
   ['flexLocations', flexLocations],
   ['frequencies', frequencies],
   ['conditionalPresence', conditionalPresence],

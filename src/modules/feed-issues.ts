@@ -464,6 +464,21 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     label: rowsLabel(t('issues.unexpectedStopTime')),
   },
   missing_level_id: { label: rowsLabel(t('issues.missingLevel')) },
+  bidirectional_exit_gate: {
+    label: rowsLabel(t('issues.bidirectionalExitGate')),
+  },
+  pathway_to_wrong_location_type: {
+    label: rowsLabel(t('issues.pathwayToStation')),
+  },
+  pathway_to_platform_with_boarding_areas: {
+    label: rowsLabel(t('issues.pathwayToPlatformWithBoardingAreas')),
+  },
+  pathway_to_stop_with_access_outside_of_station_pathways: {
+    label: rowsLabel(t('issues.pathwayToStreetAccessStop')),
+  },
+  pathway_unreachable_location: {
+    label: rowsLabel(t('issues.pathwayUnreachable')),
+  },
   missing_required_element: missingNamedKind('id'),
   missing_required_file: { label: rowsLabel(t('issues.missingRequiredFile')) },
   missing_calendar_and_calendar_date_files: {

@@ -123,4 +123,18 @@ export const validation: Translation<typeof en> = {
     'stop_times nennt diesen Ort mit location_type={type}; nur Haltestellen und Bahnsteige (0) dürfen Fahrzeiten haben',
   'stopRule.missingLevel':
     'level_id ist für eine Haltestelle an einem Aufzug-Pathway (pathway_mode=5) erforderlich',
+  'pathwayRule.bidirectionalExitGate':
+    'eine Ausgangssperre (pathway_mode=7) darf nicht bidirektional sein',
+  'pathwayRule.toStation':
+    "{field} '{stop}' ist eine Station (location_type=1); ein Pathway muss an einem Bahnsteig, Eingang, generischen Knoten oder Einstiegsbereich enden",
+  'pathwayRule.toPlatformWithBoardingAreas':
+    "{field} '{stop}' ist ein Bahnsteig mit Einstiegsbereichen; verbinden Sie den Pathway stattdessen mit seinen Einstiegsbereichen",
+  'pathwayRule.toStreetAccessStop':
+    "{field} '{stop}' hat stop_access=1 (Zugang von der Straße), daher darf kein Pathway dort enden",
+  'pathwayRule.unreachableFromEntrance':
+    'kein Eingang erreicht diesen Ort über Pathways',
+  'pathwayRule.unreachableToExit':
+    'von diesem Ort ist über Pathways kein Ausgang erreichbar',
+  'pathwayRule.unreachableBoth':
+    'Pathways verbinden diesen Ort mit keinem Eingang und keinem Ausgang',
 };

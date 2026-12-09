@@ -80,6 +80,15 @@ export const issues: Translation<typeof en> = {
   'issues.unexpectedStopTime':
     'que stop_times nomme mais qui ne sont ni arrêts ni quais',
   'issues.missingLevel': 'sur un ascenseur sans level_id',
+  'issues.bidirectionalExitGate':
+    'qui sont des portiques de sortie marqués is_bidirectional=1',
+  'issues.pathwayToStation': 'qui aboutissent à une station',
+  'issues.pathwayToPlatformWithBoardingAreas':
+    "qui aboutissent à un quai avec des zones d'embarquement",
+  'issues.pathwayToStreetAccessStop':
+    'qui aboutissent à un arrêt avec stop_access=1',
+  'issues.pathwayUnreachable':
+    'que les pathways ne relient pas à une entrée et à une sortie',
   'issues.duplicateGeographyId':
     "dont le location_group_id est déjà l'id d'un arrêt ou d'une zone",
   'issues.outOfRange': 'avec un nombre hors limites',

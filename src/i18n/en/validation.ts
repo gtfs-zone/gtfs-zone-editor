@@ -112,4 +112,18 @@ export const validation = {
     'stop_times names this location_type={type} location; only stops and platforms (0) may have stop times',
   'stopRule.missingLevel':
     'level_id is required for a stop an elevator pathway (pathway_mode=5) connects',
+  'pathwayRule.bidirectionalExitGate':
+    'an exit gate (pathway_mode=7) must not be bidirectional',
+  'pathwayRule.toStation':
+    "{field} '{stop}' is a station (location_type=1); a pathway must end at a platform, entrance, generic node or boarding area",
+  'pathwayRule.toPlatformWithBoardingAreas':
+    "{field} '{stop}' is a platform with boarding areas; connect the pathway to its boarding areas instead",
+  'pathwayRule.toStreetAccessStop':
+    "{field} '{stop}' has stop_access=1 (reached from the street), so no pathway may connect to it",
+  'pathwayRule.unreachableFromEntrance':
+    'no entrance reaches this location through pathways',
+  'pathwayRule.unreachableToExit':
+    'no exit can be reached from this location through pathways',
+  'pathwayRule.unreachableBoth':
+    'pathways connect this location to no entrance and no exit',
 } as const;
