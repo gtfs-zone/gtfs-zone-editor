@@ -176,17 +176,19 @@ export class InteractionHandler {
     // Pointer cursor over routes. Routes are not draggable, so this is a
     // plain pointer/reset pair; still gated on !isDragging so it doesn't
     // stomp the 'grabbing' cursor if a route passes under a dragged stop.
-    this.map.on('mouseenter', 'routes-clickarea', () => {
-      if (this.currentMode === MapMode.NAVIGATE && !this.isDragging) {
-        this.map.getCanvas().style.cursor = 'pointer';
-      }
-    });
+    for (const layer of ['routes-clickarea', 'routes-label']) {
+      this.map.on('mouseenter', layer, () => {
+        if (this.currentMode === MapMode.NAVIGATE && !this.isDragging) {
+          this.map.getCanvas().style.cursor = 'pointer';
+        }
+      });
 
-    this.map.on('mouseleave', 'routes-clickarea', () => {
-      if (!this.isDragging) {
-        this.updateCursor(this.currentMode);
-      }
-    });
+      this.map.on('mouseleave', layer, () => {
+        if (!this.isDragging) {
+          this.updateCursor(this.currentMode);
+        }
+      });
+    }
 
     // Zone polygons. Registered up front like the route handlers above: the
     // layer is added later, when a feed with locations.geojson loads.
@@ -287,11 +289,16 @@ export class InteractionHandler {
       return;
     }
 
-    // If no stops or pathways found, check for route features
-    const routeFeatures = this.queryFeaturesOnLayers(e.point, [
-      'routes-clickarea',
-      'routes-background',
-    ]);
+    // Route labels are drawn above the route lines, so a label wins over
+    // whichever line passes under it
+    const labelFeatures = this.queryFeaturesOnLayers(e.point, ['routes-label']);
+    const routeFeatures =
+      labelFeatures.length > 0
+        ? labelFeatures
+        : this.queryFeaturesOnLayers(e.point, [
+            'routes-clickarea',
+            'routes-background',
+          ]);
 
     if (routeFeatures.length > 0) {
       // Handle route click
