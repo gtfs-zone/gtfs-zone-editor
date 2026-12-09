@@ -946,10 +946,7 @@ export class PageContentRenderer {
     const routePropertiesHTML = `
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-2 min-w-0">
-          <div class="flex items-center gap-1 min-w-0">
-            <h2 class="text-lg font-semibold truncate">${renderCardLabel(getRouteDisplay(routeData))}</h2>
-            ${rowTitleIssueMarker(GTFS_TABLES.ROUTES, route_id).marker}
-          </div>
+          <h2 class="text-lg font-semibold truncate">${renderCardLabel(getRouteDisplay(routeData))}</h2>
           <div class="flex items-center gap-2 shrink-0">
             <button class="btn btn-sm btn-outline open-timetable-btn" data-route-id="${route_id}" data-service-id="${escapeHtml(timetableServiceId ?? '')}" title="${t('page.timetable')}"${timetableServiceId ? '' : ' disabled'}>${renderNavIcon('timetable', { sizeClass: 'h-4 w-4' })}</button>
             <button class="btn btn-sm btn-error btn-outline delete-route-btn" data-route-id="${route_id}" title="${t('common.delete')}">${renderTrashIcon()}</button>

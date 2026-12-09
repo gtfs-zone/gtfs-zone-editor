@@ -20,6 +20,7 @@ import type {
   IssueSeverity,
 } from 'gtfs-zone-web-common/ui/issue-list';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
+import { getNaturalKeyField } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import {
   instanceSummary,
   type InstanceChange,
@@ -186,8 +187,8 @@ export interface IssueKind {
   /** Each instance is a file: its label is the entity's file name. */
   fileInstances?: boolean;
   /**
-   * The issue is about the whole row, not its key field: an entity page marks
-   * it beside the page title instead of on the field.
+   * The issue is about the whole row: an entity page marks it on the row's key
+   * field, or beside the page title when the file has no single key field.
    */
   wholeRow?: boolean;
   fix?: IssueKindFix;
@@ -1478,19 +1479,28 @@ export function getRowIssues(file: string, recordId: string): RowIssue[] {
   return issuesByRow.get(rowKey(file, recordId)) ?? [];
 }
 
-/** Whether an issue is marked beside the page title rather than a field. */
+/** Whether an issue is about the whole row rather than the field it names. */
 function isWholeRowIssue(issue: RowIssue): boolean {
   return !issue.entity.field || issueKind(issue.code).wholeRow === true;
 }
 
-/** The issues on one field of one row, errors first. */
+/** A file's single key field (`stop_id` for stops.txt), or null. */
+function keyFieldOf(file: string): string | null {
+  return getNaturalKeyField(file.replace(/\.(txt|geojson)$/, ''));
+}
+
+/**
+ * The issues on one field of one row, errors first. The row's key field also
+ * carries its whole-row issues.
+ */
 export function getFieldIssues(
   file: string,
   recordId: string,
   field: string
 ): RowIssue[] {
-  return getRowIssues(file, recordId).filter(
-    (issue) => issue.entity.field === field && !isWholeRowIssue(issue)
+  const onKey = field === keyFieldOf(file);
+  return getRowIssues(file, recordId).filter((issue) =>
+    isWholeRowIssue(issue) ? onKey : issue.entity.field === field
   );
 }
 
@@ -1621,13 +1631,18 @@ export function fieldIssueMarker(
 }
 
 /**
- * The marking beside an entity page's title: issues about the whole row, or
- * raised on no field.
+ * The marking beside an entity page's title, for a file with no single key
+ * field to carry its whole-row issues (shapes.txt, feed_info.txt).
  */
 export function rowTitleIssueMarker(
   file: string,
   recordId: string
 ): IssueMarking {
+  if (keyFieldOf(file) !== null) {
+    throw new Error(
+      `[FeedIssues] ${file} marks whole-row issues on its key field, not the title`
+    );
+  }
   return markIssues(getRowIssues(file, recordId).filter(isWholeRowIssue));
 }
 

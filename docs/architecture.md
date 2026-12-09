@@ -160,3 +160,9 @@ the only way to raise without one, and takes only a `FEED_LEVEL_CODES` code
 neither calendar file. A problem spanning rows (a route_networks conflict, a
 fare product's rider categories) is raised once per row.
 `tests/issue-entities.test.ts` holds this over a broken feed.
+
+An issue about the whole row (`IssueKind.wholeRow`: unused rows, duplicates;
+or raised on no field) is marked on the row's key field (`service_id`,
+`stop_id`), and beside the page title only for files without a single key
+field (shapes.txt, feed_info.txt). `tests/whole-row-markers.test.ts` holds
+this.

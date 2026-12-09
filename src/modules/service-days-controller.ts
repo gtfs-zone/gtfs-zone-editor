@@ -29,6 +29,7 @@ import {
   renderFieldLabel,
 } from '../utils/field-component';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
+import { fieldIssueMarker, rowIssuesSlotAttrs } from './feed-issues';
 import {
   DAYS_OF_WEEK,
   renderWeekdayToggles,
@@ -316,9 +317,19 @@ export class ServiceDaysController {
     console.log(
       `[ServiceDaysController] ${service_id} has no calendar.txt row, so its service_id renders read-only`
     );
+    // Issues on the service still key on calendar.txt; the slot lets a pass
+    // that changes them redraw the page.
+    const { marker } = fieldIssueMarker(
+      GTFS_TABLES.CALENDAR,
+      service_id,
+      'service_id'
+    );
+    const label = marker
+      ? `<div class="flex items-center gap-1">${renderFieldLabel(config)}${marker}</div>`
+      : renderFieldLabel(config);
     return `
-      <fieldset class="fieldset isolate">
-        ${renderFieldLabel(config)}
+      <fieldset class="fieldset isolate" ${rowIssuesSlotAttrs(GTFS_TABLES.CALENDAR, service_id)}>
+        ${label}
         <span
           class="px-1 py-1.5 text-sm opacity-70"
           title="${t('svc.renameNeedsRow')}"
