@@ -59,7 +59,10 @@ two network files. In the store it is always the two tables, `networks` +
 the form the feed used, and nothing reads `routes.network_id` afterwards. Which
 form the feed arrived in is remembered as `networksMode` in the feed state
 and decides the export form, unless a network has gained a name (which forces
-the files form). Never write `routes.network_id` outside export.
+the files form). Never write `routes.network_id` outside export, with one
+exception: when the feed also has the network files, Check's
+`route_networks_specified_in_more_than_one_file` fixes clear it (after moving
+it into `route_networks`, or on its own), since import left it in place.
 
 ## Spec overlays
 

@@ -93,6 +93,13 @@ export const fields: Translation<typeof en> = {
   'fix.deletedRedundant': '{exceptions} aus {services} gelöscht',
   'fix.widenFeedDatesLabel': '{field} auf den Betriebszeitraum erweitern',
   'fix.mergeLabel': '{count} doppelte IDs aus {file} zusammenführen',
+  'fix.moveNetworksLabel':
+    'network_id von {count} Linien nach route_networks verschieben',
+  'fix.clearNetworksLabel': 'network_id von {count} Linien leeren',
+  'fix.clearedNetworkIds_one': 'network_id von {count} Linie geleert',
+  'fix.clearedNetworkIds_other': 'network_id von {count} Linien geleert',
+  'fix.addedRouteNetworks': '{count} route_networks-Zeilen hinzugefügt',
+  'fix.addedNetworks': '{count} networks-Zeilen hinzugefügt',
   'fix.merged_one': '{count} Kopie zusammengeführt',
   'fix.merged_other': '{count} Kopien zusammengeführt',
   'fix.repointed_one': '{count} Zeile auf die behaltene ID verwiesen',

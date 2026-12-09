@@ -57,6 +57,10 @@ import {
   describeRedundantDelete,
 } from '../utils/redundant-exceptions-delete';
 import { describeMerge, mergeDuplicates } from '../utils/merge-duplicates';
+import {
+  describeRouteNetworkFix,
+  fixRouteNetworkIds,
+} from '../utils/route-network-fix';
 import { formatGtfsDate } from '../utils/gtfs-date';
 import { getEntityDisplay, renderOptionLabel } from '../utils/entity-display';
 import { CONFIG } from '../config';
@@ -640,6 +644,44 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   },
   route_networks_specified_in_more_than_one_file: {
     label: rowsLabel(t('issues.networkConflict')),
+    note: () => t('issues.networkConflictNote'),
+    fix: {
+      preview: (entities, source) =>
+        entities.map((entity) => {
+          const network = entity.value.trim();
+          const link = source?.byKey('route_networks', entity.id);
+          return {
+            text: link
+              ? t('issues.networkAlreadyLinked', {
+                  network: link.network_id ?? '',
+                })
+              : t('issues.networkMoveInto', { network }),
+          };
+        }),
+      actions: [
+        {
+          id: 'move-network-ids',
+          label: t('issues.networkMove'),
+          confirm: (entities) =>
+            t('issues.networkMoveConfirm', { count: entities.length }),
+          run: async (entities, deps) =>
+            describeRouteNetworkFix(
+              await fixRouteNetworkIds(entities, deps.feed, true)
+            ),
+        },
+        {
+          id: 'clear-network-ids',
+          label: t('issues.networkClear'),
+          destructive: true,
+          confirm: (entities) =>
+            t('issues.networkClearConfirm', { count: entities.length }),
+          run: async (entities, deps) =>
+            describeRouteNetworkFix(
+              await fixRouteNetworkIds(entities, deps.feed, false)
+            ),
+        },
+      ],
+    },
   },
   missing_coords_inherited: {
     label: rowsLabel(t('issues.inheritedCoords')),

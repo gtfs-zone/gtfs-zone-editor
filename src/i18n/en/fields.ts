@@ -89,6 +89,13 @@ export const fields = {
   'fix.deletedRedundant': 'Deleted {exceptions} from {services}',
   'fix.widenFeedDatesLabel': 'Widen {field} to the service window',
   'fix.mergeLabel': 'Merge {count} duplicate {file} ids',
+  'fix.moveNetworksLabel':
+    'Move network_id of {count} routes into route_networks',
+  'fix.clearNetworksLabel': 'Clear network_id on {count} routes',
+  'fix.clearedNetworkIds_one': 'Cleared network_id on {count} route',
+  'fix.clearedNetworkIds_other': 'Cleared network_id on {count} routes',
+  'fix.addedRouteNetworks': 'added {count} route_networks rows',
+  'fix.addedNetworks': 'added {count} networks rows',
   'fix.merged_one': 'Merged {count} copy',
   'fix.merged_other': 'Merged {count} copies',
   'fix.repointed_one': 'pointed {count} row at the kept id',

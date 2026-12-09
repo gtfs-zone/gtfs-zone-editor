@@ -46,6 +46,20 @@ export const issues: Translation<typeof en> = {
   'issues.unpairedFlexNote':
     "D'autres voyages de la ligne associent cette plage à une seconde ligne pour l'autre sens de déplacement.",
   'issues.networkConflict': 'avec un network_id en conflit',
+  'issues.networkConflictNote':
+    "Tant que networks.txt ou route_networks.txt est présent, seul route_networks.txt place les lignes dans des réseaux : routes.network_id est ignoré et n'est pas exporté.",
+  'issues.networkMoveInto': 'Ajouter à {network} dans route_networks',
+  'issues.networkAlreadyLinked': 'Déjà dans {network} dans route_networks',
+  'issues.networkMove': 'Déplacer dans route_networks',
+  'issues.networkMoveConfirm_one':
+    "Ajouter {count} ligne à route_networks (et à networks si son identifiant y manque) si elle n'y figure pas, puis vider son network_id ? Une seule annulation suffit pour revenir en arrière.",
+  'issues.networkMoveConfirm_other':
+    "Ajouter {count} lignes à route_networks (et à networks si leurs identifiants y manquent) là où elles n'y figurent pas, puis vider leur network_id ? Une seule annulation suffit pour revenir en arrière.",
+  'issues.networkClear': 'Vider network_id',
+  'issues.networkClearConfirm_one':
+    'Vider network_id sur {count} ligne ? route_networks reste tel quel. Une seule annulation suffit pour revenir en arrière.',
+  'issues.networkClearConfirm_other':
+    'Vider network_id sur {count} lignes ? route_networks reste tel quel. Une seule annulation suffit pour revenir en arrière.',
   'issues.missingCalendar': 'sans fichier de calendrier',
   'issues.inheritedCoords': "héritant des coordonnées d'un parent",
   'issues.hiddenWhitespaceField':

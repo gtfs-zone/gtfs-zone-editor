@@ -44,6 +44,20 @@ export const issues: Translation<typeof en> = {
   'issues.unpairedFlexNote':
     'Andere Fahrten der Linie paaren dieses Fenster mit einer zweiten Zeile für die Gegenrichtung.',
   'issues.networkConflict': 'mit widersprüchlicher network_id',
+  'issues.networkConflictNote':
+    'Solange networks.txt oder route_networks.txt vorhanden ist, ordnet nur route_networks.txt Linien Netzen zu: routes.network_id wird ignoriert und nicht exportiert.',
+  'issues.networkMoveInto': 'In route_networks zu {network} hinzufügen',
+  'issues.networkAlreadyLinked': 'In route_networks bereits in {network}',
+  'issues.networkMove': 'Nach route_networks verschieben',
+  'issues.networkMoveConfirm_one':
+    '{count} Linie in route_networks (und networks, wo ihre ID fehlt) eintragen, falls sie dort fehlt, und dann ihre network_id leeren? Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.networkMoveConfirm_other':
+    '{count} Linien in route_networks (und networks, wo ihre IDs fehlen) eintragen, wo sie dort fehlen, und dann ihre network_id leeren? Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.networkClear': 'network_id leeren',
+  'issues.networkClearConfirm_one':
+    'network_id von {count} Linie leeren? route_networks bleibt unverändert. Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.networkClearConfirm_other':
+    'network_id von {count} Linien leeren? route_networks bleibt unverändert. Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.missingCalendar': 'ohne Kalenderdatei',
   'issues.inheritedCoords': 'mit vom Elternobjekt geerbten Koordinaten',
   'issues.hiddenWhitespaceField':

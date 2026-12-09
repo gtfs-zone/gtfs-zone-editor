@@ -38,6 +38,20 @@ export const issues = {
   'issues.unpairedFlexNote':
     'Other trips on the route pair this window with a second row for the other direction of travel.',
   'issues.networkConflict': 'conflicting network_id',
+  'issues.networkConflictNote':
+    'While networks.txt or route_networks.txt is present, only route_networks.txt places routes in networks: routes.network_id is ignored and not exported.',
+  'issues.networkMoveInto': 'Add to {network} in route_networks',
+  'issues.networkAlreadyLinked': 'Already in {network} in route_networks',
+  'issues.networkMove': 'Move into route_networks',
+  'issues.networkMoveConfirm_one':
+    'Add {count} route to route_networks (and networks, where its id is missing) if it has no row there, then clear its network_id? This is one undo step.',
+  'issues.networkMoveConfirm_other':
+    'Add {count} routes to route_networks (and networks, where their ids are missing) where they have no row there, then clear their network_id? This is one undo step.',
+  'issues.networkClear': 'Clear network_id',
+  'issues.networkClearConfirm_one':
+    'Clear network_id on {count} route? route_networks is left as it is. This is one undo step.',
+  'issues.networkClearConfirm_other':
+    'Clear network_id on {count} routes? route_networks is left as it is. This is one undo step.',
   'issues.missingCalendar': 'missing calendar file',
   'issues.inheritedCoords': 'inheriting coordinates from a parent',
   'issues.hiddenWhitespaceField':

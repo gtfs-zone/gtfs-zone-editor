@@ -41,7 +41,7 @@ Invariants (details in [docs/architecture.md](docs/architecture.md)):
 
 - [Every user edit goes through the patch system](docs/architecture.md#patch-system).
 - [Mirror rows are frozen](docs/architecture.md#frozen-rows); copy before mutating.
-- [Networks are canonical as `networks` + `route_networks`](docs/architecture.md#networks); never write `routes.network_id` outside export.
+- [Networks are canonical as `networks` + `route_networks`](docs/architecture.md#networks); never write `routes.network_id` outside export (Check's network-conflict fix only clears it).
 - [Spec additions go in an overlay](docs/architecture.md#spec-overlays), never in web-common's `gtfs/spec/files/*.ts`.
 - [Extension fields are derived from row data](docs/architecture.md#extension-fields), never hardcoded or added to the Zod schemas.
 - [No IndexedDB request is awaited without a timeout](docs/architecture.md#indexeddb-requests), and no connection blocks another tab's upgrade.
