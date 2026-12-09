@@ -8,8 +8,6 @@
  * marker opens its whole group scrolled to that row, selected), so
  * Back/Forward moves between the levels. The modal follows
  * every publish of the issues, so a fix drops its rows and the counts update.
- * Under the issues sits the Storage section (`check-storage`), whose two rows
- * open their own level 2 the same way.
  *
  * Also owns the navbar Check badge (open errors plus warnings).
  */
@@ -24,7 +22,6 @@ import type { NavigationEvent } from 'gtfs-zone-web-common/ui/page-state-manager
 import {
   issueBadgeCount,
   renderIssueList,
-  severityLabel,
 } from 'gtfs-zone-web-common/ui/issue-list';
 import {
   mountInstanceList,
@@ -47,16 +44,6 @@ import {
 } from './feed-issues';
 import { openModal } from './navigation-actions';
 import { getPageStateManager } from './page-state-manager';
-import {
-  exportSizeList,
-  isStorageKey,
-  loadStorageSummary,
-  savedFeedsList,
-  STORAGE_KEYS,
-  storageListRows,
-  storageSummaryIsCurrent,
-  type StorageSummary,
-} from './check-storage';
 import type { PageState } from '../types/page-state';
 import { renderModalLoading } from '../utils/modal-loading';
 import { formatDistance } from '../utils/shape-simplify';
@@ -350,14 +337,6 @@ export async function showCheckModal(
   let instanceList: InstanceListHandle | null = null;
   /** Re-reads the open group's instances after a publish (level 2 only). */
   let refreshItems: (() => void) | null = null;
-  /** The last Storage read; null until the first one lands. */
-  let storage: StorageSummary | null = null;
-  /** The Storage read in flight, so draws share it. */
-  let storageLoad: Promise<void> | null = null;
-  /** The last Storage read failed; shown until one succeeds. */
-  let storageFailed = false;
-  const storageError = (): string =>
-    `<p class="text-error text-sm">${escapeHtml(t('page.loadFailed'))}</p>`;
 
   const body = (): HTMLElement | null => document.getElementById(BODY_ID);
 
@@ -368,77 +347,11 @@ export async function showCheckModal(
 
   const renderLevel1 = (root: HTMLElement): void => {
     const rows = getFeedIssueGroups().map(feedIssueListRow);
-    const storageRows = storage
-      ? renderIssueList(storageListRows(storage))
-      : storageFailed
-        ? storageError()
-        : renderModalLoading();
     root.innerHTML = `
-      <div class="flex-1 min-h-0 overflow-y-auto space-y-4">
+      <div class="flex-1 min-h-0 overflow-y-auto">
         ${renderIssueList(rows)}
-        <section class="space-y-1">
-          <h3 class="font-semibold text-sm">${escapeHtml(severityLabel('storage'))}</h3>
-          ${storageRows}
-        </section>
       </div>
     `;
-  };
-
-  /**
-   * Read Storage again (the export is measured once per feed version), then
-   * redraw whichever level shows it.
-   */
-  const refreshStorage = (): Promise<void> => {
-    storageLoad ??= loadStorageSummary(deps.feed)
-      .then(
-        (summary) => {
-          storageFailed = false;
-          return summary;
-        },
-        (error: unknown) => {
-          // The last good read stays on screen; without one the error shows.
-          console.error('[CheckModal] reading storage failed:', error);
-          storageFailed = true;
-          return storage;
-        }
-      )
-      .then((summary) => {
-        storage = summary;
-        const root = body();
-        if (!root) {
-          return;
-        }
-        if (openKey === undefined) {
-          renderLevel1(root);
-        } else if (isStorageKey(openKey)) {
-          renderStorage(root, openKey);
-        }
-      })
-      .finally(() => {
-        storageLoad = null;
-      });
-    return storageLoad;
-  };
-
-  /** Level 2 of a Storage row, from the last Storage read. */
-  const renderStorage = (root: HTMLElement, key: string): void => {
-    dropInstanceList();
-    if (!storage) {
-      root.innerHTML = storageFailed ? storageError() : renderModalLoading();
-      return;
-    }
-    const options =
-      key === STORAGE_KEYS.export
-        ? exportSizeList(storage, (issue) => openCheck(issue))
-        : savedFeedsList(storage, deps.feed.feedId, () => {
-            // A read already in flight may predate the delete.
-            void (storageLoad ?? Promise.resolve()).then(refreshStorage);
-          });
-    root.innerHTML = `<div class="flex flex-col flex-1 min-h-0" data-check-instances></div>`;
-    instanceList = mountInstanceList(
-      root.querySelector<HTMLElement>('[data-check-instances]')!,
-      { ...options, onBack: () => openCheck() }
-    );
   };
 
   const renderLevel2 = (
@@ -546,16 +459,6 @@ export async function showCheckModal(
     }
     dropInstanceList();
     refreshItems = null;
-    if (key !== undefined && isStorageKey(key)) {
-      openKey = key;
-      openRow = undefined;
-      console.log(`[CheckModal] showing ${key}`);
-      renderStorage(root, key);
-      if (!storageSummaryIsCurrent(deps.feed, storage)) {
-        void refreshStorage();
-      }
-      return;
-    }
     const group = key === undefined ? undefined : getFeedIssueGroup(key);
     if (key !== undefined && !group) {
       console.warn(`[CheckModal] no issue ${key}, showing the list`);
@@ -569,9 +472,6 @@ export async function showCheckModal(
       renderLevel2(root, group, openRow);
     } else {
       renderLevel1(root);
-      if (!storageSummaryIsCurrent(deps.feed, storage)) {
-        void refreshStorage();
-      }
     }
   };
 
@@ -607,9 +507,6 @@ export async function showCheckModal(
       const root = body();
       if (root) {
         renderLevel1(root);
-        if (!storageSummaryIsCurrent(deps.feed, storage)) {
-          void refreshStorage();
-        }
       }
     } else {
       refreshItems?.();

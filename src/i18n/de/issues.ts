@@ -197,6 +197,10 @@ export const issues: Translation<typeof en> = {
   'check.open': 'Prüfung öffnen',
   'check.actionFailed': '{label} fehlgeschlagen, siehe Konsole',
   'check.back': 'Zurück zur Prüfung',
+  'storage.title': 'Speicher',
+  'storage.intro':
+    'Wie groß das exportierte Zip ist, Datei für Datei, und welche Feeds dieser Browser speichert',
+  'storage.open': 'Speicher öffnen',
   'storage.export': 'Exportgröße: {size}',
   'storage.exportNote': 'Jede Datei des exportierten Zips und ihr Anteil',
   'storage.exportNoteSaves':

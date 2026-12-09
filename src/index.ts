@@ -77,6 +77,7 @@ import {
   openCheck,
   showCheckModal,
 } from './modules/check-modal';
+import { showStorageModal } from './modules/storage-modal';
 import { ShapesManager } from './modules/shapes-manager';
 import { DOCK_ICONS, NAVBAR_ACTIONS } from './modules/navbar-action-list';
 import {
@@ -858,6 +859,10 @@ export class GTFSEditor {
 
     router.register('check', (modal) =>
       showCheckModal({ feed: this.feed }, modal.table, modal.row)
+    );
+
+    router.register('storage', (modal) =>
+      showStorageModal({ feed: this.feed }, modal.table)
     );
 
     this.pageStateManager.addNavigationHandler((event) => {
