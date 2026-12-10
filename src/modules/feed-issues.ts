@@ -168,7 +168,7 @@ export interface IssueKindAction {
 export interface IssueKindFix {
   /**
    * What the fix would change on each entity, in the same order. Undefined
-   * for an entity it would leave alone, which then lists without a checkbox.
+   * for an entity it would leave alone, which then lists dimmed and cannot be selected.
    */
   preview(
     entities: ValidationEntity[],
