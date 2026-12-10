@@ -209,4 +209,12 @@ export const validation: Translation<typeof en> = {
     '{file} hat keine Spalte {field}, die erforderlich ist',
   'fieldRule.duplicateKey':
     'wiederholt den Primärschlüssel von Zeile {line} ({key})',
+  'fieldRule.recommended': '{field} wird empfohlen',
+  'fieldRule.enum':
+    "{field} '{value}' ist kein Wert, den die GTFS-Referenz definiert",
+  'fieldRule.nonAscii':
+    "{field} '{value}' enthält andere Zeichen als druckbares ASCII, die manche Verbraucher nicht zuordnen können",
+  'fieldRule.mixedCase':
+    "{field} '{value}' sollte in Groß- und Kleinschreibung stehen, wie Fahrgäste es lesen",
+  'fieldRule.moreThanOne': '{file} erlaubt eine Zeile, hat aber {count}',
 };

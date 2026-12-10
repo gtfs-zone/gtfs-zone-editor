@@ -4,8 +4,9 @@
  * per row, and primary keys are unique, each reported under the validator
  * notice for the rule. Cases follow the validator's own tests (RowParserTest,
  * DefaultFieldValidatorTest, GtfsTimeTest, GtfsDateTest, GtfsColorTest,
- * GtfsShapeLatLonValidatorTest, CurrencyAmountSchemaTest,
- * GtfsFrequencyEndRangeValidatorTest, MissingFeedInfoValidatorTest).
+ * GtfsShapeLatLonValidatorTest, CurrencyAmountSchemaTest, MixedCaseSchemaTest,
+ * GtfsFrequencyEndRangeValidatorTest, MissingFeedInfoValidatorTest,
+ * MissingShapesFileValidatorTest).
  * docs/validation-coverage.md maps each notice.
  * https://gtfs.org/documentation/schedule/reference/#field-types
  */
@@ -24,6 +25,7 @@ import {
   fileRules,
   headerProblems,
   isGtfsDate,
+  isMixedCase,
   parseGtfsTime,
 } from '../src/utils/field-rules';
 
@@ -101,6 +103,8 @@ describe('field presence and formats', () => {
         feed_publisher_url: 'https://example.com',
         feed_lang: 'en',
         feed_start_date: '20219999',
+        feed_end_date: '20241231',
+        feed_version: '1',
       })
     ).toEqual([['invalid_date', 'feed_start_date']]);
     expect(
@@ -117,7 +121,7 @@ describe('field presence and formats', () => {
       problems('levels.txt', {
         level_id: 'L',
         level_index: '0',
-        level_name: 'B�hn',
+        level_name: 'B\uFFFDhn',
       })
     ).toEqual([['invalid_character', 'level_name']]);
   });
@@ -157,6 +161,77 @@ describe('field presence and formats', () => {
       ['number_out_of_range', 'shape_pt_sequence'],
       ['point_near_pole', 'shape_pt_lat'],
     ]);
+  });
+});
+
+describe('field warnings', () => {
+  it('reports unknown enum values and non-ASCII ids', () => {
+    expect(
+      problems('stops.txt', {
+        stop_id: 'Gare-Saint-Lazare',
+        location_type: '9',
+      })
+    ).toEqual([['unexpected_enum_value', 'location_type']]);
+    expect(problems('stops.txt', { stop_id: 'Привет!' })).toEqual([
+      ['non_ascii_or_non_printable_char', 'stop_id'],
+    ]);
+  });
+
+  it('reports empty recommended fields, the column missing or not', () => {
+    expect(
+      problems('trips.txt', { route_id: 'R', service_id: 'S', trip_id: 'T' })
+    ).toEqual([['missing_recommended_field', 'trip_headsign']]);
+  });
+
+  it('follows the validator on mixed case', () => {
+    for (const valid of [
+      'Mixed-Case',
+      'Mixed_Case',
+      'Mixed Case',
+      '22222',
+      'A1',
+      'ZA112',
+      '301',
+      'RTE 30',
+      '급 행 12',
+      '급행12',
+      '東西線',
+      '101B',
+      'A14C',
+      'A14c',
+      'A14-C',
+      'A14_C',
+      'A14 C',
+      'Route 1',
+      'Route 1 Boulevard',
+      'ZA12',
+      'Avenue des Champs-Élysées',
+      'UPPERCASE',
+      'ROUTE 22',
+      'ROUTE 1',
+      'route 1 Boulevard',
+      'Sentences are ok with one mixed case word',
+      'MixedCaseButSingleWord',
+    ]) {
+      expect(isMixedCase(valid), valid).toBe(true);
+    }
+    for (const invalid of [
+      'lowercase',
+      'snake_case',
+      'kebab-case',
+      'UPPER-CASE',
+      'lower case space',
+      '34broadst',
+    ]) {
+      expect(isMixedCase(invalid), invalid).toBe(false);
+    }
+    expect(
+      problems('levels.txt', {
+        level_id: 'L',
+        level_index: '0',
+        level_name: 'lowercase',
+      })
+    ).toEqual([['mixed_case_recommended_field', 'level_name']]);
   });
 });
 
@@ -347,5 +422,38 @@ describe('the Check sweep', () => {
     expect(codes).toContain('empty_file levels.txt');
     expect(codes).toContain('duplicate_key stop_times.txt');
     expect(codes).toContain('start_and_end_range_out_of_order stop_times.txt');
+    const warnings = results.warnings.map((m) => `${m.code} ${m.entity?.file}`);
+    expect(warnings).toContain('missing_recommended_file shapes.txt');
+    expect(warnings).not.toContain('missing_recommended_file feed_info.txt');
+  });
+
+  it('recommends feed_info.txt without translations, and one row of it', async () => {
+    const info =
+      'feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date,feed_version';
+    const one = 'Pub,https://example.com,en,20240101,20241231,1';
+    let results = await sweep(FEED);
+    let warnings = results.warnings.map((m) => `${m.code} ${m.entity?.file}`);
+    expect(warnings).toContain('missing_recommended_file feed_info.txt');
+    results = await sweep({
+      ...FEED,
+      'feed_info.txt': [info, one, one].join('\n'),
+    });
+    warnings = results.warnings.map((m) => `${m.code} ${m.entity?.file}`);
+    expect(warnings).not.toContain('missing_recommended_file feed_info.txt');
+    expect(
+      warnings.filter((w) => w.startsWith('more_than_one_entity'))
+    ).toEqual(['more_than_one_entity feed_info.txt']);
+  });
+
+  it('does not recommend shapes.txt for a zone-only flex feed', async () => {
+    const results = await sweep({
+      ...FEED,
+      'stop_times.txt': [
+        'trip_id,stop_id,location_id,stop_sequence,start_pickup_drop_off_window,end_pickup_drop_off_window,pickup_type,drop_off_type',
+        'T,,Z,1,08:00:00,09:00:00,2,1',
+      ].join('\n'),
+    });
+    const warnings = results.warnings.map((m) => `${m.code} ${m.entity?.file}`);
+    expect(warnings).not.toContain('missing_recommended_file shapes.txt');
   });
 });

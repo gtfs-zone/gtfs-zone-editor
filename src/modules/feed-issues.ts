@@ -622,6 +622,30 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   invalid_float: { label: rowsLabel(t('issues.invalidNumber')) },
   point_near_origin: { label: rowsLabel(t('issues.nearOrigin')) },
   point_near_pole: { label: rowsLabel(t('issues.nearPole')) },
+  missing_recommended_field: {
+    label: fieldLabel(
+      (field) => t('issues.missingNamed', { field }),
+      t('issues.missingRecommendedField')
+    ),
+  },
+  missing_recommended_file: {
+    label: () => t('issues.missingRecommendedFile'),
+    detail: () => undefined,
+    fileInstances: true,
+  },
+  more_than_one_entity: {
+    label: rowsLabel(t('issues.moreThanOne')),
+    wholeRow: true,
+  },
+  mixed_case_recommended_field: {
+    label: (group) =>
+      t('issues.rows', {
+        file: group.file,
+        text: t('issues.mixedCase', {
+          field: group.field || t('issues.value'),
+        }),
+      }),
+  },
   malformed_json: {
     label: (group) => t('issues.malformedJson', { file: group.file }),
   },

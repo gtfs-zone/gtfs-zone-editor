@@ -79,6 +79,10 @@ export const ISSUE_CODES = {
   invalid_float: 'validator',
   point_near_origin: 'validator',
   point_near_pole: 'validator',
+  missing_recommended_field: 'validator',
+  missing_recommended_file: 'validator',
+  more_than_one_entity: 'validator',
+  mixed_case_recommended_field: 'validator',
   // Routes, stops, trips, calendar
   route_networks_specified_in_more_than_one_file: 'validator',
   unused_trip: 'validator',

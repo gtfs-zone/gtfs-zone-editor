@@ -63,6 +63,10 @@ interface FieldRule {
   required: boolean;
   /** The column is required, even where a value is not. */
   requiredColumn: boolean;
+  /** An empty value is a missing_recommended_field warning. */
+  recommended: boolean;
+  /** The value should be written in mixed case. */
+  mixedCase: boolean;
 }
 
 /** Two fields that bound a range, as the validator's `@EndRange` declares. */
@@ -86,6 +90,8 @@ export interface FileRules {
   currency: { amount: string; code: string } | null;
   /** A latitude and longitude pair. */
   latLon: { lat: string; lon: string } | null;
+  /** The file allows one row (feed_info.txt). */
+  singleRow: boolean;
 }
 
 /**
@@ -102,6 +108,28 @@ const REQUIRED_COLUMN_ONLY = new Set([
  * has its own notice (fare_transfer_rule_invalid_transfer_count).
  */
 const NO_BOUND = new Set(['fare_transfer_rules.txt:transfer_count']);
+
+/** Fields the validator recommends beyond the spec's Recommended ones. */
+const RECOMMENDED = new Set(['trips.txt:trip_headsign']);
+
+/** The validator's `@MixedCase` fields. */
+const MIXED_CASE = new Set([
+  'agency.txt:agency_name',
+  'booking_rules.txt:message',
+  'booking_rules.txt:pickup_message',
+  'booking_rules.txt:drop_off_message',
+  'levels.txt:level_name',
+  'location_groups.txt:location_group_name',
+  'networks.txt:network_name',
+  'pathways.txt:signposted_as',
+  'pathways.txt:reversed_signposted_as',
+  'routes.txt:route_short_name',
+  'routes.txt:route_long_name',
+  'routes.txt:route_desc',
+  'stops.txt:stop_name',
+  'trips.txt:trip_headsign',
+  'trips.txt:trip_short_name',
+]);
 
 /** The validator's `@EndRange` declarations. frequencies.txt runs its own. */
 const END_RANGES: Record<string, EndRange[]> = {
@@ -219,6 +247,8 @@ export function fileRules(file: string): FileRules | null {
       allowEmpty,
       required: requiredPresence && !REQUIRED_COLUMN_ONLY.has(at),
       requiredColumn: requiredPresence,
+      recommended: spec.presence === 'Recommended' || RECOMMENDED.has(at),
+      mixedCase: MIXED_CASE.has(at),
     };
   });
   const pk = getGTFSPrimaryKey(file.replace(/\.txt$/, ''));
@@ -248,6 +278,7 @@ export function fileRules(file: string): FileRules | null {
     ranges: END_RANGES[file] ?? [],
     currency: amount && code ? { amount: amount.field, code: code.name } : null,
     latLon: lat && lon ? { lat: lat.field, lon: lon.field } : null,
+    singleRow: pk?.type === 'none',
   };
   rulesCache.set(file, rules);
   return rules;
@@ -448,6 +479,17 @@ function valueProblems(rule: FieldRule, value: string, out: FieldProblem[]) {
         err('invalid_integer', t('fieldRule.integer', { field, value }));
         return;
       }
+      if (rule.enumValues && !rule.enumValues.has(n)) {
+        out.push(
+          problem(
+            'warning',
+            'unexpected_enum_value',
+            field,
+            value,
+            t('fieldRule.enum', { field, value })
+          )
+        );
+      }
       const range = outOfBound(n, rule.bound);
       if (range) {
         err(
@@ -457,6 +499,20 @@ function valueProblems(rule: FieldRule, value: string, out: FieldProblem[]) {
       }
       return;
     }
+    case 'id':
+      // Control characters are the whitespace pass's; this is DEL and up.
+      if ([...value].some((ch) => ch.codePointAt(0)! > 0x7e)) {
+        out.push(
+          problem(
+            'warning',
+            'non_ascii_or_non_printable_char',
+            field,
+            value,
+            t('fieldRule.nonAscii', { field, value })
+          )
+        );
+      }
+      return;
     case 'float':
     case 'decimal':
     case 'latitude':
@@ -485,6 +541,35 @@ function valueProblems(rule: FieldRule, value: string, out: FieldProblem[]) {
     default:
       return;
   }
+}
+
+/**
+ * Whether a value passes the validator's mixed-case rule: a single word of
+ * two or more letters is not all lowercase, and among two or more words at
+ * least one mixes cases. Words are runs of letters; like Java's split, a
+ * leading separator gives an empty first word and trailing ones give none.
+ */
+export function isMixedCase(value: string): boolean {
+  const tokens = value.split(/[^\p{L}]+/u);
+  while (tokens.length > 1 && tokens[tokens.length - 1] === '') {
+    tokens.pop();
+  }
+  if (tokens.length === 1) {
+    const [token] = tokens;
+    return !(token.length > 1 && !/\d/.test(token) && /^\p{Ll}+$/u.test(token));
+  }
+  let words = 0;
+  let mixed = false;
+  for (const token of tokens) {
+    if (token.length === 1 || /\d/.test(token)) {
+      continue;
+    }
+    words++;
+    if (/\p{Lu}/u.test(token) && /\p{Ll}/u.test(token)) {
+      mixed = true;
+    }
+  }
+  return words < 2 || mixed;
 }
 
 /** A date or time as a comparable number, or null when it does not parse. */
@@ -532,10 +617,20 @@ export function fieldProblems(
             t('fieldRule.required', { field })
           )
         );
+      } else if (rule.recommended) {
+        out.push(
+          problem(
+            'warning',
+            'missing_recommended_field',
+            field,
+            raw ?? '',
+            t('fieldRule.recommended', { field })
+          )
+        );
       }
       continue;
     }
-    if (value.includes('�')) {
+    if (value.includes('\uFFFD')) {
       out.push(
         problem(
           'error',
@@ -547,6 +642,17 @@ export function fieldProblems(
       );
     }
     valueProblems(rule, value, out);
+    if (rule.mixedCase && !isMixedCase(value)) {
+      out.push(
+        problem(
+          'warning',
+          'mixed_case_recommended_field',
+          field,
+          value,
+          t('fieldRule.mixedCase', { field, value })
+        )
+      );
+    }
   }
 
   for (const range of rules.ranges) {

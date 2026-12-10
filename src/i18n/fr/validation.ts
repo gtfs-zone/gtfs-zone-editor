@@ -204,4 +204,12 @@ export const validation: Translation<typeof en> = {
   'fieldRule.requiredColumn':
     "{file} n'a pas de colonne {field}, qui est obligatoire",
   'fieldRule.duplicateKey': 'répète la clé primaire de la ligne {line} ({key})',
+  'fieldRule.recommended': '{field} est recommandé',
+  'fieldRule.enum':
+    "{field} « {value} » n'est pas une valeur définie par la référence GTFS",
+  'fieldRule.nonAscii':
+    "{field} « {value} » contient des caractères autres que l'ASCII imprimable, que certains consommateurs ne savent pas apparier",
+  'fieldRule.mixedCase':
+    '{field} « {value} » devrait mêler majuscules et minuscules, comme les voyageurs le lisent',
+  'fieldRule.moreThanOne': "{file} n'admet qu'une ligne, mais en a {count}",
 };

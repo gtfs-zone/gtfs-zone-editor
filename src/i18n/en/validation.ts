@@ -193,4 +193,12 @@ export const validation = {
   'fieldRule.emptyFile': '{file} is empty: it has no header row',
   'fieldRule.requiredColumn': '{file} has no {field} column, which is required',
   'fieldRule.duplicateKey': 'repeats the primary key of row {line} ({key})',
+  'fieldRule.recommended': '{field} is recommended',
+  'fieldRule.enum':
+    "{field} '{value}' is not a value the GTFS reference defines",
+  'fieldRule.nonAscii':
+    "{field} '{value}' has characters other than printable ASCII, which some consumers cannot match",
+  'fieldRule.mixedCase':
+    "{field} '{value}' should be written in mixed case, as riders read it",
+  'fieldRule.moreThanOne': '{file} allows one row, but has {count}',
 } as const;

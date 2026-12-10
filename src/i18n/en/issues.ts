@@ -290,4 +290,8 @@ export const issues = {
   'issues.invalidEmail': 'invalid email',
   'issues.nearOrigin': 'with a point near 0, 0',
   'issues.nearPole': 'with a point near a pole',
+  'issues.missingRecommendedField': 'missing a recommended field',
+  'issues.missingRecommendedFile': 'Recommended files missing',
+  'issues.moreThanOne': 'beyond the one row the file allows',
+  'issues.mixedCase': 'whose {field} is not in mixed case',
 } as const;

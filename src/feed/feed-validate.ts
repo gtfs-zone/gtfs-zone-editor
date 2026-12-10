@@ -536,6 +536,46 @@ function requiredFiles(c: Sweep): void {
       GTFS_TABLES.FEED_INFO
     );
   }
+  recommendedFiles(c);
+}
+
+/**
+ * feed_info.txt, and shapes.txt unless some trip serves only zones or only
+ * location groups (MissingFeedInfoValidator, MissingShapesFileValidator).
+ * Raised on the file, like unknown_file.
+ */
+function recommendedFiles(c: Sweep): void {
+  const missing = (file: string) =>
+    c.warning(
+      `Recommended file ${file} is missing`,
+      'missing_recommended_file',
+      null,
+      null,
+      { file, id: '', field: '', value: '' }
+    );
+  if (!c.has('feed_info') && !c.s.hasTable('translations')) {
+    missing(GTFS_TABLES.FEED_INFO);
+  }
+  if (c.has('shapes')) {
+    return;
+  }
+  const groups = c.has('location_groups');
+  let flexOnly = false;
+  if (c.has('stop_times')) {
+    c.s.forEachStopList((_stops, tripIds) => {
+      flexOnly ||= c.s
+        .stopTimesForTrip(tripIds[0])
+        .some(
+          (row) =>
+            (row.stop_id ?? '').trim() === '' &&
+            ((row.location_id ?? '').trim() !== '' ||
+              (groups && (row.location_group_id ?? '').trim() !== ''))
+        );
+    });
+  }
+  if (!flexOnly) {
+    missing(GTFS_TABLES.SHAPES);
+  }
 }
 
 /**
@@ -2084,12 +2124,23 @@ function* fieldValues(c: Sweep): Pass {
     }
     const skip = OWN_FIELD_RULES[file];
     const keys = new KeyTracker(rules);
+    const count = c.counts[table] ?? 0;
     yield* eachRow(c.s, table, (row, index) => {
       const line = index + 1;
       const problems = fieldProblems(rules, row);
       const duplicate = keys.check(row, line);
       if (duplicate) {
         problems.push(duplicate);
+      }
+      // A single-row file: every row after the first is extra.
+      if (rules.singleRow && index > 0) {
+        problems.push({
+          level: 'warning',
+          code: 'more_than_one_entity',
+          field: '',
+          value: '',
+          message: t('fieldRule.moreThanOne', { file, count }),
+        });
       }
       for (const problem of problems) {
         if (skip?.has(problem.code)) {

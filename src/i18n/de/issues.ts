@@ -306,4 +306,8 @@ export const issues: Translation<typeof en> = {
   'issues.invalidEmail': 'ungültige E-Mail',
   'issues.nearOrigin': 'mit einem Punkt nahe 0, 0',
   'issues.nearPole': 'mit einem Punkt nahe einem Pol',
+  'issues.missingRecommendedField': 'ohne ein empfohlenes Feld',
+  'issues.missingRecommendedFile': 'Fehlende empfohlene Dateien',
+  'issues.moreThanOne': 'über die eine Zeile hinaus, die die Datei erlaubt',
+  'issues.mixedCase': 'deren {field} nicht in Groß- und Kleinschreibung steht',
 };
