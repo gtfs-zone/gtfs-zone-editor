@@ -134,4 +134,10 @@ export const validation: Translation<typeof en> = {
     "aucune sortie n'est accessible depuis ce lieu par les pathways",
   'pathwayRule.unreachableBoth':
     'les pathways ne relient ce lieu à aucune entrée ni aucune sortie',
+  'transferRule.stopType':
+    "{field} '{stop}' a location_type={type} ; une correspondance doit nommer un arrêt ou quai (0) ou une station (1)",
+  'transferRule.tripAndRoute':
+    "{tripField} '{trip}' circule sur la ligne '{expected}', pas sur {routeField} '{route}'",
+  'transferRule.tripAndStop':
+    "{tripField} '{trip}' ne dessert pas {stopField} '{stop}'",
 };

@@ -137,4 +137,10 @@ export const validation: Translation<typeof en> = {
     'von diesem Ort ist über Pathways kein Ausgang erreichbar',
   'pathwayRule.unreachableBoth':
     'Pathways verbinden diesen Ort mit keinem Eingang und keinem Ausgang',
+  'transferRule.stopType':
+    "{field} '{stop}' hat location_type={type}; ein Umstieg muss eine Haltestelle oder einen Bahnsteig (0) oder eine Station (1) nennen",
+  'transferRule.tripAndRoute':
+    "{tripField} '{trip}' fährt auf Linie '{expected}', nicht auf {routeField} '{route}'",
+  'transferRule.tripAndStop':
+    "{tripField} '{trip}' hält nicht an {stopField} '{stop}'",
 };

@@ -126,4 +126,10 @@ export const validation = {
     'no exit can be reached from this location through pathways',
   'pathwayRule.unreachableBoth':
     'pathways connect this location to no entrance and no exit',
+  'transferRule.stopType':
+    "{field} '{stop}' has location_type={type}; a transfer must name a stop or platform (0) or a station (1)",
+  'transferRule.tripAndRoute':
+    "{tripField} '{trip}' runs on route '{expected}', not on {routeField} '{route}'",
+  'transferRule.tripAndStop':
+    "{tripField} '{trip}' does not stop at {stopField} '{stop}'",
 } as const;

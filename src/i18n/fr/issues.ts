@@ -89,6 +89,10 @@ export const issues: Translation<typeof en> = {
     'qui aboutissent à un arrêt avec stop_access=1',
   'issues.pathwayUnreachable':
     'que les pathways ne relient pas à une entrée et à une sortie',
+  'issues.transferStopType':
+    "qui nomment une entrée, un nœud générique ou une zone d'embarquement",
+  'issues.transferTripAndRoute': "dont le trajet n'est pas sur la ligne nommée",
+  'issues.transferTripAndStop': "dont le trajet ne dessert pas l'arrêt nommé",
   'issues.duplicateGeographyId':
     "dont le location_group_id est déjà l'id d'un arrêt ou d'une zone",
   'issues.outOfRange': 'avec un nombre hors limites',

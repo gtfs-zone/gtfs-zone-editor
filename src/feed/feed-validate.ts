@@ -95,6 +95,11 @@ import {
   unexpectedStopTimeProblem,
 } from '../utils/stop-rules';
 import {
+  type TransferContext,
+  transferProblems,
+  transferStops,
+} from '../utils/transfer-rules';
+import {
   type ServiceWindow,
   widenServiceWindow,
 } from '../utils/service-window';
@@ -1703,6 +1708,45 @@ function pathways(c: Sweep): void {
 }
 
 /**
+ * transfers.txt stop types and trip references (`utils/transfer-rules.ts`),
+ * reported on the transfer row.
+ */
+function transfers(c: Sweep): void {
+  const rows = allRows(c.s, 'transfers');
+  if (rows.length === 0) {
+    return;
+  }
+  const file = GTFS_TABLES.TRANSFERS;
+  const tripRoutes = new Map<string, string>();
+  if (c.s.hasTable('trips')) {
+    c.s.scan('trips', ['trip_id', 'route_id'], ([trip, route]) => {
+      tripRoutes.set(trip.trim(), route.trim());
+    });
+  }
+  const ctx: TransferContext = {
+    ...transferStops(allRows(c.s, 'stops')),
+    tripRoutes,
+    tripStopIds: (tripId) => c.s.tripStops(tripId).map((st) => st.stop_id),
+  };
+  rows.forEach((row, index) => {
+    for (const problem of transferProblems(row, ctx)) {
+      c.error(
+        `Row ${index + 1}: ${problem.message}`,
+        problem.code,
+        file,
+        index + 1,
+        {
+          file,
+          id: rowId('transfers', row),
+          field: problem.field,
+          value: row[problem.field] ?? '',
+        }
+      );
+    }
+  });
+}
+
+/**
  * The flex rules the generic sweeps cannot express: the locations.geojson
  * features, and `location_group_id` sharing one ID namespace with
  * `stops.stop_id` and locations.geojson `id`. stop_times.location_id is
@@ -2248,6 +2292,7 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['networks', networks],
   ['stopAreas', stopAreas],
   ['pathways', pathways],
+  ['transfers', transfers],
   ['flexLocations', flexLocations],
   ['frequencies', frequencies],
   ['conditionalPresence', conditionalPresence],

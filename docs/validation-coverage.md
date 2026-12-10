@@ -34,9 +34,9 @@ deprecated ones.
 
 | Status | Notices |
 | --- | --- |
-| covered | 55 |
+| covered | 58 |
 | partly | 23 |
-| not covered | 102 |
+| not covered | 99 |
 | not covered (import) | 10 |
 | can't run | 6 |
 | **total** | **196** |
@@ -45,7 +45,7 @@ Open work (partly or not covered) by severity and cost:
 
 | Severity | Cheap | Heavy |
 | --- | --- | --- |
-| error | 61 | 1 |
+| error | 58 | 1 |
 | warning | 46 | 10 |
 | info | 17 | 0 |
 
@@ -232,9 +232,9 @@ Open work (partly or not covered) by severity and cost:
 | [`transfer_distance_above_2_km`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_distance_above_2_km-rule) | info |  | not covered | cheap |  |
 | [`transfer_distance_too_large`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_distance_too_large-rule) | warning |  | not covered | cheap |  |
 | [`transfer_walking_speed_too_fast`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_walking_speed_too_fast-rule) | info |  | not covered | cheap |  |
-| [`transfer_with_invalid_stop_location_type`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_with_invalid_stop_location_type-rule) | error |  | not covered | cheap |  |
-| [`transfer_with_invalid_trip_and_route`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_with_invalid_trip_and_route-rule) | error |  | not covered | cheap |  |
-| [`transfer_with_invalid_trip_and_stop`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_with_invalid_trip_and_stop-rule) | error |  | not covered | cheap | reads the stop list of each trip a transfer names |
+| [`transfer_with_invalid_stop_location_type`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_with_invalid_stop_location_type-rule) | error | `transfer_with_invalid_stop_location_type` | covered | cheap |  |
+| [`transfer_with_invalid_trip_and_route`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_with_invalid_trip_and_route-rule) | error | `transfer_with_invalid_trip_and_route` | covered | cheap |  |
+| [`transfer_with_invalid_trip_and_stop`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_with_invalid_trip_and_stop-rule) | error | `transfer_with_invalid_trip_and_stop` | covered | cheap | reads the stop list of each trip a transfer names |
 | [`transfer_with_suspicious_mid_trip_in_seat`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_with_suspicious_mid_trip_in_seat-rule) | warning |  | not covered | cheap |  |
 | [`inconsistent_route_type_for_in_seat_transfer`](https://gtfs-validator.mobilitydata.org/rules.html#inconsistent_route_type_for_in_seat_transfer-rule) | warning |  | not covered | cheap |  |
 

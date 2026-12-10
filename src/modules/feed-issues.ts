@@ -479,6 +479,15 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   pathway_unreachable_location: {
     label: rowsLabel(t('issues.pathwayUnreachable')),
   },
+  transfer_with_invalid_stop_location_type: {
+    label: rowsLabel(t('issues.transferStopType')),
+  },
+  transfer_with_invalid_trip_and_route: {
+    label: rowsLabel(t('issues.transferTripAndRoute')),
+  },
+  transfer_with_invalid_trip_and_stop: {
+    label: rowsLabel(t('issues.transferTripAndStop')),
+  },
   missing_required_element: missingNamedKind('id'),
   missing_required_file: { label: rowsLabel(t('issues.missingRequiredFile')) },
   missing_calendar_and_calendar_date_files: {

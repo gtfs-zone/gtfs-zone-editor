@@ -89,6 +89,12 @@ export const issues: Translation<typeof en> = {
     'die an einer Haltestelle mit stop_access=1 enden',
   'issues.pathwayUnreachable':
     'die Pathways nicht mit einem Eingang und einem Ausgang verbinden',
+  'issues.transferStopType':
+    'die einen Eingang, generischen Knoten oder Einstiegsbereich nennen',
+  'issues.transferTripAndRoute':
+    'deren Fahrt nicht auf der genannten Linie liegt',
+  'issues.transferTripAndStop':
+    'deren Fahrt nicht an der genannten Haltestelle hält',
   'issues.duplicateGeographyId':
     'deren location_group_id schon die ID einer Haltestelle oder Zone ist',
   'issues.outOfRange': 'mit einer Zahl außerhalb des Bereichs',

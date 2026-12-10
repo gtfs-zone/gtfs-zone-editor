@@ -80,6 +80,10 @@ export const issues = {
   'issues.pathwayToStreetAccessStop': 'that end at a stop with stop_access=1',
   'issues.pathwayUnreachable':
     'that pathways do not connect to an entrance and an exit',
+  'issues.transferStopType':
+    'that name an entrance, generic node or boarding area',
+  'issues.transferTripAndRoute': 'whose trip is not on the named route',
+  'issues.transferTripAndStop': 'whose trip does not stop at the named stop',
   'issues.duplicateGeographyId':
     'whose location_group_id is already a stop or zone id',
   'issues.outOfRange': 'with a number out of range',
