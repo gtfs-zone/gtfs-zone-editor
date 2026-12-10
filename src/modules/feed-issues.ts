@@ -1060,9 +1060,9 @@ export function feedIssueListRow(group: IssueGroup): IssueListRow {
     label,
     count: group.count,
     why: note,
-    ...(ruleUrl
-      ? { rule: { href: ruleUrl, text: t('issues.validatorRule') } }
-      : { tag: 'GTFS.zone' }),
+    ...(ruleUrl && {
+      rule: { href: ruleUrl, text: t('issues.validatorRule') },
+    }),
     quickFix: issueKind(group.code).fix !== undefined,
   };
 }

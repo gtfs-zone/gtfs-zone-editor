@@ -141,8 +141,8 @@ export const issues: Translation<typeof en> = {
     'avec des périodes de fréquence qui se chevauchent',
   'issues.frequencyEnd': 'dont end_time tombe sur un départ',
   'issues.unknownFiles': 'Fichiers supplémentaires ajoutés',
-  'issues.validatorRule': 'Règle du validateur',
-  'issues.validatorRuleTip': 'Règle du validateur : {code}',
+  'issues.validatorRule': 'Validateur MobilityData',
+  'issues.validatorRuleTip': 'Validateur MobilityData : {code}',
   'issues.unknownFileNote': "Non chargé pour l'édition ; exporté tel quel.",
   'issues.danglingRef':
     "{field} fait référence à « {value} », qui n'existe pas",
