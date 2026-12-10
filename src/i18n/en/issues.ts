@@ -26,6 +26,8 @@ export const issues = {
     'translations of a field_value no row holds any more',
   'issues.noStopTimes': 'without any stop_times',
   'issues.deleteTrips': 'Delete trips',
+  'issues.deleteRowsApply_one': 'Delete {count} row',
+  'issues.deleteRowsApply_other': 'Delete {count} rows',
   'issues.delete': 'Delete',
   'issues.deleteWithFrequencies_one': 'Delete, with {count} frequencies row',
   'issues.deleteWithFrequencies_other': 'Delete, with {count} frequencies rows',
@@ -43,11 +45,15 @@ export const issues = {
   'issues.networkMoveInto': 'Add to {network} in route_networks',
   'issues.networkAlreadyLinked': 'Already in {network} in route_networks',
   'issues.networkMove': 'Move into route_networks',
+  'issues.networkMoveApply_one': 'Move {count} row',
+  'issues.networkMoveApply_other': 'Move {count} rows',
   'issues.networkMoveConfirm_one':
     'Add {count} route to route_networks (and networks, where its id is missing) if it has no row there, then clear its network_id? This is one undo step.',
   'issues.networkMoveConfirm_other':
     'Add {count} routes to route_networks (and networks, where their ids are missing) where they have no row there, then clear their network_id? This is one undo step.',
   'issues.networkClear': 'Clear network_id',
+  'issues.networkClearApply_one': 'Clear {count} row',
+  'issues.networkClearApply_other': 'Clear {count} rows',
   'issues.networkClearConfirm_one':
     'Clear network_id on {count} route? route_networks is left as it is. This is one undo step.',
   'issues.networkClearConfirm_other':
@@ -119,6 +125,8 @@ export const issues = {
     'translations naming a table that cannot be translated',
   'issues.unusedStations': 'Unused stations',
   'issues.fix': 'Fix',
+  'issues.fixApply_one': 'Clean {count} value',
+  'issues.fixApply_other': 'Clean {count} values',
   'issues.fixConfirm':
     'Clean the hidden whitespace in {values}? This is one undo step.',
   'issues.values_one': '{count} value',
@@ -137,6 +145,8 @@ export const issues = {
   'issues.shapesSimplifyNote':
     'Simplifying keeps each line within {distance} of where it was and makes the export smaller.',
   'issues.simplify': 'Simplify',
+  'issues.simplifyApply_one': 'Simplify {count} shape',
+  'issues.simplifyApply_other': 'Simplify {count} shapes',
   'issues.simplifyTolerance': 'Tolerance',
   'issues.simplifyChecking': 'Checking shapes at {distance}...',
   'issues.simplifyConfirm':
@@ -147,6 +157,8 @@ export const issues = {
   'issues.routeTextContrastNote':
     'route_text_color barely stands out from route_color, so route names on badges and signs are hard to read. The fix sets it to black or white, whichever reads better.',
   'issues.setTextColor': 'Set text color',
+  'issues.setTextColorApply_one': 'Recolor {count} row',
+  'issues.setTextColorApply_other': 'Recolor {count} rows',
   'issues.setTextColorConfirm':
     'Set route_text_color of {routes} to black or white? This is one undo step.',
   'issues.unused': 'Unused rows: {file}',
@@ -163,6 +175,8 @@ export const issues = {
   'issues.redundantExceptionsNote':
     "These exceptions add a date the service's calendar already runs, or remove one it does not run, so they change nothing. Deleting them leaves every service's running dates as they are.",
   'issues.deleteRedundant': 'Delete exceptions',
+  'issues.deleteRedundantApply_one': 'Clean {count} service',
+  'issues.deleteRedundantApply_other': 'Clean {count} services',
   'issues.deleteRedundantConfirm':
     'Delete {exceptions} from {services}? The dates they run stay the same. This is one undo step.',
   'issues.feedStartsLate': 'feed_start_date after the first service date',
@@ -170,6 +184,8 @@ export const issues = {
   'issues.feedInfoWindowNote':
     'Services in calendar or calendar_dates run outside the dates feed_info says the feed covers, so validators and trip planners may ignore those days. Widening moves the date to the edge of the service window; the services stay as they are.',
   'issues.widenFeedDates': 'Widen to services',
+  'issues.widenFeedDatesApply_one': 'Widen {count} date',
+  'issues.widenFeedDatesApply_other': 'Widen {count} dates',
   'issues.widenFeedDatesConfirm':
     'Move {field} to the edge of the service window? This is one undo step.',
   'issues.duplicateShapes': 'Identical shapes',
@@ -185,10 +201,12 @@ export const issues = {
   'issues.mergeInto_one': 'Merge {count} copy into {keep}',
   'issues.mergeInto_other': 'Merge {count} copies into {keep}',
   'issues.merge': 'Merge',
+  'issues.mergeApply_one': 'Merge {count} copy into its original',
+  'issues.mergeApply_other': 'Merge {count} copies, each into its original',
   'issues.mergeConfirm_one':
-    'Merge {count} {file} copy into the row it duplicates? Rows naming it are pointed at that row. This is one undo step.',
+    'The {file} copy merges into the row it duplicates, and rows naming it point at that row. This is one undo step.',
   'issues.mergeConfirm_other':
-    'Merge {count} {file} copies into the rows they duplicate? Rows naming them are pointed at those rows. This is one undo step.',
+    'Each of the {count} {file} copies merges into the row it duplicates, and rows naming a copy point at its original. This is one undo step.',
   'check.title': 'Check',
   'check.errors_one': '{count} error',
   'check.errors_other': '{count} errors',
@@ -227,6 +245,7 @@ export const issues = {
   'storage.lastOpened': 'last opened {date}',
   'storage.deleteChange': 'Delete',
   'storage.delete': 'Delete feeds',
+  'storage.deleteApply': 'Delete {feeds}',
   'storage.feedCount_one': '{count} feed',
   'storage.feedCount_other': '{count} feeds',
   'storage.deleteTitle': 'Delete {feeds}?',

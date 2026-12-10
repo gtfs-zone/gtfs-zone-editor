@@ -31,6 +31,8 @@ export const issues: Translation<typeof en> = {
     'mit Übersetzungen eines field_value, den keine Zeile mehr enthält',
   'issues.noStopTimes': 'ohne stop_times',
   'issues.deleteTrips': 'Fahrten löschen',
+  'issues.deleteRowsApply_one': '{count} Zeile löschen',
+  'issues.deleteRowsApply_other': '{count} Zeilen löschen',
   'issues.delete': 'Löschen',
   'issues.deleteWithFrequencies_one': 'Löschen, mit {count} frequencies-Zeile',
   'issues.deleteWithFrequencies_other':
@@ -49,11 +51,15 @@ export const issues: Translation<typeof en> = {
   'issues.networkMoveInto': 'In route_networks zu {network} hinzufügen',
   'issues.networkAlreadyLinked': 'In route_networks bereits in {network}',
   'issues.networkMove': 'Nach route_networks verschieben',
+  'issues.networkMoveApply_one': '{count} Zeile verschieben',
+  'issues.networkMoveApply_other': '{count} Zeilen verschieben',
   'issues.networkMoveConfirm_one':
     '{count} Linie in route_networks (und networks, wo ihre ID fehlt) eintragen, falls sie dort fehlt, und dann ihre network_id leeren? Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.networkMoveConfirm_other':
     '{count} Linien in route_networks (und networks, wo ihre IDs fehlen) eintragen, wo sie dort fehlen, und dann ihre network_id leeren? Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.networkClear': 'network_id leeren',
+  'issues.networkClearApply_one': '{count} Zeile leeren',
+  'issues.networkClearApply_other': '{count} Zeilen leeren',
   'issues.networkClearConfirm_one':
     'network_id von {count} Linie leeren? route_networks bleibt unverändert. Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.networkClearConfirm_other':
@@ -132,6 +138,8 @@ export const issues: Translation<typeof en> = {
     'Übersetzungen, die eine nicht übersetzbare Tabelle nennen',
   'issues.unusedStations': 'Ungenutzte Stationen',
   'issues.fix': 'Beheben',
+  'issues.fixApply_one': '{count} Wert bereinigen',
+  'issues.fixApply_other': '{count} Werte bereinigen',
   'issues.fixConfirm':
     'Versteckte Leerzeichen in {values} entfernen? Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.values_one': '{count} Wert',
@@ -151,6 +159,8 @@ export const issues: Translation<typeof en> = {
   'issues.shapesSimplifyNote':
     'Vereinfachen hält jede Linie auf {distance} genau an ihrer Lage und verkleinert den Export.',
   'issues.simplify': 'Vereinfachen',
+  'issues.simplifyApply_one': '{count} Shape vereinfachen',
+  'issues.simplifyApply_other': '{count} Shapes vereinfachen',
   'issues.simplifyTolerance': 'Toleranz',
   'issues.simplifyChecking': 'Shapes werden mit {distance} geprüft...',
   'issues.simplifyConfirm':
@@ -161,6 +171,8 @@ export const issues: Translation<typeof en> = {
   'issues.routeTextContrastNote':
     'route_text_color hebt sich kaum von route_color ab, daher sind Liniennamen auf Plaketten und Schildern schwer zu lesen. Die Korrektur setzt sie auf Schwarz oder Weiß, je nachdem, was besser lesbar ist.',
   'issues.setTextColor': 'Textfarbe setzen',
+  'issues.setTextColorApply_one': '{count} Zeile umfärben',
+  'issues.setTextColorApply_other': '{count} Zeilen umfärben',
   'issues.setTextColorConfirm':
     'route_text_color von {routes} auf Schwarz oder Weiß setzen? Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.unused': 'Ungenutzte Zeilen: {file}',
@@ -178,6 +190,8 @@ export const issues: Translation<typeof en> = {
   'issues.redundantExceptionsNote':
     'Diese Ausnahmen fügen ein Datum hinzu, an dem der Kalender des Service ohnehin gilt, oder entfernen eines, an dem er nicht gilt: Sie ändern nichts. Nach dem Löschen bleiben die Verkehrstage jedes Service unverändert.',
   'issues.deleteRedundant': 'Ausnahmen löschen',
+  'issues.deleteRedundantApply_one': '{count} Service bereinigen',
+  'issues.deleteRedundantApply_other': '{count} Services bereinigen',
   'issues.deleteRedundantConfirm':
     '{exceptions} aus {services} löschen? Die Verkehrstage bleiben gleich. Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.feedStartsLate': 'feed_start_date nach dem ersten Betriebstag',
@@ -185,6 +199,8 @@ export const issues: Translation<typeof en> = {
   'issues.feedInfoWindowNote':
     'Services aus calendar oder calendar_dates verkehren außerhalb der Daten, die feed_info für den Feed angibt, daher können Validatoren und Routenplaner diese Tage ignorieren. Erweitern setzt das Datum auf den Rand des Betriebszeitraums; die Services bleiben unverändert.',
   'issues.widenFeedDates': 'Auf Services erweitern',
+  'issues.widenFeedDatesApply_one': '{count} Datumsangabe erweitern',
+  'issues.widenFeedDatesApply_other': '{count} Datumsangaben erweitern',
   'issues.widenFeedDatesConfirm':
     '{field} auf den Rand des Betriebszeitraums setzen? Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.duplicateShapes': 'Identische Shapes',
@@ -200,10 +216,13 @@ export const issues: Translation<typeof en> = {
   'issues.mergeInto_one': '{count} Kopie in {keep} zusammenführen',
   'issues.mergeInto_other': '{count} Kopien in {keep} zusammenführen',
   'issues.merge': 'Zusammenführen',
+  'issues.mergeApply_one': '{count} Kopie mit ihrem Original zusammenführen',
+  'issues.mergeApply_other':
+    '{count} Kopien zusammenführen, jede mit ihrem Original',
   'issues.mergeConfirm_one':
-    '{count} Kopie aus {file} mit der Zeile zusammenführen, die sie dupliziert? Zeilen, die sie nennen, verweisen danach auf diese Zeile. Ein einziges Rückgängigmachen stellt alles wieder her.',
+    'Die Kopie aus {file} wird mit der Zeile zusammengeführt, die sie dupliziert, und Zeilen, die sie nennen, verweisen danach auf diese Zeile. Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.mergeConfirm_other':
-    '{count} Kopien aus {file} mit den Zeilen zusammenführen, die sie duplizieren? Zeilen, die sie nennen, verweisen danach auf diese Zeilen. Ein einziges Rückgängigmachen stellt alles wieder her.',
+    'Jede der {count} Kopien aus {file} wird mit der Zeile zusammengeführt, die sie dupliziert, und Zeilen, die eine Kopie nennen, verweisen danach auf ihr Original. Ein einziges Rückgängigmachen stellt alles wieder her.',
   'check.title': 'Prüfen',
   'check.errors_one': '{count} Fehler',
   'check.errors_other': '{count} Fehler',
@@ -242,6 +261,7 @@ export const issues: Translation<typeof en> = {
   'storage.lastOpened': 'zuletzt geöffnet {date}',
   'storage.deleteChange': 'Löschen',
   'storage.delete': 'Feeds löschen',
+  'storage.deleteApply': '{feeds} löschen',
   'storage.feedCount_one': '{count} Feed',
   'storage.feedCount_other': '{count} Feeds',
   'storage.deleteTitle': '{feeds} löschen?',

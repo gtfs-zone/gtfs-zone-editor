@@ -265,26 +265,26 @@ async function runCheckAction(
     return;
   }
   const wanted = new Set(ids);
-  const entities = feedIssueInstances(group)
-    .filter(
-      (item) =>
-        item.entity && item.instance.change && wanted.has(item.instance.id)
-    )
-    .map((item) => item.entity!);
+  const items = feedIssueInstances(group).filter(
+    (item) =>
+      item.entity && item.instance.change && wanted.has(item.instance.id)
+  );
+  const entities = items.map((item) => item.entity!);
   if (entities.length === 0) {
     console.warn(`[CheckModal] ${actionId} on ${key}: selection is gone`);
     notify.warning(t('issues.gone'));
     return;
   }
 
+  const applyText = action.apply(items.map((item) => item.instance));
   let confirmed = false;
   await showModal({
-    title: t('issues.confirmTitle', { label: escapeHtml(action.label) }),
+    title: t('issues.confirmTitle', { label: escapeHtml(applyText) }),
     body: `<p>${escapeHtml(action.confirm(entities))}</p>`,
     actions: [
       { label: t('common.cancel'), className: 'btn-ghost', onClick: () => {} },
       {
-        label: escapeHtml(action.label),
+        label: escapeHtml(applyText),
         className: action.destructive ? 'btn-error' : 'btn-primary',
         onClick: () => {
           confirmed = true;
@@ -404,6 +404,7 @@ export async function showCheckModal(
         actions: getIssueActions(group).map((action) => ({
           id: action.id,
           label: action.label,
+          apply: action.apply,
           destructive: action.destructive,
         })),
         onBack: () => openCheck(),

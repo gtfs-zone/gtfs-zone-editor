@@ -155,7 +155,13 @@ function withLink(message: string, link: string | InstanceLink): InstanceText {
  */
 export interface IssueKindAction {
   id: string;
+  /** The action's name in the fix choice. */
   label: string;
+  /**
+   * The apply button's text, also the confirm title: verb, count and what
+   * one instance is ("Delete 3 rows").
+   */
+  apply(selected: readonly IssueInstance[]): string;
   /** Deletes rows, so the confirm button is red. */
   destructive?: boolean;
   /** The confirm modal's body, stating how many rows the run touches. */
@@ -281,6 +287,13 @@ function duplicateKind(
         {
           id: 'merge-duplicates',
           label: t('issues.merge'),
+          apply: (selected) =>
+            t('issues.mergeApply', {
+              count: selected.reduce(
+                (sum, instance) => sum + (instance.members?.length ?? 0),
+                0
+              ),
+            }),
           destructive: true,
           confirm: (entities) =>
             t('issues.mergeConfirm', {
@@ -336,6 +349,7 @@ function uncleanKind(label: IssueKind['label']): IssueKind {
         {
           id: 'fix-whitespace',
           label: t('issues.fix'),
+          apply: (selected) => t('issues.fixApply', { count: selected.length }),
           confirm: (entities) =>
             t('issues.fixConfirm', {
               values: t('issues.values', { count: entities.length }),
@@ -393,6 +407,8 @@ function unusedKind(label: IssueKind['label']): IssueKind {
         {
           id: 'delete-unused',
           label: t('issues.deleteUnused'),
+          apply: (selected) =>
+            t('issues.deleteRowsApply', { count: selected.length }),
           destructive: true,
           confirm: (entities) =>
             t('issues.deleteUnusedConfirm', {
@@ -637,6 +653,8 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         {
           id: 'delete-trips',
           label: t('issues.deleteTrips'),
+          apply: (selected) =>
+            t('issues.deleteRowsApply', { count: selected.length }),
           destructive: true,
           confirm: (entities) =>
             t('issues.deleteTripsConfirm', {
@@ -687,6 +705,8 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         {
           id: 'move-network-ids',
           label: t('issues.networkMove'),
+          apply: (selected) =>
+            t('issues.networkMoveApply', { count: selected.length }),
           confirm: (entities) =>
             t('issues.networkMoveConfirm', { count: entities.length }),
           run: async (entities, deps) =>
@@ -697,6 +717,8 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         {
           id: 'clear-network-ids',
           label: t('issues.networkClear'),
+          apply: (selected) =>
+            t('issues.networkClearApply', { count: selected.length }),
           destructive: true,
           confirm: (entities) =>
             t('issues.networkClearConfirm', { count: entities.length }),
@@ -757,6 +779,8 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         {
           id: 'simplify-shapes',
           label: t('issues.simplify'),
+          apply: (selected) =>
+            t('issues.simplifyApply', { count: selected.length }),
           confirm: (entities) =>
             t('issues.simplifyConfirm', {
               shapes: t('shapes.count', { count: entities.length }),
@@ -787,6 +811,8 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         {
           id: 'route-text-color',
           label: t('issues.setTextColor'),
+          apply: (selected) =>
+            t('issues.setTextColorApply', { count: selected.length }),
           confirm: (entities) =>
             t('issues.setTextColorConfirm', {
               routes: t('count.routes', { count: entities.length }),
@@ -838,6 +864,8 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         {
           id: 'delete-redundant-exceptions',
           label: t('issues.deleteRedundant'),
+          apply: (selected) =>
+            t('issues.deleteRedundantApply', { count: selected.length }),
           destructive: true,
           confirm: (entities) =>
             t('issues.deleteRedundantConfirm', {
@@ -894,6 +922,8 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         {
           id: 'widen-feed-dates',
           label: t('issues.widenFeedDates'),
+          apply: (selected) =>
+            t('issues.widenFeedDatesApply', { count: selected.length }),
           confirm: (entities) =>
             t('issues.widenFeedDatesConfirm', { field: entities[0]?.field }),
           run: async (entities, deps) =>

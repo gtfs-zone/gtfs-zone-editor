@@ -31,6 +31,8 @@ export const issues: Translation<typeof en> = {
     "traductions d'une field_value qu'aucune ligne ne contient plus",
   'issues.noStopTimes': 'sans aucun stop_time',
   'issues.deleteTrips': 'Supprimer les voyages',
+  'issues.deleteRowsApply_one': 'Supprimer {count} ligne',
+  'issues.deleteRowsApply_other': 'Supprimer {count} lignes',
   'issues.delete': 'Supprimer',
   'issues.deleteWithFrequencies_one':
     'Supprimer, avec {count} ligne de frequencies',
@@ -51,11 +53,15 @@ export const issues: Translation<typeof en> = {
   'issues.networkMoveInto': 'Ajouter à {network} dans route_networks',
   'issues.networkAlreadyLinked': 'Déjà dans {network} dans route_networks',
   'issues.networkMove': 'Déplacer dans route_networks',
+  'issues.networkMoveApply_one': 'Déplacer {count} ligne',
+  'issues.networkMoveApply_other': 'Déplacer {count} lignes',
   'issues.networkMoveConfirm_one':
     "Ajouter {count} ligne à route_networks (et à networks si son identifiant y manque) si elle n'y figure pas, puis vider son network_id ? Une seule annulation suffit pour revenir en arrière.",
   'issues.networkMoveConfirm_other':
     "Ajouter {count} lignes à route_networks (et à networks si leurs identifiants y manquent) là où elles n'y figurent pas, puis vider leur network_id ? Une seule annulation suffit pour revenir en arrière.",
   'issues.networkClear': 'Vider network_id',
+  'issues.networkClearApply_one': 'Vider {count} ligne',
+  'issues.networkClearApply_other': 'Vider {count} lignes',
   'issues.networkClearConfirm_one':
     'Vider network_id sur {count} ligne ? route_networks reste tel quel. Une seule annulation suffit pour revenir en arrière.',
   'issues.networkClearConfirm_other':
@@ -132,6 +138,8 @@ export const issues: Translation<typeof en> = {
     'traductions nommant une table qui ne peut pas être traduite',
   'issues.unusedStations': 'Stations inutilisées',
   'issues.fix': 'Corriger',
+  'issues.fixApply_one': 'Nettoyer {count} valeur',
+  'issues.fixApply_other': 'Nettoyer {count} valeurs',
   'issues.fixConfirm':
     'Nettoyer les espaces cachés dans {values} ? Une seule annulation suffit pour revenir en arrière.',
   'issues.values_one': '{count} valeur',
@@ -152,6 +160,8 @@ export const issues: Translation<typeof en> = {
   'issues.shapesSimplifyNote':
     "Simplifier garde chaque ligne à moins de {distance} de sa position et allège l'export.",
   'issues.simplify': 'Simplifier',
+  'issues.simplifyApply_one': 'Simplifier {count} tracé',
+  'issues.simplifyApply_other': 'Simplifier {count} tracés',
   'issues.simplifyTolerance': 'Tolérance',
   'issues.simplifyChecking': 'Vérification des tracés à {distance}...',
   'issues.simplifyConfirm':
@@ -162,6 +172,8 @@ export const issues: Translation<typeof en> = {
   'issues.routeTextContrastNote':
     'route_text_color se distingue à peine de route_color : les noms de ligne sur les pastilles et panneaux sont difficiles à lire. La correction le met en noir ou en blanc, selon ce qui se lit le mieux.',
   'issues.setTextColor': 'Définir la couleur du texte',
+  'issues.setTextColorApply_one': 'Recolorer {count} ligne',
+  'issues.setTextColorApply_other': 'Recolorer {count} lignes',
   'issues.setTextColorConfirm':
     'Mettre route_text_color de {routes} en noir ou en blanc ? Une seule annulation suffit pour revenir en arrière.',
   'issues.unused': 'Lignes inutilisées : {file}',
@@ -179,6 +191,8 @@ export const issues: Translation<typeof en> = {
   'issues.redundantExceptionsNote':
     'Ces exceptions ajoutent une date où le calendrier du service circule déjà, ou en retirent une où il ne circule pas : elles ne changent rien. Les supprimer laisse les dates de circulation de chaque service inchangées.',
   'issues.deleteRedundant': 'Supprimer les exceptions',
+  'issues.deleteRedundantApply_one': 'Nettoyer {count} service',
+  'issues.deleteRedundantApply_other': 'Nettoyer {count} services',
   'issues.deleteRedundantConfirm':
     'Supprimer {exceptions} de {services} ? Les dates de circulation restent les mêmes. Une seule annulation suffit pour revenir en arrière.',
   'issues.feedStartsLate': 'feed_start_date après la première date de service',
@@ -186,6 +200,8 @@ export const issues: Translation<typeof en> = {
   'issues.feedInfoWindowNote':
     "Des services de calendar ou calendar_dates circulent hors des dates que feed_info donne au flux, si bien que validateurs et calculateurs d'itinéraires peuvent ignorer ces jours. Élargir place la date au bord de la période de service ; les services restent tels quels.",
   'issues.widenFeedDates': 'Élargir aux services',
+  'issues.widenFeedDatesApply_one': 'Élargir {count} date',
+  'issues.widenFeedDatesApply_other': 'Élargir {count} dates',
   'issues.widenFeedDatesConfirm':
     'Placer {field} au bord de la période de service ? Une seule annulation suffit pour revenir en arrière.',
   'issues.duplicateShapes': 'Tracés identiques',
@@ -201,10 +217,13 @@ export const issues: Translation<typeof en> = {
   'issues.mergeInto_one': 'Fusionner {count} copie dans {keep}',
   'issues.mergeInto_other': 'Fusionner {count} copies dans {keep}',
   'issues.merge': 'Fusionner',
+  'issues.mergeApply_one': 'Fusionner {count} copie dans son original',
+  'issues.mergeApply_other':
+    'Fusionner {count} copies, chacune dans son original',
   'issues.mergeConfirm_one':
-    "Fusionner {count} copie de {file} dans la ligne qu'elle duplique ? Les lignes qui la nomment pointeront vers cette ligne. Une seule annulation suffit pour revenir en arrière.",
+    "La copie de {file} est fusionnée dans la ligne qu'elle duplique, et les lignes qui la nomment pointent vers cette ligne. Une seule annulation suffit pour revenir en arrière.",
   'issues.mergeConfirm_other':
-    "Fusionner {count} copies de {file} dans les lignes qu'elles dupliquent ? Les lignes qui les nomment pointeront vers ces lignes. Une seule annulation suffit pour revenir en arrière.",
+    "Chacune des {count} copies de {file} est fusionnée dans la ligne qu'elle duplique, et les lignes qui nomment une copie pointent vers son original. Une seule annulation suffit pour revenir en arrière.",
   'check.title': 'Vérifier',
   'check.errors_one': '{count} erreur',
   'check.errors_other': '{count} erreurs',
@@ -243,6 +262,7 @@ export const issues: Translation<typeof en> = {
   'storage.lastOpened': 'ouvert le {date}',
   'storage.deleteChange': 'Supprimer',
   'storage.delete': 'Supprimer les flux',
+  'storage.deleteApply': 'Supprimer {feeds}',
   'storage.feedCount_one': '{count} flux',
   'storage.feedCount_other': '{count} flux',
   'storage.deleteTitle': 'Supprimer {feeds} ?',

@@ -366,7 +366,15 @@ function savedFeedsList(
       }),
     })),
     actions: [
-      { id: 'delete-feeds', label: t('storage.delete'), destructive: true },
+      {
+        id: 'delete-feeds',
+        label: t('storage.delete'),
+        apply: (selected) =>
+          t('storage.deleteApply', {
+            feeds: t('storage.feedCount', { count: selected.length }),
+          }),
+        destructive: true,
+      },
     ],
     onAction: async (_actionId, ids) => {
       const chosen = feeds.filter(
@@ -394,7 +402,7 @@ async function deleteFeeds(feeds: FeedState[]): Promise<boolean> {
     actions: [
       { label: t('common.cancel'), className: 'btn-ghost', onClick: () => {} },
       {
-        label: escapeHtml(t('storage.delete')),
+        label: escapeHtml(t('storage.deleteApply', { feeds: count })),
         className: 'btn-error',
         onClick: () => {
           confirmed = true;
