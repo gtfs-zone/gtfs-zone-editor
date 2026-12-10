@@ -15,9 +15,11 @@
  */
 
 import type { ValidationEntity, ValidationResults } from './gtfs-validator';
-import type {
-  IssueListRow,
-  IssueSeverity,
+import {
+  ruleSeverityLabel,
+  type IssueListRow,
+  type IssueRule,
+  type IssueSeverity,
 } from 'gtfs-zone-web-common/ui/issue-list';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { getNaturalKeyField } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
@@ -72,6 +74,7 @@ import { t } from '../i18n/messages';
 import {
   ISSUE_CODES,
   validatorRuleUrl,
+  validatorSeverity,
   type IssueCode,
 } from '../utils/issue-codes';
 
@@ -1363,10 +1366,24 @@ export function feedIssueRemoves(group: IssueGroup): RowsRemoved | undefined {
   return issueKind(group.code).removes?.(group.entities);
 }
 
+/** The validator rule a code reports under; undefined for editor codes. */
+export function feedIssueRule(code: IssueCode): IssueRule | undefined {
+  const href = validatorRuleUrl(code);
+  if (!href) {
+    return undefined;
+  }
+  return {
+    href,
+    text: t('issues.validatorRule'),
+    id: code,
+    severity: validatorSeverity(code),
+  };
+}
+
 /** A group's row in the Check issue list. */
 export function feedIssueListRow(group: IssueGroup): IssueListRow {
   const { label, note } = feedIssueGroupLabel(group);
-  const ruleUrl = validatorRuleUrl(group.code);
+  const rule = feedIssueRule(group.code);
   return {
     key: groupKey(group),
     severity: group.severity,
@@ -1375,9 +1392,7 @@ export function feedIssueListRow(group: IssueGroup): IssueListRow {
     why: group.deep
       ? [note, t('check.deep.marker')].filter(Boolean).join(' ')
       : note,
-    ...(ruleUrl && {
-      rule: { href: ruleUrl, text: t('issues.validatorRule') },
-    }),
+    ...(rule && { rule }),
     quickFix: issueKind(group.code).fix !== undefined,
   };
 }
@@ -1975,8 +1990,12 @@ export interface IssueMarking {
 function issueDescription(issue: RowIssue): string {
   const group = getFeedIssueGroup(issue.key);
   const note = group ? issueKind(issue.code).note?.(group) : undefined;
-  const rule = validatorRuleUrl(issue.code)
-    ? t('issues.validatorRuleTip', { code: issue.code })
+  const severity = validatorSeverity(issue.code);
+  const rule = severity
+    ? t('issues.validatorRuleTip', {
+        code: issue.code,
+        severity: ruleSeverityLabel(severity),
+      })
     : undefined;
   return [
     [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': '),

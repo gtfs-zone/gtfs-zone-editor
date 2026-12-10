@@ -263,7 +263,7 @@ export const issues: Translation<typeof en> = {
   'issues.frequencyEnd': 'dont end_time tombe sur un départ',
   'issues.unknownFiles': 'Fichiers supplémentaires ajoutés',
   'issues.validatorRule': 'Validateur MobilityData',
-  'issues.validatorRuleTip': 'Validateur MobilityData : {code}',
+  'issues.validatorRuleTip': 'Validateur MobilityData : {code} ({severity})',
   'issues.unknownFileNote': "Non chargé pour l'édition ; exporté tel quel.",
   'issues.danglingRef':
     "{field} fait référence à « {value} », qui n'existe pas",
