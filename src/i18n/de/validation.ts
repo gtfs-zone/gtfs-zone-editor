@@ -157,6 +157,23 @@ export const validation: Translation<typeof en> = {
     '{given} ist gesetzt, also sollte {missing} es auch sein',
   'agencyRule.attributionRole':
     'eine Attribution sollte mindestens eines von is_producer, is_operator und is_authority auf 1 setzen',
+  'routeRule.shortNameTooLong':
+    "route_short_name '{name}' ist länger als {max} Zeichen",
+  'routeRule.longNameContainsShort':
+    "route_long_name '{long}' beginnt mit route_short_name '{short}'; Apps zeigen oft beide an",
+  'routeRule.sameNameAndDesc':
+    'route_desc wiederholt {field}; es sollte die Linie beschreiben, nicht benennen',
+  'routeRule.colorContrast':
+    'route_text_color {text} auf route_color {color} unterscheidet sich in der Luma um {difference}, weniger als {min}',
+  'routeRule.duplicateName':
+    "Linie '{route}' hat dieselben Namen, route_type und agency_id",
+  'routeRule.sameRouteAndAgencyUrl':
+    "route_url ist die agency_url von '{agency}'",
+  'routeRule.sameStopAndAgencyUrl':
+    "stop_url ist die agency_url von '{agency}'",
+  'routeRule.sameStopAndRouteUrl': "stop_url ist die route_url von '{route}'",
+  'routeRule.bikeAllowance':
+    "eine Fahrt der Fährlinie '{route}' sollte bikes_allowed auf 1 oder 2 setzen",
   'translationRule.withFieldValue':
     "{field} '{value}' muss leer sein: diese Übersetzung von {table} nennt ihren Text über field_value",
   'translationRule.notKeyed':

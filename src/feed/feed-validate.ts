@@ -116,6 +116,16 @@ import {
   feedInfoProblems,
   feedLangProblems,
 } from '../utils/agency-rules';
+import {
+  bikeAllowanceProblem,
+  duplicateRouteNameProblems,
+  ferryRouteIds,
+  routeColorContrastProblem,
+  routeNameProblems,
+  routeUrlProblems,
+  stopUrlProblems,
+  urlIndex,
+} from '../utils/route-rules';
 import { translationUnexpectedValues } from '../utils/translation-rules';
 import { t } from '../i18n/messages';
 
@@ -681,6 +691,70 @@ function agencyRules(c: Sweep): void {
       report('warning', 'attributions', row, index, problem);
     }
   });
+}
+
+/**
+ * routes.txt best practices and the URLs and ferry trips they cover
+ * (`utils/route-rules.ts`), reported as warnings on the row that breaks
+ * them.
+ */
+function routeRules(c: Sweep): void {
+  const routeRows = allRows(c.s, 'routes');
+  if (routeRows.length === 0) {
+    return;
+  }
+  const report = (table: string, row: Row, index: number, p: RuleProblem) => {
+    const file = `${table}.txt`;
+    c.warning(`Row ${index + 1}: ${p.message}`, p.code, file, index + 1, {
+      file,
+      id: rowId(table, row),
+      field: p.field,
+      value: row[p.field] ?? '',
+    });
+  };
+  const agencyUrls = urlIndex(
+    allRows(c.s, 'agency'),
+    'agency_url',
+    'agency_name'
+  );
+  routeRows.forEach((route, index) => {
+    const color = routeColorContrastProblem(route);
+    for (const p of [
+      ...routeNameProblems(route),
+      ...(color ? [color] : []),
+      ...routeUrlProblems(route, agencyUrls),
+    ]) {
+      report('routes', route, index, p);
+    }
+  });
+  for (const p of duplicateRouteNameProblems(routeRows)) {
+    report('routes', routeRows[p.index], p.index, p);
+  }
+  if (c.s.hasTable('stops')) {
+    const routeUrls = urlIndex(routeRows, 'route_url', 'route_id');
+    let index = 0;
+    c.s.scan('stops', ['stop_id', 'stop_url'], ([stopId, stopUrl]) => {
+      for (const p of stopUrlProblems(stopUrl, agencyUrls, routeUrls)) {
+        report('stops', { stop_id: stopId, stop_url: stopUrl }, index, p);
+      }
+      index++;
+    });
+  }
+  const ferries = ferryRouteIds(routeRows);
+  if (ferries.size > 0 && c.s.hasTable('trips')) {
+    let index = 0;
+    c.s.scan(
+      'trips',
+      ['trip_id', 'route_id', 'bikes_allowed'],
+      ([tripId, routeId, bikes]) => {
+        const p = bikeAllowanceProblem(routeId, bikes, ferries);
+        if (p) {
+          report('trips', { trip_id: tripId, bikes_allowed: bikes }, index, p);
+        }
+        index++;
+      }
+    );
+  }
 }
 
 function routes(c: Sweep): void {
@@ -2372,6 +2446,7 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['agencies', agencies],
   ['agencyRules', agencyRules],
   ['routes', routes],
+  ['routeRules', routeRules],
   ['trips', trips],
   ['stops', stops],
   ['stopTimes', stopTimes],

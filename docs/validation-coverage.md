@@ -137,16 +137,16 @@ Open work (partly or not covered) by severity and cost:
 | Notice | Severity | Ours | Status | Cost | Notes |
 | --- | --- | --- | --- | --- | --- |
 | [`route_both_short_and_long_name_missing`](https://gtfs-validator.mobilitydata.org/rules.html#route_both_short_and_long_name_missing-rule) | error | `route_both_short_and_long_name_missing` | covered | cheap |  |
-| [`route_color_contrast`](https://gtfs-validator.mobilitydata.org/rules.html#route_color_contrast-rule) | warning | `route_text_contrast` | partly | cheap | ours is an info on WCAG contrast under 3:1 with spec defaults; theirs a warning on a Rec. 601 luma difference under 72, explicit colors only |
-| [`route_long_name_contains_short_name`](https://gtfs-validator.mobilitydata.org/rules.html#route_long_name_contains_short_name-rule) | warning |  | not covered | cheap |  |
-| [`route_short_name_too_long`](https://gtfs-validator.mobilitydata.org/rules.html#route_short_name_too_long-rule) | warning |  | not covered | cheap |  |
-| [`same_name_and_description_for_route`](https://gtfs-validator.mobilitydata.org/rules.html#same_name_and_description_for_route-rule) | warning |  | not covered | cheap |  |
-| [`duplicate_route_name`](https://gtfs-validator.mobilitydata.org/rules.html#duplicate_route_name-rule) | warning |  | not covered | cheap |  |
+| [`route_color_contrast`](https://gtfs-validator.mobilitydata.org/rules.html#route_color_contrast-rule) | warning | `route_color_contrast` | covered | cheap | Rec. 601 luma difference under 72, explicit colors only; `route_text_contrast` stays as an info with a fix, on WCAG contrast with spec defaults |
+| [`route_long_name_contains_short_name`](https://gtfs-validator.mobilitydata.org/rules.html#route_long_name_contains_short_name-rule) | warning | `route_long_name_contains_short_name` | covered | cheap |  |
+| [`route_short_name_too_long`](https://gtfs-validator.mobilitydata.org/rules.html#route_short_name_too_long-rule) | warning | `route_short_name_too_long` | covered | cheap |  |
+| [`same_name_and_description_for_route`](https://gtfs-validator.mobilitydata.org/rules.html#same_name_and_description_for_route-rule) | warning | `same_name_and_description_for_route` | covered | cheap |  |
+| [`duplicate_route_name`](https://gtfs-validator.mobilitydata.org/rules.html#duplicate_route_name-rule) | warning | `duplicate_route_name` | covered | cheap |  |
 | [`route_networks_specified_in_more_than_one_file`](https://gtfs-validator.mobilitydata.org/rules.html#route_networks_specified_in_more_than_one_file-rule) | error | `route_networks_specified_in_more_than_one_file` | covered | cheap |  |
-| [`same_route_and_agency_url`](https://gtfs-validator.mobilitydata.org/rules.html#same_route_and_agency_url-rule) | warning |  | not covered | cheap |  |
-| [`same_stop_and_agency_url`](https://gtfs-validator.mobilitydata.org/rules.html#same_stop_and_agency_url-rule) | warning |  | not covered | cheap |  |
-| [`same_stop_and_route_url`](https://gtfs-validator.mobilitydata.org/rules.html#same_stop_and_route_url-rule) | warning |  | not covered | cheap |  |
-| [`missing_bike_allowance`](https://gtfs-validator.mobilitydata.org/rules.html#missing_bike_allowance-rule) | warning |  | not covered | cheap | ferry trips |
+| [`same_route_and_agency_url`](https://gtfs-validator.mobilitydata.org/rules.html#same_route_and_agency_url-rule) | warning | `same_route_and_agency_url` | covered | cheap |  |
+| [`same_stop_and_agency_url`](https://gtfs-validator.mobilitydata.org/rules.html#same_stop_and_agency_url-rule) | warning | `same_stop_and_agency_url` | covered | cheap |  |
+| [`same_stop_and_route_url`](https://gtfs-validator.mobilitydata.org/rules.html#same_stop_and_route_url-rule) | warning | `same_stop_and_route_url` | covered | cheap |  |
+| [`missing_bike_allowance`](https://gtfs-validator.mobilitydata.org/rules.html#missing_bike_allowance-rule) | warning | `missing_bike_allowance` | covered | cheap | ferry trips |
 
 ### Stops and stations
 

@@ -472,6 +472,27 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   attribution_without_role: {
     label: rowsLabel(t('issues.attributionWithoutRole')),
   },
+  route_short_name_too_long: {
+    label: rowsLabel(t('issues.routeShortNameTooLong')),
+  },
+  route_long_name_contains_short_name: {
+    label: rowsLabel(t('issues.routeLongNameContainsShort')),
+  },
+  same_name_and_description_for_route: {
+    label: rowsLabel(t('issues.routeDescIsName')),
+  },
+  route_color_contrast: { label: rowsLabel(t('issues.routeColorContrast')) },
+  duplicate_route_name: { label: rowsLabel(t('issues.duplicateRouteName')) },
+  same_route_and_agency_url: {
+    label: rowsLabel(t('issues.routeUrlIsAgencyUrl')),
+  },
+  same_stop_and_agency_url: {
+    label: rowsLabel(t('issues.stopUrlIsAgencyUrl')),
+  },
+  same_stop_and_route_url: {
+    label: rowsLabel(t('issues.stopUrlIsRouteUrl')),
+  },
+  missing_bike_allowance: { label: rowsLabel(t('issues.bikeAllowance')) },
   translation_unexpected_value: {
     label: rowsLabel(t('issues.translationUnexpectedValue')),
   },

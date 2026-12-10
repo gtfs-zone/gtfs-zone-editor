@@ -76,6 +76,19 @@ export const issues = {
     'with only one of feed_start_date and feed_end_date',
   'issues.attributionWithoutRole':
     'with none of is_producer, is_operator and is_authority set',
+  'issues.routeShortNameTooLong':
+    'whose route_short_name is longer than 12 characters',
+  'issues.routeLongNameContainsShort':
+    'whose route_long_name starts with the route_short_name',
+  'issues.routeDescIsName': 'whose route_desc repeats a route name',
+  'issues.routeColorContrast':
+    'whose route_text_color does not contrast with route_color',
+  'issues.duplicateRouteName':
+    'with the same names, route_type and agency as an earlier route',
+  'issues.routeUrlIsAgencyUrl': 'whose route_url is an agency_url',
+  'issues.stopUrlIsAgencyUrl': 'whose stop_url is an agency_url',
+  'issues.stopUrlIsRouteUrl': 'whose stop_url is a route_url',
+  'issues.bikeAllowance': 'on a ferry route without bikes_allowed',
   'issues.translationUnexpectedValue':
     'with a record_id or record_sub_id that must be empty',
   'issues.routeNameMissing': 'without route_short_name or route_long_name',

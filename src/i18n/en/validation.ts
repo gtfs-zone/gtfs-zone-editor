@@ -145,6 +145,22 @@ export const validation = {
   'agencyRule.feedDate': '{given} is set, so {missing} should be too',
   'agencyRule.attributionRole':
     'an attribution should set at least one of is_producer, is_operator and is_authority to 1',
+  'routeRule.shortNameTooLong':
+    "route_short_name '{name}' is longer than {max} characters",
+  'routeRule.longNameContainsShort':
+    "route_long_name '{long}' starts with route_short_name '{short}'; apps often show both",
+  'routeRule.sameNameAndDesc':
+    'route_desc repeats {field}; it should describe the route, not name it',
+  'routeRule.colorContrast':
+    'route_text_color {text} on route_color {color} differs in luma by {difference}, under {min}',
+  'routeRule.duplicateName':
+    "route '{route}' has the same names, route_type and agency_id",
+  'routeRule.sameRouteAndAgencyUrl':
+    "route_url is the agency_url of '{agency}'",
+  'routeRule.sameStopAndAgencyUrl': "stop_url is the agency_url of '{agency}'",
+  'routeRule.sameStopAndRouteUrl': "stop_url is the route_url of '{route}'",
+  'routeRule.bikeAllowance':
+    "trip on ferry route '{route}' should set bikes_allowed to 1 or 2",
   'translationRule.withFieldValue':
     "{field} '{value}' must be empty: this {table} translation names its text by field_value",
   'translationRule.notKeyed':

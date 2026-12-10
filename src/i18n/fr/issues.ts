@@ -84,6 +84,19 @@ export const issues: Translation<typeof en> = {
     'avec un seul des champs feed_start_date et feed_end_date',
   'issues.attributionWithoutRole':
     'sans aucun de is_producer, is_operator et is_authority',
+  'issues.routeShortNameTooLong':
+    'dont le route_short_name dépasse 12 caractères',
+  'issues.routeLongNameContainsShort':
+    'dont le route_long_name commence par le route_short_name',
+  'issues.routeDescIsName': 'dont le route_desc répète un nom de ligne',
+  'issues.routeColorContrast':
+    'dont le route_text_color ne contraste pas avec le route_color',
+  'issues.duplicateRouteName':
+    "avec les mêmes noms, route_type et agence qu'une ligne précédente",
+  'issues.routeUrlIsAgencyUrl': 'dont le route_url est un agency_url',
+  'issues.stopUrlIsAgencyUrl': 'dont le stop_url est un agency_url',
+  'issues.stopUrlIsRouteUrl': 'dont le stop_url est un route_url',
+  'issues.bikeAllowance': "d'une ligne de ferry sans bikes_allowed",
   'issues.translationUnexpectedValue':
     'avec un record_id ou record_sub_id qui doit être vide',
   'issues.routeNameMissing': 'sans route_short_name ni route_long_name',
