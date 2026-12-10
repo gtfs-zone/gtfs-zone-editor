@@ -460,6 +460,18 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   inconsistent_agency_lang: {
     label: rowsLabel(t('issues.agencyLangMismatch')),
   },
+  feed_info_lang_and_agency_lang_mismatch: {
+    label: rowsLabel(t('issues.feedLangMismatch')),
+  },
+  missing_feed_contact_email_and_url: {
+    label: rowsLabel(t('issues.feedContactMissing')),
+  },
+  missing_feed_info_date: {
+    label: rowsLabel(t('issues.feedDateMissing')),
+  },
+  attribution_without_role: {
+    label: rowsLabel(t('issues.attributionWithoutRole')),
+  },
   translation_unexpected_value: {
     label: rowsLabel(t('issues.translationUnexpectedValue')),
   },

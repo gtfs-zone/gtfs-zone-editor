@@ -149,6 +149,14 @@ export const validation: Translation<typeof en> = {
     "agency_lang '{actual}' weicht vom ersten agency_lang, '{expected}', ab",
   'agencyRule.missingAgencyId':
     'agency_id ist Pflicht, wenn der Feed {count} Verkehrsunternehmen hat',
+  'agencyRule.feedLang':
+    "agency_lang '{lang}' weicht von feed_info.feed_lang '{feedLang}' ab; ein mehrsprachiger Feed setzt feed_lang auf mul",
+  'agencyRule.feedContact':
+    'feed_info sollte feed_contact_email oder feed_contact_url angeben',
+  'agencyRule.feedDate':
+    '{given} ist gesetzt, also sollte {missing} es auch sein',
+  'agencyRule.attributionRole':
+    'eine Attribution sollte mindestens eines von is_producer, is_operator und is_authority auf 1 setzen',
   'translationRule.withFieldValue':
     "{field} '{value}' muss leer sein: diese Übersetzung von {table} nennt ihren Text über field_value",
   'translationRule.notKeyed':

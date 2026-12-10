@@ -70,6 +70,12 @@ export const issues = {
     'whose agency_timezone differs from the first agency',
   'issues.agencyLangMismatch':
     'whose agency_lang differs from the first agency giving one',
+  'issues.feedLangMismatch': 'whose agency_lang differs from feed_lang',
+  'issues.feedContactMissing': 'without feed_contact_email or feed_contact_url',
+  'issues.feedDateMissing':
+    'with only one of feed_start_date and feed_end_date',
+  'issues.attributionWithoutRole':
+    'with none of is_producer, is_operator and is_authority set',
   'issues.translationUnexpectedValue':
     'with a record_id or record_sub_id that must be empty',
   'issues.routeNameMissing': 'without route_short_name or route_long_name',

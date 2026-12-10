@@ -112,6 +112,9 @@ import {
 import {
   agencyConsistencyProblems,
   agencyIdProblem,
+  attributionProblem,
+  feedInfoProblems,
+  feedLangProblems,
 } from '../utils/agency-rules';
 import { translationUnexpectedValues } from '../utils/translation-rules';
 import { t } from '../i18n/messages';
@@ -619,8 +622,9 @@ function agencies(c: Sweep): void {
 }
 
 /**
- * Rules across agency.txt and the rows naming an agency
- * (`utils/agency-rules.ts`), reported on the row that breaks them.
+ * Rules across agency.txt, feed_info.txt, attributions.txt and the rows
+ * naming an agency (`utils/agency-rules.ts`), reported on the row that
+ * breaks them.
  */
 function agencyRules(c: Sweep): void {
   const agencyRows = allRows(c.s, 'agency');
@@ -659,6 +663,24 @@ function agencyRules(c: Sweep): void {
       }
     });
   }
+  const feedInfo = allRows(c.s, 'feed_info')[0];
+  for (const p of feedLangProblems(feedInfo, agencyRows)) {
+    report('warning', 'agency', agencyRows[p.index], p.index, p);
+  }
+  if (feedInfo) {
+    for (const p of feedInfoProblems(feedInfo)) {
+      report('warning', 'feed_info', feedInfo, 0, p);
+    }
+  }
+  const columns = c.s.hasTable('attributions')
+    ? c.s.columns('attributions')
+    : [];
+  allRows(c.s, 'attributions').forEach((row, index) => {
+    const problem = attributionProblem(row, columns);
+    if (problem) {
+      report('warning', 'attributions', row, index, problem);
+    }
+  });
 }
 
 function routes(c: Sweep): void {

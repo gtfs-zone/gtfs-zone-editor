@@ -77,6 +77,12 @@ export const issues: Translation<typeof en> = {
     'deren agency_timezone von dem des ersten Verkehrsunternehmens abweicht',
   'issues.agencyLangMismatch':
     'deren agency_lang von dem des ersten Verkehrsunternehmens mit einer Sprache abweicht',
+  'issues.feedLangMismatch': 'deren agency_lang von feed_lang abweicht',
+  'issues.feedContactMissing': 'ohne feed_contact_email und feed_contact_url',
+  'issues.feedDateMissing':
+    'mit nur einem von feed_start_date und feed_end_date',
+  'issues.attributionWithoutRole':
+    'ohne gesetztes is_producer, is_operator oder is_authority',
   'issues.translationUnexpectedValue':
     'mit einer record_id oder record_sub_id, die leer sein muss',
   'issues.routeNameMissing': 'ohne route_short_name und route_long_name',

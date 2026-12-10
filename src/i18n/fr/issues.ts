@@ -78,6 +78,12 @@ export const issues: Translation<typeof en> = {
     'dont le agency_timezone diffère de celui de la première agence',
   'issues.agencyLangMismatch':
     'dont le agency_lang diffère de celui de la première agence qui en donne un',
+  'issues.feedLangMismatch': 'dont le agency_lang diffère du feed_lang',
+  'issues.feedContactMissing': 'sans feed_contact_email ni feed_contact_url',
+  'issues.feedDateMissing':
+    'avec un seul des champs feed_start_date et feed_end_date',
+  'issues.attributionWithoutRole':
+    'sans aucun de is_producer, is_operator et is_authority',
   'issues.translationUnexpectedValue':
     'avec un record_id ou record_sub_id qui doit être vide',
   'issues.routeNameMissing': 'sans route_short_name ni route_long_name',

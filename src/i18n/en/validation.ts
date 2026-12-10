@@ -138,6 +138,13 @@ export const validation = {
     "agency_lang '{actual}' differs from the first agency_lang '{expected}'",
   'agencyRule.missingAgencyId':
     'agency_id is required when the feed has {count} agencies',
+  'agencyRule.feedLang':
+    "agency_lang '{lang}' differs from feed_info.feed_lang '{feedLang}'; a feed in several languages sets feed_lang to mul",
+  'agencyRule.feedContact':
+    'feed_info should give feed_contact_email or feed_contact_url',
+  'agencyRule.feedDate': '{given} is set, so {missing} should be too',
+  'agencyRule.attributionRole':
+    'an attribution should set at least one of is_producer, is_operator and is_authority to 1',
   'translationRule.withFieldValue':
     "{field} '{value}' must be empty: this {table} translation names its text by field_value",
   'translationRule.notKeyed':
