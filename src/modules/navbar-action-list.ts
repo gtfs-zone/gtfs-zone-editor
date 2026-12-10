@@ -25,7 +25,7 @@ export const NAVBAR_ACTIONS: NavbarAction[] = [
     label: t('nav.check'),
     icon: renderNavIcon('check'),
     badgeId: 'check-count-badge',
-    badgeClass: 'badge-error',
+    badgeClass: 'badge-soft badge-error',
   },
   {
     kind: 'icon',

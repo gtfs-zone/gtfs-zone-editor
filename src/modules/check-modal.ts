@@ -20,7 +20,7 @@ import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import type { NavigationEvent } from 'gtfs-zone-web-common/ui/page-state-manager';
 import {
-  issueBadgeCount,
+  setIssueNavbarBadge,
   renderIssueList,
 } from 'gtfs-zone-web-common/ui/issue-list';
 import {
@@ -181,17 +181,10 @@ function navigateToHref(href: string): void {
 
 /** Set the navbar badge: red with errors open, amber with warnings only. */
 function updateCheckBadge(): void {
-  const el = document.getElementById('check-count-badge');
-  if (!el) {
-    return;
-  }
-  const groups = getFeedIssueGroups();
-  const count = issueBadgeCount(groups.map(feedIssueListRow));
-  const errors = groups.some((group) => group.severity === 'error');
-  el.textContent = String(count);
-  el.classList.toggle('hidden', count === 0);
-  el.classList.toggle('badge-error', errors);
-  el.classList.toggle('badge-warning', !errors);
+  setIssueNavbarBadge(
+    'check-count-badge',
+    getFeedIssueGroups().map(feedIssueListRow)
+  );
 }
 
 /** Keep the navbar badge on the last published issues. */
