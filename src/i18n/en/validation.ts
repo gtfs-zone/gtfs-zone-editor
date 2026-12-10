@@ -201,4 +201,6 @@ export const validation = {
   'fieldRule.mixedCase':
     "{field} '{value}' should be written in mixed case, as riders read it",
   'fieldRule.moreThanOne': '{file} allows one row, but has {count}',
+  'fieldRule.unknownColumn':
+    '{file} has a {field} column the GTFS reference does not define',
 } as const;

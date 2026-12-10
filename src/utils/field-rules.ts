@@ -749,8 +749,9 @@ export function fieldProblems(
 }
 
 /**
- * Problems of a file's header: no header row at all, or a required column
- * missing. Reported on the file, with the column as the field.
+ * Problems of a file's header: no header row at all, a required column
+ * missing, or a column the spec does not define. Reported on the file, with
+ * the column as the field.
  *
  * @param rules - The file's rules
  * @param columns - The file's columns
@@ -771,7 +772,7 @@ export function headerProblems(
     ];
   }
   const present = new Set(columns);
-  return rules.fields
+  const missing = rules.fields
     .filter((rule) => rule.requiredColumn && !present.has(rule.field))
     .map((rule) =>
       problem(
@@ -782,6 +783,18 @@ export function headerProblems(
         t('fieldRule.requiredColumn', { file: rules.file, field: rule.field })
       )
     );
+  const unknown = columns
+    .filter((column) => column !== '' && !rules.known.has(column))
+    .map((column) =>
+      problem(
+        'info',
+        'unknown_column',
+        column,
+        '',
+        t('fieldRule.unknownColumn', { file: rules.file, field: column })
+      )
+    );
+  return [...missing, ...unknown];
 }
 
 /**

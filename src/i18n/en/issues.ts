@@ -294,4 +294,7 @@ export const issues = {
   'issues.missingRecommendedFile': 'Recommended files missing',
   'issues.moreThanOne': 'beyond the one row the file allows',
   'issues.mixedCase': 'whose {field} is not in mixed case',
+  'issues.unknownColumn': '{file} with the extra column {field}',
+  'issues.unknownColumnNote':
+    'Kept and exported as an extension column; GTFS consumers ignore it.',
 } as const;

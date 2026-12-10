@@ -310,4 +310,7 @@ export const issues: Translation<typeof en> = {
   'issues.missingRecommendedFile': 'Fehlende empfohlene Dateien',
   'issues.moreThanOne': 'über die eine Zeile hinaus, die die Datei erlaubt',
   'issues.mixedCase': 'deren {field} nicht in Groß- und Kleinschreibung steht',
+  'issues.unknownColumn': '{file} mit der zusätzlichen Spalte {field}',
+  'issues.unknownColumnNote':
+    'Als Erweiterungsspalte behalten und exportiert; GTFS-Verbraucher ignorieren sie.',
 };

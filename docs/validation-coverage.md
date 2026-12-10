@@ -75,7 +75,7 @@ Open work (partly or not covered) by severity and cost:
 | [`more_than_one_entity`](https://gtfs-validator.mobilitydata.org/rules.html#more_than_one_entity-rule) | warning | `more_than_one_entity` | covered | cheap | feed_info.txt (the spec's single-row file); raised on each row after the first |
 | [`new_line_in_value`](https://gtfs-validator.mobilitydata.org/rules.html#new_line_in_value-rule) | error | `new_line_in_value` | covered | cheap | ours is a warning, theirs an error |
 | [`too_many_rows`](https://gtfs-validator.mobilitydata.org/rules.html#too_many_rows-rule) | error |  | can't run |  | a guard against the validator's own row-index limits; our store has none of that kind |
-| [`unknown_column`](https://gtfs-validator.mobilitydata.org/rules.html#unknown_column-rule) | info |  | not covered | cheap | the store keeps extension columns; listing them as info is cheap |
+| [`unknown_column`](https://gtfs-validator.mobilitydata.org/rules.html#unknown_column-rule) | info | `unknown_column` | covered | cheap | columns the spec (Google overlay included) does not define; the store keeps them as extension columns |
 | [`unknown_file`](https://gtfs-validator.mobilitydata.org/rules.html#unknown_file-rule) | info | `unknown_file` | covered | cheap | ours is a warning, theirs info |
 | [`unsorted_stop_times`](https://gtfs-validator.mobilitydata.org/rules.html#unsorted_stop_times-rule) | info |  | not covered (import) | cheap | the store regroups stop_times by trip, so file order is gone after import |
 | [`i_o_error`](https://gtfs-validator.mobilitydata.org/rules.html#i_o_error-rule) | error |  | can't run |  | Java I/O failure inside the validator; our loader reports its own read errors |
@@ -99,7 +99,7 @@ Open work (partly or not covered) by severity and cost:
 | [`invalid_float`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_float-rule) | error | `invalid_float` | covered | cheap | every float, latitude, longitude and currency amount field |
 | [`invalid_integer`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_integer-rule) | error | `invalid_integer` | covered | cheap | every integer and numeric enum field (32-bit range) |
 | [`invalid_language_code`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_language_code-rule) | error | `invalid_language_code` | covered | cheap | ours is a warning, theirs an error |
-| [`invalid_phone_number`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_phone_number-rule) | error |  | not covered | cheap | the validator uses libphonenumber; `libphonenumber-js` would add to the worker bundle |
+| [`invalid_phone_number`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_phone_number-rule) | error |  | not covered | cheap | needs libphonenumber (`libphonenumber-js`, a new worker dependency) and a country code; the validator itself skips it without one |
 | [`invalid_time`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_time-rule) | error | `invalid_time` | covered | cheap | every Time and Local time field, H:MM:SS to HHH:MM:SS; frequencies and timeframes keep their own rules |
 | [`invalid_timezone`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_timezone-rule) | error | `invalid_timezone` | covered | cheap | ours is a warning, theirs an error |
 | [`invalid_url`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_url-rule) | error | `invalid_url` | covered | cheap | every URL field: http, https or ftp with a domain name or IPv4 host (no TLD list) |

@@ -637,6 +637,13 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     label: rowsLabel(t('issues.moreThanOne')),
     wholeRow: true,
   },
+  unknown_column: {
+    label: (group) =>
+      t('issues.unknownColumn', { file: group.file, field: group.field }),
+    note: () => t('issues.unknownColumnNote'),
+    detail: (entity) => entity.field,
+    fileInstances: true,
+  },
   mixed_case_recommended_field: {
     label: (group) =>
       t('issues.rows', {

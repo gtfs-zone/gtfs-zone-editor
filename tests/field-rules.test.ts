@@ -350,6 +350,11 @@ describe('headers and keys', () => {
         p.field,
       ])
     ).toEqual([['missing_required_column', 'level_index']]);
+    expect(
+      headerProblems(rules, ['level_id', 'level_index', 'level_color']).map(
+        (p) => [p.level, p.code, p.field]
+      )
+    ).toEqual([['info', 'unknown_column', 'level_color']]);
   });
 
   it('reports repeated primary keys on the later row', () => {

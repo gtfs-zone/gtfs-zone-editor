@@ -83,6 +83,7 @@ export const ISSUE_CODES = {
   missing_recommended_file: 'validator',
   more_than_one_entity: 'validator',
   mixed_case_recommended_field: 'validator',
+  unknown_column: 'validator',
   // Routes, stops, trips, calendar
   route_networks_specified_in_more_than_one_file: 'validator',
   unused_trip: 'validator',

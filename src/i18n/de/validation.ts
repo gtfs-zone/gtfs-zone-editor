@@ -217,4 +217,6 @@ export const validation: Translation<typeof en> = {
   'fieldRule.mixedCase':
     "{field} '{value}' sollte in Groß- und Kleinschreibung stehen, wie Fahrgäste es lesen",
   'fieldRule.moreThanOne': '{file} erlaubt eine Zeile, hat aber {count}',
+  'fieldRule.unknownColumn':
+    '{file} hat eine Spalte {field}, die die GTFS-Referenz nicht definiert',
 };

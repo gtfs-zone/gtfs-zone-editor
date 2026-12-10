@@ -212,4 +212,6 @@ export const validation: Translation<typeof en> = {
   'fieldRule.mixedCase':
     '{field} « {value} » devrait mêler majuscules et minuscules, comme les voyageurs le lisent',
   'fieldRule.moreThanOne': "{file} n'admet qu'une ligne, mais en a {count}",
+  'fieldRule.unknownColumn':
+    '{file} a une colonne {field} que la référence GTFS ne définit pas',
 };
