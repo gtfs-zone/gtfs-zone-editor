@@ -80,6 +80,33 @@ export const help: Translation<typeof en> = {
   'help.shapes.replace': 'Remplacer depuis un GPX',
   'help.shapes.replaceText':
     "De retour sur la page du tracé, « Remplacer depuis un GPX » insère les nouveaux points. Tous les voyages qui utilisent ce tracé suivent la nouvelle ligne, et Annuler rétablit l'ancienne.",
+  'help.check.label': 'Vérification',
+  'help.check.title': 'Trouver et corriger les problèmes',
+  'help.check.lede':
+    'La vérification s’exécute après le chargement du flux et après chaque modification. Le badge de la barre de navigation compte ses erreurs et avertissements. Chaque problème a une gravité :',
+  'help.check.errors': 'Erreurs',
+  'help.check.errorsText':
+    'Le flux enfreint la spécification GTFS. Les applications peuvent le rejeter ou l’afficher mal.',
+  'help.check.warnings': 'Avertissements',
+  'help.check.warningsText':
+    'Permis par la spécification, mais probablement une erreur ou source de confusion pour les voyageurs.',
+  'help.check.info': 'Infos',
+  'help.check.infoText':
+    'Des nettoyages, comme des lignes inutilisées ou des tracés en double. Rien n’est cassé.',
+  'help.check.fixLede':
+    'Cliquez sur un problème pour voir toutes les lignes concernées. Les problèmes marqués « Correction rapide » se corrigent depuis cette liste.',
+  'help.check.select': 'Sélectionner les lignes à corriger',
+  'help.check.selectText':
+    'Cliquez sur une ligne, ou appuyez sur Espace dessus, pour la sélectionner. « Tout sélectionner parmi les résultats » prend toutes les lignes affichées par la recherche. Les lignes grisées n’ont pas de correction automatique : ouvrez-les pour les modifier à la main.',
+  'help.check.apply': 'Appliquer une correction',
+  'help.check.applyText':
+    'Quand un problème a plusieurs corrections, choisissez-la en bas. Le bouton dit ce qu’il fait et sur combien de lignes, et seules les lignes sélectionnées changent.',
+  'help.check.undo': 'Annuler reprend toute la correction',
+  'help.check.undoText':
+    'Une correction est une seule modification, quel que soit le nombre de lignes : Annuler dans la barre de navigation, ou Ctrl+Z, la défait entièrement.',
+  'help.check.markers': 'Suivre les marqueurs « ! »',
+  'help.check.markersText':
+    'Un « ! » à côté d’un champ signale un problème sur cette ligne ; survolez-le pour les détails, cliquez pour ouvrir la vérification sur cette ligne. « Retour à la vérification » dans le panneau latéral ramène à la liste.',
   'help.fares.label': 'Tarifs',
   'help.fares.title': 'Décrire les tarifs dans votre flux GTFS',
   'help.fares.lede':

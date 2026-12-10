@@ -84,6 +84,33 @@ export const help: Translation<typeof en> = {
   'help.shapes.replace': 'Aus GPX ersetzen',
   'help.shapes.replaceText':
     'Zurück auf der Seite des Linienverlaufs setzt „Aus GPX ersetzen“ die neuen Punkte ein. Alle Fahrten mit diesem Verlauf folgen der neuen Linie, und Rückgängig stellt die alte wieder her.',
+  'help.check.label': 'Prüfung',
+  'help.check.title': 'Probleme finden und beheben',
+  'help.check.lede':
+    'Die Prüfung läuft nach dem Laden des Feeds und nach jeder Änderung. Das Abzeichen in der Navigationsleiste zählt ihre Fehler und Warnungen. Jedes Problem hat einen Schweregrad:',
+  'help.check.errors': 'Fehler',
+  'help.check.errorsText':
+    'Der Feed verstößt gegen die GTFS-Spezifikation. Apps lehnen ihn womöglich ab oder zeigen ihn falsch an.',
+  'help.check.warnings': 'Warnungen',
+  'help.check.warningsText':
+    'Laut Spezifikation erlaubt, aber vermutlich ein Fehler oder verwirrend für Fahrgäste.',
+  'help.check.info': 'Hinweise',
+  'help.check.infoText':
+    'Aufräumarbeiten, etwa ungenutzte Zeilen oder doppelte Linienverläufe. Nichts ist kaputt.',
+  'help.check.fixLede':
+    'Klicken Sie auf ein Problem, um alle betroffenen Zeilen zu sehen. Probleme mit „Schnellkorrektur“ lassen sich in dieser Liste beheben.',
+  'help.check.select': 'Zu behebende Zeilen auswählen',
+  'help.check.selectText':
+    'Klicken Sie auf eine Zeile oder drücken Sie darauf die Leertaste, um sie auszuwählen. „Alle Treffer auswählen“ nimmt alle Zeilen, die die Suche zeigt. Abgeblendete Zeilen haben keine automatische Korrektur: Öffnen Sie sie, um sie von Hand zu bearbeiten.',
+  'help.check.apply': 'Eine Korrektur anwenden',
+  'help.check.applyText':
+    'Hat ein Problem mehrere Korrekturen, wählen Sie unten eine aus. Die Schaltfläche sagt, was sie tut und an wie vielen Zeilen, und nur die ausgewählten Zeilen ändern sich.',
+  'help.check.undo': 'Rückgängig nimmt die ganze Korrektur zurück',
+  'help.check.undoText':
+    'Eine Korrektur ist eine einzige Änderung, egal wie viele Zeilen sie berührt: Rückgängig in der Navigationsleiste oder Strg+Z macht sie vollständig rückgängig.',
+  'help.check.markers': 'Den „!“-Markierungen folgen',
+  'help.check.markersText':
+    'Ein „!“ neben einem Feld markiert ein Problem in dieser Zeile; mit der Maus darüber zeigt es Details, ein Klick öffnet die Prüfung auf dieser Zeile. „Zurück zur Prüfung“ in der Seitenleiste führt zur Liste zurück.',
   'help.fares.label': 'Tarife',
   'help.fares.title': 'Tarife in Ihrem GTFS-Feed angeben',
   'help.fares.lede':

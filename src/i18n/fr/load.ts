@@ -18,6 +18,7 @@ export const load: Translation<typeof en> = {
   'edit.refreshAfterEditFailed':
     "Échec de l'actualisation après la modification : {message}",
   'help.continueShapes': 'Continuer vers les tracés',
+  'help.continueCheck': 'Continuer vers la vérification',
   'help.continueFares': 'Continuer vers les tarifs',
   'help.continueOnDemand': 'Continuer vers le transport à la demande',
   'load.openedStored': '{name} ouvert',

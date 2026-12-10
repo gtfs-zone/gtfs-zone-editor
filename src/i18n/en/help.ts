@@ -74,6 +74,33 @@ export const help = {
   'help.shapes.replace': 'Replace from GPX',
   'help.shapes.replaceText':
     'Back on the shape page, "Replace from GPX" swaps in the new points. Every trip using the shape follows the new line, and Undo puts the old one back.',
+  'help.check.label': 'Check',
+  'help.check.title': 'Finding and fixing problems',
+  'help.check.lede':
+    'Check runs after the feed loads and after every edit. The navbar badge counts its errors and warnings. Each issue has a severity:',
+  'help.check.errors': 'Errors',
+  'help.check.errorsText':
+    'The feed breaks the GTFS spec. Apps may reject it or show it wrong.',
+  'help.check.warnings': 'Warnings',
+  'help.check.warningsText':
+    'Allowed by the spec, but likely a mistake or confusing for riders.',
+  'help.check.info': 'Info',
+  'help.check.infoText':
+    'Cleanups, such as unused rows or duplicate shapes. Nothing is broken.',
+  'help.check.fixLede':
+    'Click an issue to see every row it affects. Issues marked "Quick fix" can be fixed from that list.',
+  'help.check.select': 'Select the rows to fix',
+  'help.check.selectText':
+    'Click a row, or press Space on it, to select it. "Select all matching" takes every row the search shows. Dimmed rows have no automatic fix: open them to edit by hand.',
+  'help.check.apply': 'Apply one fix',
+  'help.check.applyText':
+    'When an issue has more than one fix, pick it at the bottom. The button says what it does and to how many rows, and only the selected rows change.',
+  'help.check.undo': 'Undo takes back the whole fix',
+  'help.check.undoText':
+    'A fix is one edit however many rows it touches, so Undo in the navbar, or Ctrl+Z, reverts all of it.',
+  'help.check.markers': 'Follow the "!" markers',
+  'help.check.markersText':
+    'A "!" beside a field marks an issue on that row; hover it for details, click it to open Check on that row. "Back to Check" in the sidebar returns to the list.',
   'help.fares.label': 'Fares',
   'help.fares.title': 'How to specify fares in your GTFS feed',
   'help.fares.lede':

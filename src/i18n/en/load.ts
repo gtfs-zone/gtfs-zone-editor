@@ -13,6 +13,7 @@ export const load = {
   'edit.refreshAfterUndoFailed': 'Failed to refresh after undo/redo: {message}',
   'edit.refreshAfterEditFailed': 'Failed to refresh after edit: {message}',
   'help.continueShapes': 'Continue to Shapes',
+  'help.continueCheck': 'Continue to Check',
   'help.continueFares': 'Continue to Fares',
   'help.continueOnDemand': 'Continue to On-Demand',
   'load.openedStored': 'Opened {name}',

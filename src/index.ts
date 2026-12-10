@@ -857,9 +857,17 @@ export class GTFSEditor {
       this.uiController.openFilesModal(modal.table)
     );
 
-    router.register('check', (modal) =>
-      showCheckModal({ feed: this.feed }, modal.table, modal.row)
-    );
+    router.register('check', async (modal, _transient, cancelled) => {
+      if (
+        (await showHelpPageOnce('check', {
+          continueLabel: t('help.continueCheck'),
+        })) &&
+        cancelled()
+      ) {
+        return;
+      }
+      await showCheckModal({ feed: this.feed }, modal.table, modal.row);
+    });
 
     router.register('storage', (modal) =>
       showStorageModal({ feed: this.feed }, modal.table)

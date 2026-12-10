@@ -103,6 +103,24 @@ const ICON_GROUP = icon(
 const ICON_CLOCK = icon(
   '<circle cx="16" cy="16" r="11"/><path d="M16 9v7l5 3"/>'
 );
+const ICON_ERROR = icon(
+  '<circle cx="16" cy="16" r="11"/><path d="M11.5 11.5l9 9M20.5 11.5l-9 9"/>'
+);
+const ICON_WARNING = icon(
+  '<path d="M16 5l12 21H4z"/><path d="M16 13v6M16 22.5v.5"/>'
+);
+const ICON_INFO = icon(
+  '<circle cx="16" cy="16" r="11"/><path d="M16 15v7M16 10.5v.5"/>'
+);
+const ICON_SELECT = icon(
+  '<rect x="5" y="6" width="22" height="20" rx="2"/><path d="M5 13h22M5 20h22M9 16.5l2 2 3.5-4"/>'
+);
+const ICON_UNDO = icon(
+  '<path d="M10 9l-5 5 5 5"/><path d="M5 14h13a7 7 0 010 14h-4"/>'
+);
+const ICON_MARKER = icon(
+  '<circle cx="16" cy="16" r="11"/><path d="M16 9.5v8M16 21.5v.5"/>'
+);
 
 const welcomePage: HelpPage = {
   id: 'welcome',
@@ -251,6 +269,59 @@ const shapesPage: HelpPage = {
         },
       ]),
       lede(specReference([['shapes.txt', t('help.spec.shapes')]])),
+      footnote(t('help.revisit')),
+    ].join(''),
+};
+
+const checkPage: HelpPage = {
+  id: 'check',
+  label: t('help.check.label'),
+  group: 'Getting Started',
+  title: t('help.check.title'),
+  showOnce: true,
+  render: () =>
+    [
+      lede(t('help.check.lede')),
+      glyphList([
+        {
+          icon: ICON_ERROR,
+          term: t('help.check.errors'),
+          description: t('help.check.errorsText'),
+        },
+        {
+          icon: ICON_WARNING,
+          term: t('help.check.warnings'),
+          description: t('help.check.warningsText'),
+        },
+        {
+          icon: ICON_INFO,
+          term: t('help.check.info'),
+          description: t('help.check.infoText'),
+        },
+      ]),
+      lede(t('help.check.fixLede')),
+      glyphList([
+        {
+          icon: ICON_SELECT,
+          term: t('help.check.select'),
+          description: t('help.check.selectText'),
+        },
+        {
+          icon: ICON_CHECK,
+          term: t('help.check.apply'),
+          description: t('help.check.applyText'),
+        },
+        {
+          icon: ICON_UNDO,
+          term: t('help.check.undo'),
+          description: t('help.check.undoText'),
+        },
+        {
+          icon: ICON_MARKER,
+          term: t('help.check.markers'),
+          description: t('help.check.markersText'),
+        },
+      ]),
       footnote(t('help.revisit')),
     ].join(''),
 };
@@ -460,6 +531,7 @@ export const HELP_PAGES: HelpPage[] = [
   welcomePage,
   gettingStartedPage,
   shapesPage,
+  checkPage,
   faresPage,
   onDemandPage,
   publishingPage,
