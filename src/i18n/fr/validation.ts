@@ -173,4 +173,35 @@ export const validation: Translation<typeof en> = {
     "{field} '{value}' doit être vide : cette traduction de {table} désigne son texte par field_value",
   'translationRule.notKeyed':
     "{field} '{value}' doit être vide : les lignes de {table} ne sont pas désignées par ce champ",
+  'fieldRule.required': '{field} est obligatoire',
+  'fieldRule.character':
+    "{field} contient le caractère de remplacement (U+FFFD), signe d'un mauvais encodage du texte",
+  'fieldRule.url': "{field} « {value} » n'est pas une URL valide",
+  'fieldRule.email': "{field} « {value} » n'est pas une adresse e-mail valide",
+  'fieldRule.color':
+    "{field} « {value} » n'est pas une couleur de six chiffres hexadécimaux (RRGGBB)",
+  'fieldRule.date': "{field} « {value} » n'est pas une date valide (YYYYMMDD)",
+  'fieldRule.time': "{field} « {value} » n'est pas une heure valide (HH:MM:SS)",
+  'fieldRule.integer': "{field} « {value} » n'est pas un entier",
+  'fieldRule.float': "{field} « {value} » n'est pas un nombre",
+  'fieldRule.outOfRange':
+    '{field} {value} est hors limites : il doit être {range}',
+  'fieldRule.positive': 'supérieur à 0',
+  'fieldRule.nonNegative': 'supérieur ou égal à 0',
+  'fieldRule.nonZero': 'différent de 0',
+  'fieldRule.latitude': 'compris entre -90 et 90',
+  'fieldRule.longitude': 'compris entre -180 et 180',
+  'fieldRule.rangeOrder': '{end} précède {start}',
+  'fieldRule.rangeEqual':
+    "{end} est égal à {start}, l'intervalle est donc vide",
+  'fieldRule.nearOrigin':
+    'le point {lat}, {lon} est à moins de 1 degré de 0, 0, sans doute une valeur provisoire',
+  'fieldRule.nearPole':
+    "le point {lat}, {lon} est à moins de 1 degré d'un pôle, sans doute une erreur",
+  'fieldRule.currencyAmount':
+    '{field} {value} devrait avoir {digits} décimales, comme {currency}',
+  'fieldRule.emptyFile': "{file} est vide : il n'a pas de ligne d'en-tête",
+  'fieldRule.requiredColumn':
+    "{file} n'a pas de colonne {field}, qui est obligatoire",
+  'fieldRule.duplicateKey': 'répète la clé primaire de la ligne {line} ({key})',
 };

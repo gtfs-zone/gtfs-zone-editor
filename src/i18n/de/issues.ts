@@ -131,8 +131,8 @@ export const issues: Translation<typeof en> = {
   'issues.outOfRange': 'mit einer Zahl außerhalb des Bereichs',
   'issues.outOfRangeField': 'deren {field} außerhalb des Bereichs liegt',
   'issues.unexpectedEnum': '{file}: Zeilen mit unbekanntem Wert in {field}',
-  'issues.rangeEqual': 'deren end_time gleich start_time ist',
-  'issues.rangeOrder': 'deren end_time vor start_time liegt',
+  'issues.rangeEqual': 'deren Anfang und Ende gleich sind',
+  'issues.rangeOrder': 'deren Ende vor dem Anfang liegt',
   'issues.malformedJson': '{file} ist kein gültiges JSON',
   'issues.unsupportedGeometry':
     '{file}: Zonen, die weder Polygon noch MultiPolygon sind',
@@ -298,4 +298,12 @@ export const issues: Translation<typeof en> = {
     '{count} davon haben Änderungen, die ohne Export verloren gehen. Das kann nicht rückgängig gemacht werden.',
   'storage.deleted': '{feeds} gelöscht',
   'storage.deleteFailed': '{name} konnte nicht gelöscht werden, siehe Konsole',
+  'issues.emptyFile': 'Dateien ohne Kopfzeile',
+  'issues.missingColumn': '{file} ohne die erforderliche Spalte {field}',
+  'issues.invalidCharacter': 'deren {field} U+FFFD enthält',
+  'issues.invalidColor': 'ungültige Farbe',
+  'issues.invalidCurrencyAmount': 'mit einem Betrag falscher Genauigkeit',
+  'issues.invalidEmail': 'ungültige E-Mail',
+  'issues.nearOrigin': 'mit einem Punkt nahe 0, 0',
+  'issues.nearPole': 'mit einem Punkt nahe einem Pol',
 };

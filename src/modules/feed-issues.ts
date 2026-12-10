@@ -594,6 +594,34 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   start_and_end_range_out_of_order: {
     label: rowsLabel(t('issues.rangeOrder')),
   },
+  empty_file: {
+    label: () => t('issues.emptyFile'),
+    detail: () => undefined,
+    fileInstances: true,
+  },
+  missing_required_column: {
+    label: (group) =>
+      t('issues.missingColumn', { file: group.file, field: group.field }),
+    detail: (entity) => entity.field,
+    fileInstances: true,
+  },
+  invalid_character: {
+    label: (group) =>
+      t('issues.rows', {
+        file: group.file,
+        text: t('issues.invalidCharacter', {
+          field: group.field || t('issues.value'),
+        }),
+      }),
+  },
+  invalid_color: { label: rowsLabel(t('issues.invalidColor')) },
+  invalid_currency_amount: {
+    label: rowsLabel(t('issues.invalidCurrencyAmount')),
+  },
+  invalid_email: { label: rowsLabel(t('issues.invalidEmail')) },
+  invalid_float: { label: rowsLabel(t('issues.invalidNumber')) },
+  point_near_origin: { label: rowsLabel(t('issues.nearOrigin')) },
+  point_near_pole: { label: rowsLabel(t('issues.nearPole')) },
   malformed_json: {
     label: (group) => t('issues.malformedJson', { file: group.file }),
   },

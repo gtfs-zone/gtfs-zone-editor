@@ -178,4 +178,35 @@ export const validation: Translation<typeof en> = {
     "{field} '{value}' muss leer sein: diese Übersetzung von {table} nennt ihren Text über field_value",
   'translationRule.notKeyed':
     "{field} '{value}' muss leer sein: Zeilen von {table} werden nicht darüber benannt",
+  'fieldRule.required': '{field} ist erforderlich',
+  'fieldRule.character':
+    '{field} enthält das Ersatzzeichen (U+FFFD), ein Zeichen für eine falsche Textkodierung',
+  'fieldRule.url': "{field} '{value}' ist keine gültige URL",
+  'fieldRule.email': "{field} '{value}' ist keine gültige E-Mail-Adresse",
+  'fieldRule.color':
+    "{field} '{value}' ist keine Farbe aus sechs Hexadezimalziffern (RRGGBB)",
+  'fieldRule.date': "{field} '{value}' ist kein gültiges Datum (YYYYMMDD)",
+  'fieldRule.time': "{field} '{value}' ist keine gültige Uhrzeit (HH:MM:SS)",
+  'fieldRule.integer': "{field} '{value}' ist keine ganze Zahl",
+  'fieldRule.float': "{field} '{value}' ist keine Zahl",
+  'fieldRule.outOfRange':
+    '{field} {value} liegt außerhalb des Bereichs: der Wert muss {range} sein',
+  'fieldRule.positive': 'größer als 0',
+  'fieldRule.nonNegative': '0 oder größer',
+  'fieldRule.nonZero': 'ungleich 0',
+  'fieldRule.latitude': 'zwischen -90 und 90',
+  'fieldRule.longitude': 'zwischen -180 und 180',
+  'fieldRule.rangeOrder': '{end} liegt vor {start}',
+  'fieldRule.rangeEqual': '{end} ist gleich {start}, der Bereich ist also leer',
+  'fieldRule.nearOrigin':
+    'der Punkt {lat}, {lon} liegt weniger als 1 Grad von 0, 0 entfernt, wohl ein Platzhalter',
+  'fieldRule.nearPole':
+    'der Punkt {lat}, {lon} liegt weniger als 1 Grad von einem Pol entfernt, wohl ein Fehler',
+  'fieldRule.currencyAmount':
+    '{field} {value} sollte {digits} Nachkommastellen haben, wie {currency}',
+  'fieldRule.emptyFile': '{file} ist leer: es fehlt die Kopfzeile',
+  'fieldRule.requiredColumn':
+    '{file} hat keine Spalte {field}, die erforderlich ist',
+  'fieldRule.duplicateKey':
+    'wiederholt den Primärschlüssel von Zeile {line} ({key})',
 };

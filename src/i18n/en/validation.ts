@@ -165,4 +165,32 @@ export const validation = {
     "{field} '{value}' must be empty: this {table} translation names its text by field_value",
   'translationRule.notKeyed':
     "{field} '{value}' must be empty: {table} rows are not named by it",
+  'fieldRule.required': '{field} is required',
+  'fieldRule.character':
+    '{field} contains the replacement character (U+FFFD), a sign of a wrong text encoding',
+  'fieldRule.url': "{field} '{value}' is not a valid URL",
+  'fieldRule.email': "{field} '{value}' is not a valid email address",
+  'fieldRule.color':
+    "{field} '{value}' is not a color of six hexadecimal digits (RRGGBB)",
+  'fieldRule.date': "{field} '{value}' is not a valid date (YYYYMMDD)",
+  'fieldRule.time': "{field} '{value}' is not a valid time (HH:MM:SS)",
+  'fieldRule.integer': "{field} '{value}' is not an integer",
+  'fieldRule.float': "{field} '{value}' is not a number",
+  'fieldRule.outOfRange': '{field} {value} is out of range: it must be {range}',
+  'fieldRule.positive': 'greater than 0',
+  'fieldRule.nonNegative': '0 or more',
+  'fieldRule.nonZero': 'other than 0',
+  'fieldRule.latitude': 'between -90 and 90',
+  'fieldRule.longitude': 'between -180 and 180',
+  'fieldRule.rangeOrder': '{end} is before {start}',
+  'fieldRule.rangeEqual': '{end} equals {start}, so the range is empty',
+  'fieldRule.nearOrigin':
+    'the point {lat}, {lon} is within 1 degree of 0, 0, most likely a placeholder',
+  'fieldRule.nearPole':
+    'the point {lat}, {lon} is within 1 degree of a pole, most likely a mistake',
+  'fieldRule.currencyAmount':
+    '{field} {value} should have {digits} decimal places, as {currency} has',
+  'fieldRule.emptyFile': '{file} is empty: it has no header row',
+  'fieldRule.requiredColumn': '{file} has no {field} column, which is required',
+  'fieldRule.duplicateKey': 'repeats the primary key of row {line} ({key})',
 } as const;

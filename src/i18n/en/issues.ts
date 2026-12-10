@@ -120,8 +120,8 @@ export const issues = {
   'issues.outOfRange': 'with a number out of range',
   'issues.outOfRangeField': 'whose {field} is out of range',
   'issues.unexpectedEnum': '{file} rows with an unknown {field} value',
-  'issues.rangeEqual': 'whose end_time equals start_time',
-  'issues.rangeOrder': 'whose end_time is before start_time',
+  'issues.rangeEqual': 'whose start and end are equal',
+  'issues.rangeOrder': 'whose end is before its start',
   'issues.malformedJson': '{file} is not valid JSON',
   'issues.unsupportedGeometry':
     '{file} zones that are not a Polygon or MultiPolygon',
@@ -282,4 +282,12 @@ export const issues = {
     '{count} of them have edits, lost unless exported. This cannot be undone.',
   'storage.deleted': 'Deleted {feeds}',
   'storage.deleteFailed': 'Could not delete {name}, see the console',
+  'issues.emptyFile': 'Files with no header row',
+  'issues.missingColumn': '{file} without its required {field} column',
+  'issues.invalidCharacter': 'whose {field} contains U+FFFD',
+  'issues.invalidColor': 'invalid color',
+  'issues.invalidCurrencyAmount': 'with an amount of the wrong precision',
+  'issues.invalidEmail': 'invalid email',
+  'issues.nearOrigin': 'with a point near 0, 0',
+  'issues.nearPole': 'with a point near a pole',
 } as const;

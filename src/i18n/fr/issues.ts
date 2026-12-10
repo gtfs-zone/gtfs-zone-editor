@@ -130,8 +130,8 @@ export const issues: Translation<typeof en> = {
   'issues.outOfRangeField': 'dont {field} est hors limites',
   'issues.unexpectedEnum':
     '{file} : lignes avec une valeur de {field} inconnue',
-  'issues.rangeEqual': 'dont end_time est égal à start_time',
-  'issues.rangeOrder': 'dont end_time précède start_time',
+  'issues.rangeEqual': 'dont le début et la fin sont égaux',
+  'issues.rangeOrder': 'dont la fin précède le début',
   'issues.malformedJson': "{file} n'est pas un JSON valide",
   'issues.unsupportedGeometry':
     '{file} : zones qui ne sont ni Polygon ni MultiPolygon',
@@ -299,4 +299,12 @@ export const issues: Translation<typeof en> = {
     "{count} d'entre eux ont des modifications, perdues si elles ne sont pas exportées. Cette action est irréversible.",
   'storage.deleted': '{feeds} supprimé(s)',
   'storage.deleteFailed': 'Impossible de supprimer {name}, voir la console',
+  'issues.emptyFile': "Fichiers sans ligne d'en-tête",
+  'issues.missingColumn': '{file} sans sa colonne obligatoire {field}',
+  'issues.invalidCharacter': 'dont {field} contient U+FFFD',
+  'issues.invalidColor': 'couleur invalide',
+  'issues.invalidCurrencyAmount': "avec un montant d'une mauvaise précision",
+  'issues.invalidEmail': 'e-mail invalide',
+  'issues.nearOrigin': 'avec un point proche de 0, 0',
+  'issues.nearPole': "avec un point proche d'un pôle",
 };
