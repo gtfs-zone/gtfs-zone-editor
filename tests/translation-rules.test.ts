@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+// Ported to TypeScript from the MobilityData GTFS validator, with changes.
+
 /**
  * Translation rules: a translation named by field_value leaves record_id
  * and record_sub_id empty, and one named by record leaves empty the record

@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+// Ported to TypeScript from the MobilityData GTFS validator, with changes.
+
 /**
  * Agency rules: several agencies share one timezone and one language and
  * are each named by agency_id, feed_lang matches agency_lang, feed_info

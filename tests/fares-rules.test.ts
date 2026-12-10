@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * Fares rules: transfer_count is required within one leg group, forbidden
  * between two and never 0 or below -1; two fare media do not share a name

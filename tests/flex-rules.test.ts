@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+
 /**
  * Flex rules: locations.geojson is a FeatureCollection of Features with
  * every required member and a valid Polygon or MultiPolygon (closed rings,

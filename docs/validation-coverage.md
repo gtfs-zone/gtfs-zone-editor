@@ -6,10 +6,13 @@ Mapped against the validator's `master` at `6bc66da` (2026-12-01): every
 `@GtfsValidationNotice` under `main/` and `core/`, 196 live notices plus 4
 deprecated ones.
 
-The rules in `src/utils/stop-rules.ts`, `pathway-rules.ts` and
-`transfer-rules.ts`, and their tests, are ported from the validator, which is
-Apache-2.0 (`LICENSES/Apache-2.0.txt`); each carries its upstream copyright
-in an SPDX header.
+The rules in `src/utils/` (`agency-rules.ts`, `calendar-rules.ts`,
+`fares-rules.ts`, `field-rules.ts`, `flex-rules.ts`, `pathway-rules.ts`,
+`route-rules.ts`, `shape-rules.ts`, `stop-rules.ts`, `transfer-rules.ts`,
+`translation-rules.ts`, `trip-rules.ts` and the `deep-rules/` folder), and
+their tests, are ported from the validator, which is Apache-2.0
+(`LICENSES/Apache-2.0.txt`); each carries its upstream copyright in an SPDX
+header.
 
 ## Legend
 
@@ -39,9 +42,9 @@ in an SPDX header.
 
 | Status | Notices |
 | --- | --- |
-| covered | 58 |
-| partly | 23 |
-| not covered | 99 |
+| covered | 169 |
+| partly | 4 |
+| not covered | 7 |
 | not covered (import) | 10 |
 | can't run | 6 |
 | **total** | **196** |
@@ -50,9 +53,9 @@ Open work (partly or not covered) by severity and cost:
 
 | Severity | Cheap | Heavy |
 | --- | --- | --- |
-| error | 58 | 1 |
-| warning | 46 | 10 |
-| info | 17 | 0 |
+| error | 7 | 0 |
+| warning | 4 | 0 |
+| info | 0 | 0 |
 
 ## Notices
 

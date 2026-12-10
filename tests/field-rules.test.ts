@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+// Ported to TypeScript from the MobilityData GTFS validator, with changes.
+
 /**
  * Field rules: every spec field is checked for presence, format and bounds
  * from its spec type, ranges, coordinates and currency amounts are checked

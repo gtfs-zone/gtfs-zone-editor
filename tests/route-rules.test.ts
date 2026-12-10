@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+// Ported to TypeScript from the MobilityData GTFS validator, with changes.
+
 /**
  * Route rules: route names, description, color contrast, duplicate names,
  * route and stop URLs and ferry bike allowance follow the validator's best
