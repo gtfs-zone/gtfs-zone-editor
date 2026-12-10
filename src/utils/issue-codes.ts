@@ -18,6 +18,9 @@ export const ISSUE_CODES = {
   // Fields and values
   missing_required_field: 'validator',
   missing_required_agency_id: 'validator',
+  inconsistent_agency_timezone: 'validator',
+  inconsistent_agency_lang: 'validator',
+  translation_unexpected_value: 'validator',
   route_both_short_and_long_name_missing: 'validator',
   missing_stop_name: 'validator',
   stop_without_location: 'validator',

@@ -66,6 +66,12 @@ export const issues = {
     'A quoted CSV field that swallowed the line ending. The extra characters are invisible but count, so an id carrying them matches nothing.',
   'issues.missingNamed': 'missing {field}',
   'issues.missingAgencyId': 'without an agency_id while several agencies exist',
+  'issues.agencyTimezoneMismatch':
+    'whose agency_timezone differs from the first agency',
+  'issues.agencyLangMismatch':
+    'whose agency_lang differs from the first agency giving one',
+  'issues.translationUnexpectedValue':
+    'with a record_id or record_sub_id that must be empty',
   'issues.routeNameMissing': 'without route_short_name or route_long_name',
   'issues.missingStopName': 'without a stop_name',
   'issues.stopWithoutLocation': 'without coordinates',

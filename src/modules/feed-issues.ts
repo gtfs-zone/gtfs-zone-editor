@@ -454,6 +454,15 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     ),
   },
   missing_required_agency_id: { label: rowsLabel(t('issues.missingAgencyId')) },
+  inconsistent_agency_timezone: {
+    label: rowsLabel(t('issues.agencyTimezoneMismatch')),
+  },
+  inconsistent_agency_lang: {
+    label: rowsLabel(t('issues.agencyLangMismatch')),
+  },
+  translation_unexpected_value: {
+    label: rowsLabel(t('issues.translationUnexpectedValue')),
+  },
   route_both_short_and_long_name_missing: {
     label: rowsLabel(t('issues.routeNameMissing')),
   },

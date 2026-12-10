@@ -140,4 +140,14 @@ export const validation: Translation<typeof en> = {
     "{tripField} '{trip}' circule sur la ligne '{expected}', pas sur {routeField} '{route}'",
   'transferRule.tripAndStop':
     "{tripField} '{trip}' ne dessert pas {stopField} '{stop}'",
+  'agencyRule.timezone':
+    "agency_timezone '{actual}' diffère de celui de la première agence, '{expected}' ; toutes les agences doivent partager un fuseau horaire",
+  'agencyRule.lang':
+    "agency_lang '{actual}' diffère du premier agency_lang, '{expected}'",
+  'agencyRule.missingAgencyId':
+    'agency_id est obligatoire quand le flux compte {count} agences',
+  'translationRule.withFieldValue':
+    "{field} '{value}' doit être vide : cette traduction de {table} désigne son texte par field_value",
+  'translationRule.notKeyed':
+    "{field} '{value}' doit être vide : les lignes de {table} ne sont pas désignées par ce champ",
 };

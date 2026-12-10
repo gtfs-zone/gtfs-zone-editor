@@ -73,6 +73,12 @@ export const issues: Translation<typeof en> = {
   'issues.missingNamed': 'ohne {field}',
   'issues.missingAgencyId':
     'ohne agency_id, obwohl es mehrere Verkehrsunternehmen gibt',
+  'issues.agencyTimezoneMismatch':
+    'deren agency_timezone von dem des ersten Verkehrsunternehmens abweicht',
+  'issues.agencyLangMismatch':
+    'deren agency_lang von dem des ersten Verkehrsunternehmens mit einer Sprache abweicht',
+  'issues.translationUnexpectedValue':
+    'mit einer record_id oder record_sub_id, die leer sein muss',
   'issues.routeNameMissing': 'ohne route_short_name und route_long_name',
   'issues.missingStopName': 'ohne stop_name',
   'issues.stopWithoutLocation': 'ohne Koordinaten',

@@ -109,6 +109,11 @@ import {
   translatableTables,
   translationRecordFields,
 } from '../utils/translation-targets';
+import {
+  agencyConsistencyProblems,
+  agencyIdProblem,
+} from '../utils/agency-rules';
+import { translationUnexpectedValues } from '../utils/translation-rules';
 import { t } from '../i18n/messages';
 
 /** The offending row, so a message can be traced back to an editable object. */
@@ -611,6 +616,49 @@ function agencies(c: Sweep): void {
       );
     }
   });
+}
+
+/**
+ * Rules across agency.txt and the rows naming an agency
+ * (`utils/agency-rules.ts`), reported on the row that breaks them.
+ */
+function agencyRules(c: Sweep): void {
+  const agencyRows = allRows(c.s, 'agency');
+  const report = (
+    level: 'error' | 'warning',
+    table: string,
+    row: Row,
+    index: number,
+    problem: RuleProblem
+  ) => {
+    const file = `${table}.txt`;
+    c.push(
+      level,
+      `Row ${index + 1}: ${problem.message}`,
+      problem.code,
+      file,
+      index + 1,
+      {
+        file,
+        id: rowId(table, row),
+        field: problem.field,
+        value: row[problem.field] ?? '',
+      }
+    );
+  };
+  for (const p of agencyConsistencyProblems(agencyRows)) {
+    const level =
+      p.code === 'inconsistent_agency_timezone' ? 'error' : 'warning';
+    report(level, 'agency', agencyRows[p.index], p.index, p);
+  }
+  for (const table of ['routes', 'fare_attributes']) {
+    allRows(c.s, table).forEach((row, index) => {
+      const problem = agencyIdProblem(row, agencyRows.length);
+      if (problem) {
+        report('error', table, row, index, problem);
+      }
+    });
+  }
 }
 
 function routes(c: Sweep): void {
@@ -2105,6 +2153,20 @@ function* translations(c: Sweep): Pass {
     return records.has(`${recordId}\u0000${sub}`);
   };
 
+  const fieldsOf = (table: string): Set<string> => {
+    let fields = fieldsByTable.get(table);
+    if (!fields) {
+      const tableFile = `${table}.txt`;
+      fields = new Set([
+        ...Object.keys(GTFS_FIELD_SPECS[tableFile] ?? {}),
+        ...s.columns(table),
+        ...(c.extensionColumns[tableFile] ?? []),
+      ]);
+      fieldsByTable.set(table, fields);
+    }
+    return fields;
+  };
+
   yield* eachRow(s, 'translations', (row, index) => {
     const rowNum = index + 1;
     const warn = (message: string, code: IssueCode, entityField: string) =>
@@ -2115,6 +2177,19 @@ function* translations(c: Sweep): Pass {
         value: row[entityField] ?? '',
       });
     const table = row.table_name ?? '';
+    const named =
+      tables.has(table) && fieldsOf(table).has(row.field_name ?? '');
+    for (const problem of translationUnexpectedValues(
+      row,
+      named ? translationRecordFields(table) : undefined
+    )) {
+      c.error(`Row ${rowNum}: ${problem.message}`, problem.code, file, rowNum, {
+        file,
+        id: rowId('translations', row),
+        field: problem.field,
+        value: row[problem.field] ?? '',
+      });
+    }
     if (!tables.has(table)) {
       // An empty table_name is the required-field check's.
       if (table.trim() !== '') {
@@ -2126,22 +2201,12 @@ function* translations(c: Sweep): Pass {
       }
       return;
     }
-    const tableFile = `${table}.txt`;
     const field = row.field_name ?? '';
     const recordId = row.record_id ?? '';
     const recordSubId = row.record_sub_id ?? '';
     const fieldValue = row.field_value ?? '';
 
-    let fields = fieldsByTable.get(table);
-    if (!fields) {
-      fields = new Set([
-        ...Object.keys(GTFS_FIELD_SPECS[tableFile] ?? {}),
-        ...s.columns(table),
-        ...(c.extensionColumns[tableFile] ?? []),
-      ]);
-      fieldsByTable.set(table, fields);
-    }
-    if (!fields.has(field)) {
+    if (!fieldsOf(table).has(field)) {
       warn(
         `field_name '${field}' is not a field of ${table}`,
         'translation_unknown_field_name',
@@ -2283,6 +2348,7 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['requiredFiles', requiredFiles],
   ['unknownFiles', unknownFiles],
   ['agencies', agencies],
+  ['agencyRules', agencyRules],
   ['routes', routes],
   ['trips', trips],
   ['stops', stops],

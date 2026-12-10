@@ -119,9 +119,9 @@ Open work (partly or not covered) by severity and cost:
 
 | Notice | Severity | Ours | Status | Cost | Notes |
 | --- | --- | --- | --- | --- | --- |
-| [`missing_required_agency_id`](https://gtfs-validator.mobilitydata.org/rules.html#missing_required_agency_id-rule) | error | `missing_required_agency_id` | partly | cheap | agency.txt only; routes.agency_id and fare_attributes.agency_id with several agencies are not checked |
-| [`inconsistent_agency_lang`](https://gtfs-validator.mobilitydata.org/rules.html#inconsistent_agency_lang-rule) | warning |  | not covered | cheap |  |
-| [`inconsistent_agency_timezone`](https://gtfs-validator.mobilitydata.org/rules.html#inconsistent_agency_timezone-rule) | error |  | not covered | cheap |  |
+| [`missing_required_agency_id`](https://gtfs-validator.mobilitydata.org/rules.html#missing_required_agency_id-rule) | error | `missing_required_agency_id` | covered | cheap | agency.txt, routes.txt and fare_attributes.txt |
+| [`inconsistent_agency_lang`](https://gtfs-validator.mobilitydata.org/rules.html#inconsistent_agency_lang-rule) | warning | `inconsistent_agency_lang` | covered | cheap | tags compare case-insensitively |
+| [`inconsistent_agency_timezone`](https://gtfs-validator.mobilitydata.org/rules.html#inconsistent_agency_timezone-rule) | error | `inconsistent_agency_timezone` | covered | cheap |  |
 | [`feed_info_lang_and_agency_lang_mismatch`](https://gtfs-validator.mobilitydata.org/rules.html#feed_info_lang_and_agency_lang_mismatch-rule) | warning |  | not covered | cheap |  |
 | [`missing_feed_contact_email_and_url`](https://gtfs-validator.mobilitydata.org/rules.html#missing_feed_contact_email_and_url-rule) | warning |  | not covered | cheap |  |
 | [`missing_feed_info_date`](https://gtfs-validator.mobilitydata.org/rules.html#missing_feed_info_date-rule) | warning |  | not covered | cheap |  |
@@ -317,7 +317,7 @@ Open work (partly or not covered) by severity and cost:
 | Notice | Severity | Ours | Status | Cost | Notes |
 | --- | --- | --- | --- | --- | --- |
 | [`translation_foreign_key_violation`](https://gtfs-validator.mobilitydata.org/rules.html#translation_foreign_key_violation-rule) | error | `translation_foreign_key_violation` | covered | cheap | ours is a warning, theirs an error |
-| [`translation_unexpected_value`](https://gtfs-validator.mobilitydata.org/rules.html#translation_unexpected_value-rule) | error |  | not covered | cheap |  |
+| [`translation_unexpected_value`](https://gtfs-validator.mobilitydata.org/rules.html#translation_unexpected_value-rule) | error | `translation_unexpected_value` | covered | cheap | record fields follow our record keys, so fare_products takes record_id and record_sub_id where the validator takes neither |
 | [`translation_unknown_field_name`](https://gtfs-validator.mobilitydata.org/rules.html#translation_unknown_field_name-rule) | warning | `translation_unknown_field_name` | covered | cheap |  |
 | [`translation_unknown_field_value`](https://gtfs-validator.mobilitydata.org/rules.html#translation_unknown_field_value-rule) | warning | `translation_unknown_field_value` | covered | cheap |  |
 | [`translation_unknown_table_name`](https://gtfs-validator.mobilitydata.org/rules.html#translation_unknown_table_name-rule) | warning | `translation_unknown_table_name` | covered | cheap | |

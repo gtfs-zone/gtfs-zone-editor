@@ -143,4 +143,14 @@ export const validation: Translation<typeof en> = {
     "{tripField} '{trip}' fährt auf Linie '{expected}', nicht auf {routeField} '{route}'",
   'transferRule.tripAndStop':
     "{tripField} '{trip}' hält nicht an {stopField} '{stop}'",
+  'agencyRule.timezone':
+    "agency_timezone '{actual}' weicht von dem des ersten Verkehrsunternehmens, '{expected}', ab; alle Verkehrsunternehmen müssen eine Zeitzone teilen",
+  'agencyRule.lang':
+    "agency_lang '{actual}' weicht vom ersten agency_lang, '{expected}', ab",
+  'agencyRule.missingAgencyId':
+    'agency_id ist Pflicht, wenn der Feed {count} Verkehrsunternehmen hat',
+  'translationRule.withFieldValue':
+    "{field} '{value}' muss leer sein: diese Übersetzung von {table} nennt ihren Text über field_value",
+  'translationRule.notKeyed':
+    "{field} '{value}' muss leer sein: Zeilen von {table} werden nicht darüber benannt",
 };

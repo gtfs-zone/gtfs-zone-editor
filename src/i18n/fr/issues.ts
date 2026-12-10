@@ -74,6 +74,12 @@ export const issues: Translation<typeof en> = {
     'Un champ CSV entre guillemets qui a absorbé la fin de ligne. Les caractères en trop sont invisibles mais comptent : un id qui les porte ne correspond à rien.',
   'issues.missingNamed': 'sans {field}',
   'issues.missingAgencyId': "sans agency_id alors qu'il y a plusieurs agences",
+  'issues.agencyTimezoneMismatch':
+    'dont le agency_timezone diffère de celui de la première agence',
+  'issues.agencyLangMismatch':
+    'dont le agency_lang diffère de celui de la première agence qui en donne un',
+  'issues.translationUnexpectedValue':
+    'avec un record_id ou record_sub_id qui doit être vide',
   'issues.routeNameMissing': 'sans route_short_name ni route_long_name',
   'issues.missingStopName': 'sans stop_name',
   'issues.stopWithoutLocation': 'sans coordonnées',

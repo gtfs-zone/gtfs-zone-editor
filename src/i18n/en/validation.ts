@@ -132,4 +132,14 @@ export const validation = {
     "{tripField} '{trip}' runs on route '{expected}', not on {routeField} '{route}'",
   'transferRule.tripAndStop':
     "{tripField} '{trip}' does not stop at {stopField} '{stop}'",
+  'agencyRule.timezone':
+    "agency_timezone '{actual}' differs from the first agency's '{expected}'; all agencies must share one timezone",
+  'agencyRule.lang':
+    "agency_lang '{actual}' differs from the first agency_lang '{expected}'",
+  'agencyRule.missingAgencyId':
+    'agency_id is required when the feed has {count} agencies',
+  'translationRule.withFieldValue':
+    "{field} '{value}' must be empty: this {table} translation names its text by field_value",
+  'translationRule.notKeyed':
+    "{field} '{value}' must be empty: {table} rows are not named by it",
 } as const;
