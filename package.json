@@ -4,7 +4,7 @@
   "description": "A fast, simple editor for GTFS transit data - inspired by geojson.io",
   "main": "src/index.html",
   "type": "module",
-  "packageManager": "pnpm@11.20.0",
+  "packageManager": "pnpm@11.29.0",
   "scripts": {
     "version": "tsx scripts/get-version.ts",
     "prebuild": "sh node_modules/gtfs-zone-web-common/bin/common-link.sh check && tsx scripts/get-version.ts > .version",
