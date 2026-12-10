@@ -1,3 +1,9 @@
+## v0.50.0-beta.1 (2026-12-10)
+
+### Fix
+
+- **map**: open the route of a clicked label, not the line under it
+
 ## v0.50.0-beta.0 (2026-12-09)
 
 ### Feat
