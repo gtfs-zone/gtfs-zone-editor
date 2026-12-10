@@ -60,7 +60,8 @@ const BODY_ID = 'check-modal-body';
 
 /**
  * Where Check was when an instance link took the user to its page: the issue,
- * the row scope, the list's filter and selection, and how far it was scrolled.
+ * the row scope, the list's filter, selection and chosen fix, and how far it
+ * was scrolled.
  * Kept in memory across navigation; the "Back to Check" chip in the sidebar
  * reopens Check there.
  */
@@ -69,6 +70,7 @@ interface CheckReturn {
   row?: string;
   needle: string;
   selected: string[];
+  action?: string;
   /** Rows drawn when it was left, so the scroll position can be reached. */
   rows: number;
   scrollTop: number;
@@ -384,7 +386,11 @@ export async function showCheckModal(
         }),
         instances: items.map((item) => item.instance),
         ...(restore && {
-          initial: { needle: restore.needle, selected: restore.selected },
+          initial: {
+            needle: restore.needle,
+            selected: restore.selected,
+            action: restore.action,
+          },
           initialRows: restore.rows,
         }),
         ...(ofRow.length > 0 && {
@@ -414,6 +420,7 @@ export async function showCheckModal(
             row,
             needle: state?.needle ?? '',
             selected: state?.selected ?? [],
+            action: state?.action,
             rows:
               listRoot?.querySelectorAll('[data-instance-list] > li').length ??
               0,
