@@ -40,6 +40,7 @@ import {
   feedIssueListRow,
   feedIssuesNeedRefresh,
   getFeedIssueGroups,
+  holdFeedIssuePassUntil,
   refreshFeedIssuesIfStale,
 } from './feed-issues';
 import { openCheck } from './check-modal';
@@ -306,18 +307,38 @@ export class UIController {
    * The route build walks every shape point and every trip, so awaiting it
    * inline keeps the progress bar up long after the feed is usable. The page's
    * map focus is re-applied after it because updateMap clears it.
+   *
+   * The feed's first Check pass waits until the map is built and has drawn
+   * (`idle`): both read from the one feed worker and share the main thread,
+   * and the map is what the user is waiting to see.
    */
   private scheduleMapUpdate(): void {
     // A pending update belongs to the feed that scheduled it. Drop it rather
     // than let it wake up after the next feed has taken its place.
     this.cancelPendingMapUpdate?.();
+    let mapDrawn!: () => void;
+    holdFeedIssuePassUntil(
+      new Promise<void>((resolve) => {
+        mapDrawn = resolve;
+      })
+    );
     this.cancelPendingMapUpdate = runWhenIdle(() => {
       this.cancelPendingMapUpdate = null;
-      console.time('[GTFS] updateMap');
+      performance.mark('gtfs:updateMap:start');
       this.mapController!.updateMap()
-        .then(() => {
+        .then(async () => {
           this.browseNavigation?.refocusMap();
-          console.timeEnd('[GTFS] updateMap');
+          const m = performance.measure(
+            'gtfs:updateMap',
+            'gtfs:updateMap:start'
+          );
+          console.log(`[GTFS] updateMap: ${Math.round(m.duration)}ms`);
+          await this.mapController!.whenIdle();
+          const idle = performance.measure(
+            'gtfs:mapIdle',
+            'gtfs:updateMap:start'
+          );
+          console.log(`[GTFS] map idle: ${Math.round(idle.duration)}ms`);
         })
         .catch((error: unknown) =>
           notify.error(
@@ -325,7 +346,8 @@ export class UIController {
               message: error instanceof Error ? error.message : String(error),
             })
           )
-        );
+        )
+        .finally(() => mapDrawn());
     });
   }
 

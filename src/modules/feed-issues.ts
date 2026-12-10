@@ -1367,7 +1367,7 @@ export async function refreshFeedIssuesIfStale(): Promise<boolean> {
   console.log(
     `[FeedIssues] revalidating: issues are from ${validatedKey}, feed is at ${key}`
   );
-  const start = performance.now();
+  const start = performance.mark('gtfs:issuePass:start').startTime;
   pending = active
     .validate()
     .then((results) => {
@@ -1382,6 +1382,7 @@ export async function refreshFeedIssuesIfStale(): Promise<boolean> {
         return;
       }
       publishFeedIssues(results, active.source);
+      performance.measure('gtfs:issuePass', 'gtfs:issuePass:start');
       console.log(
         `[FeedIssues] revalidated in ${Math.round(performance.now() - start)}ms`
       );
@@ -1402,22 +1403,66 @@ let cancelPassIdle: (() => void) | null = null;
 /** Told after each scheduled pass, with the error if it failed. */
 const passSettledListeners = new Set<(error?: unknown) => void>();
 
+/** While set, scheduled passes wait for it (the map after a feed load). */
+let passGate: Promise<void> | null = null;
+
+/** A pass was asked for while `passGate` was closed. */
+let passWaitingOnGate = false;
+
 function passScheduled(): boolean {
-  return passTimer !== null || cancelPassIdle !== null;
+  return passTimer !== null || cancelPassIdle !== null || passWaitingOnGate;
+}
+
+/**
+ * Hold scheduled passes until `ready` settles, then run the one that was asked
+ * for meanwhile. A later call replaces the gate; the earlier one then opens
+ * nothing. On-demand callers (`refreshFeedIssuesIfStale`) are not held.
+ */
+export function holdFeedIssuePassUntil(ready: Promise<unknown>): void {
+  const gate: Promise<void> = ready.then(
+    () => openPassGate(gate),
+    (error: unknown) => {
+      console.warn('[FeedIssues] pass gate failed, opening it:', error);
+      openPassGate(gate);
+    }
+  );
+  passGate = gate;
+  console.log('[FeedIssues] scheduled passes held');
+  if (passTimer !== null || cancelPassIdle !== null) {
+    scheduleFeedIssuePass();
+  }
+}
+
+function openPassGate(gate: Promise<void>): void {
+  if (passGate !== gate) {
+    return;
+  }
+  passGate = null;
+  console.log('[FeedIssues] scheduled passes released');
+  if (passWaitingOnGate) {
+    passWaitingOnGate = false;
+    scheduleFeedIssuePass();
+  }
 }
 
 /**
  * Validate once the feed has been quiet for `VALIDATE_DEBOUNCE_MS` and the
  * browser is idle. Called after a feed load and after every patch (undo and
  * redo included); each call restarts the countdown, so a burst of edits costs
- * one pass.
+ * one pass. While a gate is held (`holdFeedIssuePassUntil`), the countdown
+ * starts only once it opens.
  */
 export function scheduleFeedIssuePass(): void {
   if (passTimer !== null) {
     clearTimeout(passTimer);
+    passTimer = null;
   }
   cancelPassIdle?.();
   cancelPassIdle = null;
+  if (passGate) {
+    passWaitingOnGate = true;
+    return;
+  }
   passTimer = setTimeout(() => {
     passTimer = null;
     cancelPassIdle = runWhenIdle(() => {

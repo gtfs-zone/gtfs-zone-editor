@@ -487,6 +487,20 @@ export class MapController {
   }
 
   /**
+   * Resolve once the map has drawn everything it has and has no tiles or
+   * sources still loading. Forces a frame first, since `idle` only fires after
+   * a render. Resolves at once without a map.
+   */
+  public async whenIdle(): Promise<void> {
+    if (!this.map) {
+      return;
+    }
+    const idle = this.map.once('idle');
+    this.map.triggerRepaint();
+    await idle;
+  }
+
+  /**
    * Update map with current GTFS data.
    *
    * Scoped to the feed it was started for: the route build yields to the event
