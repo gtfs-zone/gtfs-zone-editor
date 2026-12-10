@@ -311,4 +311,36 @@ export const validation: Translation<typeof en> = {
   'flexRule.bookingRuleMissing': '{field} wird empfohlen, wenn {typeField}=2',
   'flexRule.routeContinuous':
     "{field}={value} ist nicht erlaubt, weil Fahrt '{trip}' dieser Linie ein Abhol- und Absetzfenster hat; der Wert muss 1 oder leer sein",
+  'tripRule.onlyArrivalOrDeparture':
+    '{present} ist gesetzt, aber {missing} ist leer; beide oder keines angeben',
+  'tripRule.arrivalBeforePreviousDeparture':
+    'arrival_time {arrival} liegt vor der vorigen departure_time {departure}',
+  'tripRule.timepointWithoutTimes': 'timepoint=1, aber {field} ist leer',
+  'tripRule.missingTimepointValue':
+    'hat eine Zeit, aber keinen timepoint; 1 für eine exakte, 0 für eine ungefähre Zeit angeben',
+  'tripRule.missingTripEdge':
+    'die erste und letzte Haltestelle einer Fahrt brauchen {field}',
+  'tripRule.sameTimeRun':
+    '{count} aufeinanderfolgende stop_times teilen die Zeit {time}',
+  'tripRule.forbiddenDistance':
+    'shape_dist_traveled ist an einer Zeile ohne stop_id gesetzt',
+  'tripRule.decreasingDistance':
+    'shape_dist_traveled {dist} liegt nicht über dem der vorigen Haltestelle ({prev})',
+  'tripRule.unusable':
+    'die Fahrt hat nur eine stop_time, niemand kann sie nutzen',
+  'tripRule.distanceExceedsShape':
+    "die shape_dist_traveled der letzten stop_time ({dist}) liegt über der größten von Shape '{shape}' ({max}); ihre letzte Haltestelle liegt {metres} m von diesem Punkt",
+  'tripRule.headsignMatchesStop':
+    "trip_headsign '{headsign}' ist der Name von Haltestelle '{stop}', die nicht die letzte ist",
+  'tripRule.distancesNoShapeDistances':
+    "die stop_times tragen shape_dist_traveled, aber Shape '{shape}' fehlt es an manchen Punkten",
+  'tripRule.blockRouteTypes':
+    "die Fahrten von block_id '{block}' fahren auf route_type {types}",
+  'shapeRule.singlePoint': 'der Shape hat nur einen Punkt',
+  'shapeRule.decreasing':
+    'shape_dist_traveled {dist} liegt unter dem des vorigen Punkts ({prev})',
+  'shapeRule.equalSameCoordinates':
+    'wiederholt den vorigen Punkt: gleiche Koordinaten und shape_dist_traveled',
+  'shapeRule.equalDiffCoordinates':
+    'shape_dist_traveled {dist} gleicht dem des vorigen Punkts, {metres} m entfernt',
 };

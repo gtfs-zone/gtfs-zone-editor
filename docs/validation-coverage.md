@@ -178,22 +178,22 @@ Open work (partly or not covered) by severity and cost:
 | Notice | Severity | Ours | Status | Cost | Notes |
 | --- | --- | --- | --- | --- | --- |
 | [`unused_trip`](https://gtfs-validator.mobilitydata.org/rules.html#unused_trip-rule) | warning | `unused_trip` | covered | cheap |  |
-| [`unusable_trip`](https://gtfs-validator.mobilitydata.org/rules.html#unusable_trip-rule) | warning |  | not covered | cheap | one stop per trip; per stop list |
-| [`missing_trip_edge`](https://gtfs-validator.mobilitydata.org/rules.html#missing_trip_edge-rule) | error |  | not covered | cheap | first or last stop without times; per trip, in the time scan |
-| [`stop_time_with_only_arrival_or_departure_time`](https://gtfs-validator.mobilitydata.org/rules.html#stop_time_with_only_arrival_or_departure_time-rule) | error |  | not covered | cheap | per row, in the time scan |
-| [`stop_time_with_arrival_before_previous_departure_time`](https://gtfs-validator.mobilitydata.org/rules.html#stop_time_with_arrival_before_previous_departure_time-rule) | error |  | not covered | cheap | per trip, in the time scan |
-| [`stop_time_timepoint_without_times`](https://gtfs-validator.mobilitydata.org/rules.html#stop_time_timepoint_without_times-rule) | error |  | not covered | cheap |  |
-| [`missing_timepoint_value`](https://gtfs-validator.mobilitydata.org/rules.html#missing_timepoint_value-rule) | warning |  | not covered | cheap | per stop list |
-| [`too_many_consecutive_stop_times_with_same_time`](https://gtfs-validator.mobilitydata.org/rules.html#too_many_consecutive_stop_times_with_same_time-rule) | info |  | not covered | cheap | per trip, in the time scan |
-| [`decreasing_or_equal_stop_time_distance`](https://gtfs-validator.mobilitydata.org/rules.html#decreasing_or_equal_stop_time_distance-rule) | error |  | not covered | cheap | per stop list |
-| [`forbidden_shape_dist_traveled`](https://gtfs-validator.mobilitydata.org/rules.html#forbidden_shape_dist_traveled-rule) | error |  | not covered | cheap | per stop list |
-| [`trip_headsign_matches_intermediate_stop`](https://gtfs-validator.mobilitydata.org/rules.html#trip_headsign_matches_intermediate_stop-rule) | info |  | not covered | cheap | per stop list |
-| [`trip_with_shape_dist_traveled_but_no_shape_distances`](https://gtfs-validator.mobilitydata.org/rules.html#trip_with_shape_dist_traveled_but_no_shape_distances-rule) | info |  | not covered | cheap | per stop list and shape |
-| [`trip_distance_exceeds_shape_distance`](https://gtfs-validator.mobilitydata.org/rules.html#trip_distance_exceeds_shape_distance-rule) | error |  | not covered | cheap | per stop list: last shape_dist_traveled against the shape's last |
-| [`trip_distance_exceeds_shape_distance_below_threshold`](https://gtfs-validator.mobilitydata.org/rules.html#trip_distance_exceeds_shape_distance_below_threshold-rule) | warning |  | not covered | cheap | as above |
+| [`unusable_trip`](https://gtfs-validator.mobilitydata.org/rules.html#unusable_trip-rule) | warning | `unusable_trip` | covered | cheap | a trip with no stop_times reports as `unused_trip` only |
+| [`missing_trip_edge`](https://gtfs-validator.mobilitydata.org/rules.html#missing_trip_edge-rule) | error | `missing_trip_edge` | covered | cheap |  |
+| [`stop_time_with_only_arrival_or_departure_time`](https://gtfs-validator.mobilitydata.org/rules.html#stop_time_with_only_arrival_or_departure_time-rule) | error | `stop_time_with_only_arrival_or_departure_time` | covered | cheap |  |
+| [`stop_time_with_arrival_before_previous_departure_time`](https://gtfs-validator.mobilitydata.org/rules.html#stop_time_with_arrival_before_previous_departure_time-rule) | error | `stop_time_with_arrival_before_previous_departure_time` | covered | cheap |  |
+| [`stop_time_timepoint_without_times`](https://gtfs-validator.mobilitydata.org/rules.html#stop_time_timepoint_without_times-rule) | error | `stop_time_timepoint_without_times` | covered | cheap |  |
+| [`missing_timepoint_value`](https://gtfs-validator.mobilitydata.org/rules.html#missing_timepoint_value-rule) | warning | `missing_timepoint_value` | covered | cheap |  |
+| [`too_many_consecutive_stop_times_with_same_time`](https://gtfs-validator.mobilitydata.org/rules.html#too_many_consecutive_stop_times_with_same_time-rule) | info | `too_many_consecutive_stop_times_with_same_time` | covered | cheap | on the first row of the run |
+| [`decreasing_or_equal_stop_time_distance`](https://gtfs-validator.mobilitydata.org/rules.html#decreasing_or_equal_stop_time_distance-rule) | error | `decreasing_or_equal_stop_time_distance` | covered | cheap |  |
+| [`forbidden_shape_dist_traveled`](https://gtfs-validator.mobilitydata.org/rules.html#forbidden_shape_dist_traveled-rule) | error | `forbidden_shape_dist_traveled` | covered | cheap |  |
+| [`trip_headsign_matches_intermediate_stop`](https://gtfs-validator.mobilitydata.org/rules.html#trip_headsign_matches_intermediate_stop-rule) | info | `trip_headsign_matches_intermediate_stop` | covered | cheap | once per trip, naming the first matching stop |
+| [`trip_with_shape_dist_traveled_but_no_shape_distances`](https://gtfs-validator.mobilitydata.org/rules.html#trip_with_shape_dist_traveled_but_no_shape_distances-rule) | info | `trip_with_shape_dist_traveled_but_no_shape_distances` | covered | cheap | on the trips row |
+| [`trip_distance_exceeds_shape_distance`](https://gtfs-validator.mobilitydata.org/rules.html#trip_distance_exceeds_shape_distance-rule) | error | `trip_distance_exceeds_shape_distance` | covered | cheap | on the trips row |
+| [`trip_distance_exceeds_shape_distance_below_threshold`](https://gtfs-validator.mobilitydata.org/rules.html#trip_distance_exceeds_shape_distance_below_threshold-rule) | warning | `trip_distance_exceeds_shape_distance_below_threshold` | covered | cheap | on the trips row |
 | [`duplicate_trips`](https://gtfs-validator.mobilitydata.org/rules.html#duplicate_trips-rule) | warning | `duplicate_trips` | covered | heavy | deeper validation (on demand); raised on the later trip |
 | [`block_trips_with_overlapping_stop_times`](https://gtfs-validator.mobilitydata.org/rules.html#block_trips_with_overlapping_stop_times-rule) | error | `block_trips_with_overlapping_stop_times` | covered | heavy | deeper validation (on demand); raised on the trip that starts later, field block_id |
-| [`inconsistent_route_type_for_block_id`](https://gtfs-validator.mobilitydata.org/rules.html#inconsistent_route_type_for_block_id-rule) | warning |  | not covered | cheap | trips and routes only, no stop_times |
+| [`inconsistent_route_type_for_block_id`](https://gtfs-validator.mobilitydata.org/rules.html#inconsistent_route_type_for_block_id-rule) | warning | `inconsistent_route_type_for_block_id` | covered | cheap | on each trips row of the block |
 | [`fast_travel_between_consecutive_stops`](https://gtfs-validator.mobilitydata.org/rules.html#fast_travel_between_consecutive_stops-rule) | warning | `fast_travel_between_consecutive_stops` | covered | heavy | deeper validation (on demand); raised on each trip's arriving stop_time |
 | [`fast_travel_between_far_stops`](https://gtfs-validator.mobilitydata.org/rules.html#fast_travel_between_far_stops-rule) | warning | `fast_travel_between_far_stops` | covered | heavy | deeper validation (on demand); raised on each trip's arriving stop_time |
 | [`stop_too_far_from_shape`](https://gtfs-validator.mobilitydata.org/rules.html#stop_too_far_from_shape-rule) | warning | `stop_too_far_from_shape` | covered | heavy | deeper validation (on demand); ShapeToStopMatching ported in `utils/deep-rules/shape-matching.ts`; raised on the stop_time |
@@ -205,11 +205,11 @@ Open work (partly or not covered) by severity and cost:
 
 | Notice | Severity | Ours | Status | Cost | Notes |
 | --- | --- | --- | --- | --- | --- |
-| [`decreasing_shape_distance`](https://gtfs-validator.mobilitydata.org/rules.html#decreasing_shape_distance-rule) | error |  | not covered | cheap | per shape, in the shape scan |
-| [`equal_shape_distance_diff_coordinates`](https://gtfs-validator.mobilitydata.org/rules.html#equal_shape_distance_diff_coordinates-rule) | error |  | not covered | cheap | per shape, in the shape scan |
-| [`equal_shape_distance_diff_coordinates_distance_below_threshold`](https://gtfs-validator.mobilitydata.org/rules.html#equal_shape_distance_diff_coordinates_distance_below_threshold-rule) | warning |  | not covered | cheap | per shape, in the shape scan |
-| [`equal_shape_distance_same_coordinates`](https://gtfs-validator.mobilitydata.org/rules.html#equal_shape_distance_same_coordinates-rule) | warning |  | not covered | cheap | per shape, in the shape scan; shape_simplifiable already drops these points |
-| [`single_shape_point`](https://gtfs-validator.mobilitydata.org/rules.html#single_shape_point-rule) | warning |  | not covered | cheap |  |
+| [`decreasing_shape_distance`](https://gtfs-validator.mobilitydata.org/rules.html#decreasing_shape_distance-rule) | error | `decreasing_shape_distance` | covered | cheap |  |
+| [`equal_shape_distance_diff_coordinates`](https://gtfs-validator.mobilitydata.org/rules.html#equal_shape_distance_diff_coordinates-rule) | error | `equal_shape_distance_diff_coordinates` | covered | cheap |  |
+| [`equal_shape_distance_diff_coordinates_distance_below_threshold`](https://gtfs-validator.mobilitydata.org/rules.html#equal_shape_distance_diff_coordinates_distance_below_threshold-rule) | warning | `equal_shape_distance_diff_coordinates_distance_below_threshold` | covered | cheap |  |
+| [`equal_shape_distance_same_coordinates`](https://gtfs-validator.mobilitydata.org/rules.html#equal_shape_distance_same_coordinates-rule) | warning | `equal_shape_distance_same_coordinates` | covered | cheap | shape_simplifiable also drops these points |
+| [`single_shape_point`](https://gtfs-validator.mobilitydata.org/rules.html#single_shape_point-rule) | warning | `single_shape_point` | covered | cheap |  |
 | [`unused_shape`](https://gtfs-validator.mobilitydata.org/rules.html#unused_shape-rule) | warning | `unused_shape` | covered | cheap | ours is an info with a delete fix |
 
 ### Calendar and feed window

@@ -156,6 +156,37 @@ export const issues: Translation<typeof en> = {
     "dont le service circule à plus de deux ans d'ici",
   'issues.feedBeyondWindow':
     'dont les dates du flux dépassent les services de plus de 14 jours',
+  'issues.unusableTrip': 'avec un seul stop_time',
+  'issues.missingTripEdge':
+    'qui commencent ou terminent un voyage sans arrival_time ou departure_time',
+  'issues.onlyArrivalOrDeparture':
+    'avec un seul des champs arrival_time et departure_time',
+  'issues.arrivalBeforePreviousDeparture':
+    "qui arrivent avant le départ de l'arrêt précédent",
+  'issues.timepointWithoutTimes': 'avec timepoint=1 mais sans horaires',
+  'issues.missingTimepointValue': 'avec des horaires mais sans timepoint',
+  'issues.sameTimeRun':
+    'qui ouvrent une suite de plus de cinq stop_times à la même heure',
+  'issues.decreasingStopTimeDistance':
+    'dont le shape_dist_traveled ne croît pas',
+  'issues.forbiddenShapeDistTraveled':
+    'avec un shape_dist_traveled mais sans stop_id',
+  'issues.headsignMatchesIntermediateStop':
+    'dont le trip_headsign nomme un arrêt avant le dernier',
+  'issues.shapeWithoutDistances':
+    'avec des distances dans stop_times mais pas sur chaque point de leur tracé',
+  'issues.tripDistanceExceedsShape':
+    'dont le dernier shape_dist_traveled dépasse la fin de leur tracé',
+  'issues.tripDistanceExceedsShapeNear':
+    'dont le dernier shape_dist_traveled dépasse de peu la fin de leur tracé',
+  'issues.blockRouteTypes': 'dont le block_id mêle plusieurs route_type',
+  'issues.decreasingShapeDistance': 'dont le shape_dist_traveled décroît',
+  'issues.equalShapeDistance':
+    'au shape_dist_traveled du point précédent, mais ailleurs',
+  'issues.equalShapeDistanceNear':
+    'au shape_dist_traveled du point précédent, à moins de 1,11 m',
+  'issues.duplicateShapePoint': 'qui répètent le point précédent',
+  'issues.singleShapePoint': 'qui sont le seul point de leur tracé',
   'issues.duplicateGeographyId':
     "dont l'id est déjà utilisé par un arrêt, une zone ou un groupe de lieux",
   'issues.duplicateFareMedia':

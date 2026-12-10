@@ -638,6 +638,57 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   ),
   stop_has_too_many_matches_for_shape: deepKind(t('issues.stopTooManyMatches')),
   stops_match_shape_out_of_order: deepKind(t('issues.stopsOutOfOrder')),
+  unusable_trip: { label: rowsLabel(t('issues.unusableTrip')) },
+  missing_trip_edge: { label: rowsLabel(t('issues.missingTripEdge')) },
+  stop_time_with_only_arrival_or_departure_time: {
+    label: rowsLabel(t('issues.onlyArrivalOrDeparture')),
+  },
+  stop_time_with_arrival_before_previous_departure_time: {
+    label: rowsLabel(t('issues.arrivalBeforePreviousDeparture')),
+  },
+  stop_time_timepoint_without_times: {
+    label: rowsLabel(t('issues.timepointWithoutTimes')),
+  },
+  missing_timepoint_value: {
+    label: rowsLabel(t('issues.missingTimepointValue')),
+  },
+  too_many_consecutive_stop_times_with_same_time: {
+    label: rowsLabel(t('issues.sameTimeRun')),
+  },
+  decreasing_or_equal_stop_time_distance: {
+    label: rowsLabel(t('issues.decreasingStopTimeDistance')),
+  },
+  forbidden_shape_dist_traveled: {
+    label: rowsLabel(t('issues.forbiddenShapeDistTraveled')),
+  },
+  trip_headsign_matches_intermediate_stop: {
+    label: rowsLabel(t('issues.headsignMatchesIntermediateStop')),
+  },
+  trip_with_shape_dist_traveled_but_no_shape_distances: {
+    label: rowsLabel(t('issues.shapeWithoutDistances')),
+  },
+  trip_distance_exceeds_shape_distance: {
+    label: rowsLabel(t('issues.tripDistanceExceedsShape')),
+  },
+  trip_distance_exceeds_shape_distance_below_threshold: {
+    label: rowsLabel(t('issues.tripDistanceExceedsShapeNear')),
+  },
+  inconsistent_route_type_for_block_id: {
+    label: rowsLabel(t('issues.blockRouteTypes')),
+  },
+  decreasing_shape_distance: {
+    label: rowsLabel(t('issues.decreasingShapeDistance')),
+  },
+  equal_shape_distance_diff_coordinates: {
+    label: rowsLabel(t('issues.equalShapeDistance')),
+  },
+  equal_shape_distance_diff_coordinates_distance_below_threshold: {
+    label: rowsLabel(t('issues.equalShapeDistanceNear')),
+  },
+  equal_shape_distance_same_coordinates: {
+    label: rowsLabel(t('issues.duplicateShapePoint')),
+  },
+  single_shape_point: { label: rowsLabel(t('issues.singleShapePoint')) },
   missing_required_file: { label: rowsLabel(t('issues.missingRequiredFile')) },
   missing_calendar_and_calendar_date_files: {
     label: rowsLabel(t('issues.missingCalendar')),

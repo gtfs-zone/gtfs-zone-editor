@@ -294,4 +294,34 @@ export const validation = {
   'flexRule.bookingRuleMissing': '{field} is recommended when {typeField}=2',
   'flexRule.routeContinuous':
     "{field}={value} is forbidden because trip '{trip}' of this route has a pickup/drop-off window; it must be 1 or empty",
+  'tripRule.onlyArrivalOrDeparture':
+    '{present} is set but {missing} is empty; give both or neither',
+  'tripRule.arrivalBeforePreviousDeparture':
+    'arrival_time {arrival} is before the previous departure_time {departure}',
+  'tripRule.timepointWithoutTimes': 'timepoint=1 but {field} is empty',
+  'tripRule.missingTimepointValue':
+    'has a time but no timepoint value; give 1 for an exact time, 0 for an approximate one',
+  'tripRule.missingTripEdge': 'the first and last stop of a trip need {field}',
+  'tripRule.sameTimeRun':
+    '{count} consecutive stop_times share the time {time}',
+  'tripRule.forbiddenDistance':
+    'shape_dist_traveled is set on a row without stop_id',
+  'tripRule.decreasingDistance':
+    "shape_dist_traveled {dist} is not above the previous stop's {prev}",
+  'tripRule.unusable': 'the trip has only one stop_time, so no one can ride it',
+  'tripRule.distanceExceedsShape':
+    "the last stop_time's shape_dist_traveled {dist} is beyond the largest of shape '{shape}' ({max}); its last stop is {metres} m from that point",
+  'tripRule.headsignMatchesStop':
+    "trip_headsign '{headsign}' is the name of stop '{stop}', which is not the last stop",
+  'tripRule.distancesNoShapeDistances':
+    "the stop_times carry shape_dist_traveled but shape '{shape}' lacks it on some points",
+  'tripRule.blockRouteTypes':
+    "the trips of block_id '{block}' run on route_type {types}",
+  'shapeRule.singlePoint': 'the shape has only one point',
+  'shapeRule.decreasing':
+    "shape_dist_traveled {dist} is below the previous point's {prev}",
+  'shapeRule.equalSameCoordinates':
+    'repeats the previous point: same coordinates and shape_dist_traveled',
+  'shapeRule.equalDiffCoordinates':
+    "shape_dist_traveled {dist} equals the previous point's, {metres} m away",
 } as const;

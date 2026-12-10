@@ -145,6 +145,37 @@ export const issues = {
   'issues.serviceExtendsFar': 'whose service runs more than two years ahead',
   'issues.feedBeyondWindow':
     'whose feed dates reach more than 14 days past the services',
+  'issues.unusableTrip': 'with only one stop_time',
+  'issues.missingTripEdge':
+    'that start or end a trip without arrival_time or departure_time',
+  'issues.onlyArrivalOrDeparture':
+    'with only one of arrival_time and departure_time',
+  'issues.arrivalBeforePreviousDeparture':
+    'that arrive before the previous stop departs',
+  'issues.timepointWithoutTimes': 'with timepoint=1 but without times',
+  'issues.missingTimepointValue': 'with times but no timepoint value',
+  'issues.sameTimeRun':
+    'that start a run of more than five stop_times at one time',
+  'issues.decreasingStopTimeDistance':
+    'whose shape_dist_traveled does not increase',
+  'issues.forbiddenShapeDistTraveled':
+    'with a shape_dist_traveled but no stop_id',
+  'issues.headsignMatchesIntermediateStop':
+    'whose trip_headsign names a stop before the last',
+  'issues.shapeWithoutDistances':
+    'with distances in stop_times but not on every point of their shape',
+  'issues.tripDistanceExceedsShape':
+    'whose last shape_dist_traveled lies beyond the end of their shape',
+  'issues.tripDistanceExceedsShapeNear':
+    'whose last shape_dist_traveled lies just beyond the end of their shape',
+  'issues.blockRouteTypes': 'whose block_id mixes route types',
+  'issues.decreasingShapeDistance': 'whose shape_dist_traveled decreases',
+  'issues.equalShapeDistance':
+    'at the shape_dist_traveled of the previous point, elsewhere',
+  'issues.equalShapeDistanceNear':
+    'at the shape_dist_traveled of the previous point, less than 1.11 m away',
+  'issues.duplicateShapePoint': 'that repeat the previous point',
+  'issues.singleShapePoint': 'that are the only point of their shape',
   'issues.duplicateGeographyId':
     'whose id is already used by a stop, zone or location group',
   'issues.duplicateFareMedia':

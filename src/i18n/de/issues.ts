@@ -160,6 +160,36 @@ export const issues: Translation<typeof en> = {
     'deren Dienst mehr als zwei Jahre im Voraus fährt',
   'issues.feedBeyondWindow':
     'deren Feed-Daten mehr als 14 Tage über die Dienste hinausreichen',
+  'issues.unusableTrip': 'mit nur einer stop_time',
+  'issues.missingTripEdge':
+    'die eine Fahrt ohne arrival_time oder departure_time beginnen oder beenden',
+  'issues.onlyArrivalOrDeparture':
+    'mit nur einem von arrival_time und departure_time',
+  'issues.arrivalBeforePreviousDeparture':
+    'die ankommen, bevor die vorige Haltestelle abfährt',
+  'issues.timepointWithoutTimes': 'mit timepoint=1, aber ohne Zeiten',
+  'issues.missingTimepointValue': 'mit Zeiten, aber ohne timepoint',
+  'issues.sameTimeRun':
+    'die eine Folge von mehr als fünf stop_times zur selben Zeit beginnen',
+  'issues.decreasingStopTimeDistance': 'deren shape_dist_traveled nicht steigt',
+  'issues.forbiddenShapeDistTraveled':
+    'mit shape_dist_traveled, aber ohne stop_id',
+  'issues.headsignMatchesIntermediateStop':
+    'deren trip_headsign eine Haltestelle vor der letzten nennt',
+  'issues.shapeWithoutDistances':
+    'mit Distanzen in stop_times, aber nicht an jedem Punkt ihres Shapes',
+  'issues.tripDistanceExceedsShape':
+    'deren letzte shape_dist_traveled hinter dem Ende ihres Shapes liegt',
+  'issues.tripDistanceExceedsShapeNear':
+    'deren letzte shape_dist_traveled knapp hinter dem Ende ihres Shapes liegt',
+  'issues.blockRouteTypes': 'deren block_id mehrere route_type mischt',
+  'issues.decreasingShapeDistance': 'deren shape_dist_traveled sinkt',
+  'issues.equalShapeDistance':
+    'mit der shape_dist_traveled des vorigen Punkts, aber anderswo',
+  'issues.equalShapeDistanceNear':
+    'mit der shape_dist_traveled des vorigen Punkts, weniger als 1,11 m entfernt',
+  'issues.duplicateShapePoint': 'die den vorigen Punkt wiederholen',
+  'issues.singleShapePoint': 'die der einzige Punkt ihres Shapes sind',
   'issues.duplicateGeographyId':
     'deren ID schon von einer Haltestelle, Zone oder Ortsgruppe verwendet wird',
   'issues.duplicateFareMedia':

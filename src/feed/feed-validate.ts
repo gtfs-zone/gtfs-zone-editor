@@ -127,6 +127,24 @@ import {
   transferWarnings,
 } from '../utils/transfer-rules';
 import {
+  blockRouteTypeProblem,
+  inconsistentBlocks,
+  type LeveledProblem,
+  type RowProblem,
+  type StopListFlags,
+  stopListFlags,
+  stopListProblems,
+  summarizeStopList,
+  type TripContext,
+  tripProblems,
+  tripTimeProblems,
+} from '../utils/trip-rules';
+import {
+  shapePointProblems,
+  type ShapeSummary,
+  shapeSummary,
+} from '../utils/shape-rules';
+import {
   type ServiceWindow,
   widenServiceWindow,
 } from '../utils/service-window';
@@ -796,6 +814,64 @@ function routeRules(c: Sweep): void {
   }
 }
 
+/**
+ * Trips of a block that mixes route_types (`utils/trip-rules.ts`), on each
+ * trips row of the block.
+ */
+function blockRouteTypes(c: Sweep): void {
+  if (!c.has('trips') || !c.has('routes')) {
+    return;
+  }
+  const file = GTFS_TABLES.TRIPS;
+  const blocked: {
+    index: number;
+    trip: string;
+    block: string;
+    route: string;
+  }[] = [];
+  let index = 0;
+  c.s.scan(
+    'trips',
+    ['trip_id', 'block_id', 'route_id'],
+    ([trip, block, route]) => {
+      if (block.trim() !== '') {
+        blocked.push({ index, trip, block: block.trim(), route: route.trim() });
+      }
+      index++;
+    }
+  );
+  if (blocked.length === 0) {
+    return;
+  }
+  const routeTypes = new Map<string, string>();
+  c.s.scan('routes', ['route_id', 'route_type'], ([route, type]) => {
+    routeTypes.set(route.trim(), type.trim());
+  });
+  const blocks = inconsistentBlocks(
+    blocked.map((b) => [b.block, b.route] as const),
+    routeTypes
+  );
+  for (const { index, trip, block } of blocked) {
+    const types = blocks.get(block);
+    if (types) {
+      const problem = blockRouteTypeProblem(block, types);
+      c.push(
+        problem.level,
+        `Row ${index + 1}: ${problem.message}`,
+        problem.code,
+        file,
+        index + 1,
+        {
+          file,
+          id: rowId('trips', { trip_id: trip }),
+          field: problem.field,
+          value: block,
+        }
+      );
+    }
+  }
+}
+
 function routes(c: Sweep): void {
   const file = GTFS_TABLES.ROUTES;
   const rows = allRows(c.s, 'routes');
@@ -1006,12 +1082,34 @@ interface TimeIssue {
   value: string;
   /** arrival_time, when the issue is a departure_time before it. */
   arrival?: string;
+  /** A time rule of the trip (`utils/trip-rules.ts`), reported as is. */
+  rule?: RowProblem;
 }
 
 /** Progress of the one-time scan of a base's pattern times. */
 interface TimeScan {
   next: number;
   issues: TimeIssue[];
+  /** Stop list flags by pattern. */
+  flags: Map<number, StopListFlags>;
+}
+
+/** The time rules' flags of pattern `pat`, from its shared columns. */
+function patternFlags(p: Patterns, pat: number): StopListFlags {
+  const cols = [
+    'timepoint',
+    'start_pickup_drop_off_window',
+    'end_pickup_drop_off_window',
+  ].map((name) => [name, p.rows.col(name)] as const);
+  const rows: Row[] = [];
+  for (let r = p.patStart[pat]; r < p.patStart[pat + 1]; r++) {
+    const row: Row = {};
+    for (const [name, col] of cols) {
+      row[name] = col ? col.get(r) : '';
+    }
+    rows.push(row);
+  }
+  return stopListFlags(rows, p.header.includes('timepoint'));
 }
 
 const timeScans = new WeakMap<Patterns, TimeScan>();
@@ -1024,7 +1122,7 @@ const timeScans = new WeakMap<Patterns, TimeScan>();
 function* baseTimeIssues(p: Patterns): Generator<void, TimeIssue[], void> {
   let scan = timeScans.get(p);
   if (!scan) {
-    scan = { next: 0, issues: [] };
+    scan = { next: 0, issues: [], flags: new Map() };
     timeScans.set(p, scan);
   }
   const cols: [string, NonNullable<Patterns['arr']>][] = [];
@@ -1063,6 +1161,29 @@ function* baseTimeIssues(p: Patterns): Generator<void, TimeIssue[], void> {
         }
       }
     }
+    if (p.arr && p.dep) {
+      const pat = p.tripPattern[tr];
+      let flags = scan.flags.get(pat);
+      if (!flags) {
+        flags = patternFlags(p, pat);
+        scan.flags.set(pat, flags);
+      }
+      const arr: string[] = [];
+      const dep: string[] = [];
+      for (let k = 0; k < len; k++) {
+        arr.push(p.arr.get(start + k));
+        dep.push(p.dep.get(start + k));
+      }
+      for (const rule of tripTimeProblems(arr, dep, flags)) {
+        scan.issues.push({
+          t: tr,
+          k: rule.k,
+          field: rule.field,
+          value: rule.value,
+          rule,
+        });
+      }
+    }
     scan.next++;
     rows += len;
     if (rows >= CONFIG.VALIDATE_CHUNK_ROWS) {
@@ -1094,6 +1215,16 @@ function timeIssues(field: string, value: string, out: RowIssue[]): void {
       entity: { field, value },
     });
   }
+}
+
+/** A trip or shape rule's problem as a row issue. */
+function ruleIssue(rule: LeveledProblem, value: string): RowIssue {
+  return {
+    level: rule.level,
+    code: rule.code,
+    text: rule.message,
+    entity: { field: rule.field, value },
+  };
 }
 
 /** The start_and_end_range_out_of_order issue of a stop_time's times, if any. */
@@ -1229,6 +1360,36 @@ function* stopTimes(c: Sweep): Pass {
     lists.push(tripIds);
   });
 
+  // The trip rules over each stop list (`utils/trip-rules.ts`).
+  const tripsById = new Map<string, Row>();
+  s.scan(
+    'trips',
+    ['trip_id', 'trip_headsign', 'shape_id'],
+    ([trip_id, trip_headsign, shape_id]) => {
+      tripsById.set(trip_id, { trip_id, trip_headsign, shape_id });
+    }
+  );
+  const stopsById = new Map<string, Row>();
+  for (const stop of allRows(s, 'stops')) {
+    const id = (stop.stop_id ?? '').trim();
+    if (id !== '' && !stopsById.has(id)) {
+      stopsById.set(id, stop);
+    }
+  }
+  const shapeSummaries = new Map<string, ShapeSummary | null>();
+  const tripCtx: TripContext = {
+    stops: stopsById,
+    shape: (shapeId) => {
+      let summary = shapeSummaries.get(shapeId);
+      if (summary === undefined) {
+        summary = shapeSummary(s.shapeCoords(shapeId), s.shapeDists(shapeId));
+        shapeSummaries.set(shapeId, summary);
+      }
+      return summary;
+    },
+  };
+  const hasTimepoint = s.columns('stop_times').includes('timepoint');
+
   const flexTrip = flexTripChecks(c);
   let done = 0;
   for (const tripIds of lists) {
@@ -1251,6 +1412,10 @@ function* stopTimes(c: Sweep): Pass {
       }
       return out;
     });
+    for (const rule of stopListProblems(rows)) {
+      shared[rule.k].push(ruleIssue(rule, rule.value));
+    }
+    const summary = summarizeStopList(rows, stopsById);
 
     const candidates: Candidate[] = [];
     const refCounts = new Map<string, number>();
@@ -1288,6 +1453,38 @@ function* stopTimes(c: Sweep): Pass {
       if (windowed) {
         flexTrip(trip, tripRows, report);
       }
+      if (isEdited) {
+        const times = tripTimeProblems(
+          tripRows.map((r) => r.arrival_time ?? ''),
+          tripRows.map((r) => r.departure_time ?? ''),
+          stopListFlags(tripRows, hasTimepoint)
+        );
+        for (const rule of times) {
+          report(
+            ruleIssue(rule, rule.value),
+            trip,
+            tripRows[rule.k].stop_sequence ?? ''
+          );
+        }
+      }
+      const tripRow = tripsById.get(trip);
+      if (tripRow) {
+        for (const rule of tripProblems(tripRow, summary, tripCtx)) {
+          c.push(
+            rule.level,
+            `Trip '${trip}': ${rule.message}`,
+            rule.code,
+            GTFS_TABLES.TRIPS,
+            null,
+            {
+              file: GTFS_TABLES.TRIPS,
+              id: rowId('trips', tripRow),
+              field: rule.field,
+              value: tripRow[rule.field] ?? '',
+            }
+          );
+        }
+      }
       done += rows.length;
       if (done >= CONFIG.VALIDATE_CHUNK_ROWS) {
         done = 0;
@@ -1313,7 +1510,9 @@ function* stopTimes(c: Sweep): Pass {
         refsOf.set(pat, refs);
       }
       const out: RowIssue[] = [];
-      if (issue.arrival !== undefined) {
+      if (issue.rule) {
+        out.push(ruleIssue(issue.rule, issue.value));
+      } else if (issue.arrival !== undefined) {
         out.push(timeRangeIssue(issue.arrival, issue.value)!);
       } else {
         timeIssues(issue.field, issue.value, out);
@@ -1545,6 +1744,14 @@ function shapeRowIssues(
   whitespaceIssues(row, out);
 }
 
+/** The rules over a shape's point sequence (`utils/shape-rules.ts`). */
+function shapeRuleIssues(points: Row[]): { seq: string; issue: RowIssue }[] {
+  return shapePointProblems(points).map((rule) => ({
+    seq: points[rule.k].shape_pt_sequence ?? '',
+    issue: ruleIssue(rule, rule.value),
+  }));
+}
+
 /** Issues of every base shape, edited or not, scanned once per base. */
 function* baseShapeIssues(sh: ShapeTable): Generator<void, ShapeScan, void> {
   let scan = shapeScans.get(sh);
@@ -1556,13 +1763,17 @@ function* baseShapeIssues(sh: ShapeTable): Generator<void, ShapeScan, void> {
   while (scan.next < scan.ids.length) {
     const shapeId = scan.ids[scan.next];
     const keys = new KeyTracker(fileRules(SHAPES)!);
-    for (const [k, row] of sh.shapeRows(shapeId).entries()) {
+    const points = sh.shapeRows(shapeId);
+    for (const [k, row] of points.entries()) {
       const out: RowIssue[] = [];
       shapeRowIssues(row, out, keys, k + 1);
       for (const issue of out) {
         scan.issues.push({ shapeId, seq: row.shape_pt_sequence ?? '', issue });
       }
       rows++;
+    }
+    for (const { seq, issue } of shapeRuleIssues(points)) {
+      scan.issues.push({ shapeId, seq, issue });
     }
     scan.next++;
     if (rows >= CONFIG.VALIDATE_CHUNK_ROWS) {
@@ -1605,12 +1816,16 @@ function* shapes(c: Sweep): Pass {
   }
   for (const shapeId of edited) {
     const keys = new KeyTracker(fileRules(SHAPES)!);
-    for (const [k, row] of s.shapeRows(shapeId).entries()) {
+    const points = s.shapeRows(shapeId);
+    for (const [k, row] of points.entries()) {
       const out: RowIssue[] = [];
       shapeRowIssues(row, out, keys, k + 1);
       for (const issue of out) {
         report(issue, shapeId, row.shape_pt_sequence ?? '');
       }
+    }
+    for (const { seq, issue } of shapeRuleIssues(points)) {
+      report(issue, shapeId, seq);
     }
   }
 }
@@ -2634,6 +2849,7 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['agencyRules', agencyRules],
   ['routes', routes],
   ['routeRules', routeRules],
+  ['blockRouteTypes', blockRouteTypes],
   ['stops', stops],
   ['stopAdvice', stopAdvice],
   ['stopTimes', stopTimes],
