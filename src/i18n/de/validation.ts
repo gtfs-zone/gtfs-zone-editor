@@ -219,4 +219,45 @@ export const validation: Translation<typeof en> = {
   'fieldRule.moreThanOne': '{file} erlaubt eine Zeile, hat aber {count}',
   'fieldRule.unknownColumn':
     '{file} hat eine Spalte {field}, die die GTFS-Referenz nicht definiert',
+  'stopRule.sameNameAndDescription':
+    "stop_desc '{desc}' wiederholt stop_name; beschreiben Sie stattdessen den Ort",
+  'stopRule.childTooFar':
+    "diese Haltestelle liegt {distance} m von ihrer parent_station '{parent}' entfernt, mehr als {limit} m",
+  'stopRule.platformWithoutParent':
+    "dieser Bahnsteig (platform_code '{code}') hat keine parent_station",
+  'stopRule.parentMissingTimezone':
+    "stop_timezone '{timezone}' wird ignoriert: parent_station '{parent}' hat keine stop_timezone, und ein Ort übernimmt die seines Elternorts",
+  'stopRule.childFar':
+    "diese Haltestelle liegt {distance} m von ihrer parent_station '{parent}' entfernt, mehr als {limit} m",
+  'stopRule.withoutZone':
+    'zone_id ist leer, aber eine Linie, die fare_rules nach Zonen bepreist, hält hier',
+  'pathwayRule.irrelevantMaxSlope':
+    'max_slope={slope} gilt nur für Gehwege (1) und Fahrsteige (3), nicht für pathway_mode={mode}',
+  'pathwayRule.loop': "from_stop_id und to_stop_id sind beide '{stop}'",
+  'pathwayRule.danglingNode':
+    "die Pathways dieses generischen Knotens führen nur zu einem Ort, '{stop}'",
+  'transferRule.distance':
+    "from_stop_id '{from}' und to_stop_id '{to}' liegen {km} km auseinander",
+  'transferRule.midTripFrom':
+    "ein Umstieg mit Sitzenbleiben verlässt {tripField} '{trip}' an der letzten Haltestelle, nicht an {stopField} '{stop}'",
+  'transferRule.midTripTo':
+    "ein Umstieg mit Sitzenbleiben steigt in {tripField} '{trip}' an der ersten Haltestelle ein, nicht an {stopField} '{stop}'",
+  'transferRule.inSeatRouteType':
+    "from_route_id '{fromRoute}' hat route_type={fromType}, to_route_id '{toRoute}' hat route_type={toType}",
+  'transferRule.walkingSpeed':
+    'min_transfer_time={time} s ist zu kurz, um {distance} m mit {speed} m/s zu gehen',
+  'calendarRule.noActiveDay': 'monday bis sunday sind alle 0',
+  'calendarRule.expired': 'der Dienst fährt zuletzt am {date}, vor heute',
+  'calendarRule.feedExpiration':
+    'feed_end_date {date} liegt innerhalb von {days} Tagen; veröffentlichen Sie einen Feed, der mindestens bis {suggested} gilt',
+  'calendarRule.futureFeed':
+    'feed_start_date {date} liegt nach heute ({today})',
+  'calendarRule.futureCalendar':
+    'vor {date} fährt kein Dienst, das ist nach heute ({today})',
+  'calendarRule.gap': 'keiner zwischen {from} und {to} ({days} Tage)',
+  'calendarRule.bigGap': 'der Dienst pausiert: {gaps}',
+  'calendarRule.extendsFar':
+    'der Dienst fährt bis {date}, mehr als {days} Tage ab heute',
+  'calendarRule.feedBeyondWindow':
+    'feed_info gilt von {feedStart} bis {feedEnd}, die Dienste fahren aber von {start} bis {end}, mehr als {days} Tage Abstand',
 };

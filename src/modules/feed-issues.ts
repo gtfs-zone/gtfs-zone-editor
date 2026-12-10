@@ -546,6 +546,67 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   transfer_with_invalid_trip_and_stop: {
     label: rowsLabel(t('issues.transferTripAndStop')),
   },
+  same_name_and_description_for_stop: {
+    label: rowsLabel(t('issues.sameNameAndDescription')),
+  },
+  child_stop_too_far_from_parent_station: {
+    label: rowsLabel(t('issues.childStopTooFar')),
+  },
+  irrelevant_max_slope_set_for_pathway_mode: {
+    label: rowsLabel(t('issues.irrelevantMaxSlope')),
+  },
+  pathway_loop: { label: rowsLabel(t('issues.pathwayLoop')) },
+  pathway_dangling_generic_node: {
+    label: rowsLabel(t('issues.pathwayDanglingNode')),
+  },
+  transfer_distance_too_large: {
+    label: rowsLabel(t('issues.transferTooFar')),
+  },
+  transfer_with_suspicious_mid_trip_in_seat: {
+    label: rowsLabel(t('issues.transferMidTripInSeat')),
+  },
+  inconsistent_route_type_for_in_seat_transfer: {
+    label: rowsLabel(t('issues.transferInSeatRouteType')),
+  },
+  platform_without_parent_station: {
+    label: rowsLabel(t('issues.platformWithoutParent')),
+  },
+  parent_station_missing_timezone: {
+    label: rowsLabel(t('issues.parentMissingTimezone')),
+  },
+  child_stop_far_from_parent_station: {
+    label: rowsLabel(t('issues.childStopFar')),
+  },
+  stop_without_zone_id: { label: rowsLabel(t('issues.stopWithoutZone')) },
+  transfer_distance_above_2_km: {
+    label: rowsLabel(t('issues.transferAbove2Km')),
+  },
+  transfer_walking_speed_too_fast: {
+    label: rowsLabel(t('issues.transferWalkingSpeed')),
+  },
+  service_has_no_active_day_of_the_week: {
+    label: rowsLabel(t('issues.noActiveDay')),
+    wholeRow: true,
+  },
+  expired_calendar: { label: rowsLabel(t('issues.expiredCalendar')) },
+  feed_expiration_date7_days: {
+    label: rowsLabel(t('issues.feedExpiration7')),
+  },
+  feed_expiration_date30_days: {
+    label: rowsLabel(t('issues.feedExpiration30')),
+  },
+  future_feed: { label: rowsLabel(t('issues.futureFeed')) },
+  future_calendar: { label: rowsLabel(t('issues.futureCalendar')) },
+  big_gap_in_service: {
+    label: rowsLabel(t('issues.bigGapInService')),
+    wholeRow: true,
+  },
+  service_extends_far_in_the_future: {
+    label: rowsLabel(t('issues.serviceExtendsFar')),
+  },
+  feed_valid_beyond_total_service_window: {
+    label: rowsLabel(t('issues.feedBeyondWindow')),
+  },
   missing_required_element: missingNamedKind('id'),
   missing_required_file: { label: rowsLabel(t('issues.missingRequiredFile')) },
   missing_calendar_and_calendar_date_files: {

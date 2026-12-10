@@ -7,19 +7,24 @@
  * Pathway rules: exit gates run one way, a pathway ends at a platform,
  * entrance, node or boarding area that is not reached from the street, and
  * every location of a station with pathways connects to an entrance and an
- * exit, reported under the validator notice for each rule. Cases follow the
- * validator's own tests (BidirectionalExitGateValidatorTest,
- * PathwayEndpointTypeValidatorTest, PathwayStopAccessValidatorTest,
- * PathwayReachableLocationValidatorTest). docs/validation-coverage.md maps
- * each notice.
+ * exit; max_slope only on walkways and moving sidewalks, no loops and no
+ * dangling generic nodes, reported under the validator notice for each
+ * rule. Cases follow the validator's own tests
+ * (BidirectionalExitGateValidatorTest, PathwayEndpointTypeValidatorTest,
+ * PathwayStopAccessValidatorTest, PathwayReachableLocationValidatorTest,
+ * PathwayModeFieldsValidatorTest, PathwayLoopValidatorTest,
+ * PathwayDanglingGenericNodeValidatorTest). docs/validation-coverage.md
+ * maps each notice.
  * https://gtfs.org/documentation/schedule/reference/#pathwaystxt
  */
 
 import { describe, expect, it } from 'vitest';
 import {
   bidirectionalExitGateProblem,
+  danglingGenericNodes,
   pathwayEndpointProblems,
   pathwayStops,
+  pathwayWarnings,
   unreachableLocations,
 } from '../src/utils/pathway-rules';
 
@@ -168,5 +173,68 @@ describe('unreachableLocations', () => {
   it('skips stations without pathways', () => {
     const stops = [location(10, '1'), location(11, '0', 10)];
     expect(unreachable(stops, [])).toEqual([]);
+  });
+});
+
+// Cases from PathwayModeFieldsValidatorTest, PathwayLoopValidatorTest and
+// PathwayDanglingGenericNodeValidatorTest.
+
+describe('pathwayWarnings', () => {
+  const codes = (row: Row) => pathwayWarnings(row).map((p) => p.code);
+
+  it('reports a non-zero max_slope outside walkways and moving sidewalks', () => {
+    expect(
+      codes({ ...pathway(1, 2), pathway_mode: '2', max_slope: '0.1' })
+    ).toEqual(['irrelevant_max_slope_set_for_pathway_mode']);
+  });
+
+  it('accepts max_slope on a walkway or moving sidewalk, a zero, or an unknown mode', () => {
+    expect(
+      codes({ ...pathway(1, 2), pathway_mode: '1', max_slope: '0.1' })
+    ).toEqual([]);
+    expect(
+      codes({ ...pathway(1, 2), pathway_mode: '3', max_slope: '-0.1' })
+    ).toEqual([]);
+    expect(
+      codes({ ...pathway(1, 2), pathway_mode: '4', max_slope: '0' })
+    ).toEqual([]);
+    expect(
+      codes({ ...pathway(1, 2), pathway_mode: '9', max_slope: '0.1' })
+    ).toEqual([]);
+  });
+
+  it('reports a pathway from a location to itself', () => {
+    expect(codes(pathway(1, 1))).toEqual(['pathway_loop']);
+    expect(codes(pathway(1, 2))).toEqual([]);
+    expect(codes({ pathway_id: 'p', pathway_mode: '1' })).toEqual([]);
+  });
+});
+
+describe('danglingGenericNodes', () => {
+  const stops = [
+    location(10, '1'),
+    location(11, '0', 10),
+    location(12, '3', 10),
+    location(13, '2', 10),
+  ];
+  const dangling = (pathways: Row[], rows = stops) =>
+    danglingGenericNodes(rows, pathways).map((n) => n.stopId);
+
+  it('reports a generic node with one neighbour', () => {
+    expect(dangling([pathway(11, 13), pathway(11, 12)])).toEqual(['stop12']);
+    expect(
+      dangling([pathway(11, 13), pathway(11, 12), pathway(12, 11)])
+    ).toEqual(['stop12']);
+  });
+
+  it('accepts an isolated or pass-through node, and dangling platforms', () => {
+    expect(dangling([pathway(11, 13)])).toEqual([]);
+    expect(dangling([pathway(11, 12), pathway(12, 13)])).toEqual([]);
+    expect(
+      dangling(
+        [pathway(11, 12)],
+        [location(10, '1'), location(11, '0', 10), location(12, '2', 10)]
+      )
+    ).toEqual([]);
   });
 });

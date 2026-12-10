@@ -203,4 +203,44 @@ export const validation = {
   'fieldRule.moreThanOne': '{file} allows one row, but has {count}',
   'fieldRule.unknownColumn':
     '{file} has a {field} column the GTFS reference does not define',
+  'stopRule.sameNameAndDescription':
+    "stop_desc '{desc}' repeats stop_name; describe the location instead",
+  'stopRule.childTooFar':
+    "this stop is {distance} m from its parent_station '{parent}', more than {limit} m",
+  'stopRule.platformWithoutParent':
+    "this platform (platform_code '{code}') has no parent_station",
+  'stopRule.parentMissingTimezone':
+    "stop_timezone '{timezone}' is ignored: parent_station '{parent}' has no stop_timezone, and a location takes its parent's",
+  'stopRule.childFar':
+    "this stop is {distance} m from its parent_station '{parent}', more than {limit} m",
+  'stopRule.withoutZone':
+    'zone_id is empty, but a route that fare_rules prices by zone stops here',
+  'pathwayRule.irrelevantMaxSlope':
+    'max_slope={slope} applies only to walkways (1) and moving sidewalks (3), not to pathway_mode={mode}',
+  'pathwayRule.loop': "from_stop_id and to_stop_id are both '{stop}'",
+  'pathwayRule.danglingNode':
+    "this generic node's pathways lead to one location only, '{stop}'",
+  'transferRule.distance':
+    "from_stop_id '{from}' and to_stop_id '{to}' are {km} km apart",
+  'transferRule.midTripFrom':
+    "an in-seat transfer leaves {tripField} '{trip}' at its last stop, not at {stopField} '{stop}'",
+  'transferRule.midTripTo':
+    "an in-seat transfer joins {tripField} '{trip}' at its first stop, not at {stopField} '{stop}'",
+  'transferRule.inSeatRouteType':
+    "from_route_id '{fromRoute}' has route_type={fromType}, to_route_id '{toRoute}' has route_type={toType}",
+  'transferRule.walkingSpeed':
+    'min_transfer_time={time} s is too short to walk {distance} m at {speed} m/s',
+  'calendarRule.noActiveDay': 'monday to sunday are all 0',
+  'calendarRule.expired': 'the service last runs on {date}, before today',
+  'calendarRule.feedExpiration':
+    'feed_end_date {date} is within {days} days; publish a feed valid until at least {suggested}',
+  'calendarRule.futureFeed': 'feed_start_date {date} is after today ({today})',
+  'calendarRule.futureCalendar':
+    'no service runs before {date}, after today ({today})',
+  'calendarRule.gap': 'none between {from} and {to} ({days} days)',
+  'calendarRule.bigGap': 'the service pauses: {gaps}',
+  'calendarRule.extendsFar':
+    'the service runs until {date}, more than {days} days from today',
+  'calendarRule.feedBeyondWindow':
+    'feed_info covers {feedStart} to {feedEnd}, but services run {start} to {end}, more than {days} days apart',
 } as const;

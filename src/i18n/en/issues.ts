@@ -115,6 +115,36 @@ export const issues = {
     'that name an entrance, generic node or boarding area',
   'issues.transferTripAndRoute': 'whose trip is not on the named route',
   'issues.transferTripAndStop': 'whose trip does not stop at the named stop',
+  'issues.sameNameAndDescription': 'whose stop_desc repeats stop_name',
+  'issues.childStopTooFar': 'more than 10 km from their parent station',
+  'issues.irrelevantMaxSlope':
+    'with max_slope on a pathway_mode other than walkway or moving sidewalk',
+  'issues.pathwayLoop': 'that start and end at the same location',
+  'issues.pathwayDanglingNode':
+    'that are generic nodes connected to one location only',
+  'issues.transferTooFar': 'between stops more than 10 km apart',
+  'issues.transferMidTripInSeat': 'that stay aboard mid-trip',
+  'issues.transferInSeatRouteType':
+    'that stay aboard between routes of different route_type',
+  'issues.platformWithoutParent': 'with a platform_code but no parent_station',
+  'issues.parentMissingTimezone':
+    'whose stop_timezone is ignored: the parent station has none',
+  'issues.childStopFar': '1 to 10 km from their parent station',
+  'issues.stopWithoutZone': 'without zone_id on a route with zone fares',
+  'issues.transferAbove2Km': 'between stops 2 to 10 km apart',
+  'issues.transferWalkingSpeed':
+    'whose min_transfer_time needs a walk faster than 2 m/s',
+  'issues.noActiveDay': 'whose service runs on no day of the week',
+  'issues.expiredCalendar': 'whose service has ended',
+  'issues.feedExpiration7': 'whose feed_end_date is within 7 days',
+  'issues.feedExpiration30': 'whose feed_end_date is within 30 days',
+  'issues.futureFeed': 'whose feed_start_date is after today',
+  'issues.futureCalendar':
+    'of the first service, when every service starts after today',
+  'issues.bigGapInService': 'whose service pauses for more than 13 days',
+  'issues.serviceExtendsFar': 'whose service runs more than two years ahead',
+  'issues.feedBeyondWindow':
+    'whose feed dates reach more than 14 days past the services',
   'issues.duplicateGeographyId':
     'whose location_group_id is already a stop or zone id',
   'issues.outOfRange': 'with a number out of range',

@@ -214,4 +214,46 @@ export const validation: Translation<typeof en> = {
   'fieldRule.moreThanOne': "{file} n'admet qu'une ligne, mais en a {count}",
   'fieldRule.unknownColumn':
     '{file} a une colonne {field} que la référence GTFS ne définit pas',
+  'stopRule.sameNameAndDescription':
+    "stop_desc '{desc}' répète stop_name ; décrivez plutôt le lieu",
+  'stopRule.childTooFar':
+    "cet arrêt est à {distance} m de sa parent_station '{parent}', plus de {limit} m",
+  'stopRule.platformWithoutParent':
+    "ce quai (platform_code '{code}') n'a pas de parent_station",
+  'stopRule.parentMissingTimezone':
+    "stop_timezone '{timezone}' est ignoré : la parent_station '{parent}' n'a pas de stop_timezone, et un lieu prend celui de son parent",
+  'stopRule.childFar':
+    "cet arrêt est à {distance} m de sa parent_station '{parent}', plus de {limit} m",
+  'stopRule.withoutZone':
+    'zone_id est vide, mais une ligne que fare_rules tarife par zones dessert cet arrêt',
+  'pathwayRule.irrelevantMaxSlope':
+    "max_slope={slope} ne s'applique qu'aux couloirs (1) et trottoirs roulants (3), pas à pathway_mode={mode}",
+  'pathwayRule.loop': "from_stop_id et to_stop_id valent tous deux '{stop}'",
+  'pathwayRule.danglingNode':
+    "les pathways de ce nœud générique ne mènent qu'à un seul lieu, '{stop}'",
+  'transferRule.distance':
+    "from_stop_id '{from}' et to_stop_id '{to}' sont à {km} km l'un de l'autre",
+  'transferRule.midTripFrom':
+    "une correspondance à bord quitte {tripField} '{trip}' à son dernier arrêt, pas à {stopField} '{stop}'",
+  'transferRule.midTripTo':
+    "une correspondance à bord rejoint {tripField} '{trip}' à son premier arrêt, pas à {stopField} '{stop}'",
+  'transferRule.inSeatRouteType':
+    "from_route_id '{fromRoute}' a route_type={fromType}, to_route_id '{toRoute}' a route_type={toType}",
+  'transferRule.walkingSpeed':
+    'min_transfer_time={time} s est trop court pour marcher {distance} m à {speed} m/s',
+  'calendarRule.noActiveDay': 'monday à sunday valent tous 0',
+  'calendarRule.expired':
+    "le service circule pour la dernière fois le {date}, avant aujourd'hui",
+  'calendarRule.feedExpiration':
+    "feed_end_date {date} tombe dans les {days} jours ; publiez un flux valide jusqu'au {suggested} au moins",
+  'calendarRule.futureFeed':
+    "feed_start_date {date} est après aujourd'hui ({today})",
+  'calendarRule.futureCalendar':
+    "aucun service ne circule avant le {date}, après aujourd'hui ({today})",
+  'calendarRule.gap': 'aucun entre le {from} et le {to} ({days} jours)',
+  'calendarRule.bigGap': "le service s'interrompt : {gaps}",
+  'calendarRule.extendsFar':
+    "le service circule jusqu'au {date}, à plus de {days} jours d'ici",
+  'calendarRule.feedBeyondWindow':
+    "feed_info couvre du {feedStart} au {feedEnd}, mais les services circulent du {start} au {end}, plus de {days} jours d'écart",
 };

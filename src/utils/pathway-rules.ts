@@ -253,3 +253,96 @@ export function unreachableProblem(u: Unreachable): RuleProblem {
     message: t(key),
   };
 }
+
+// Ported from PathwayModeFieldsValidator, PathwayLoopValidator and
+// PathwayDanglingGenericNodeValidator.
+
+const PATHWAY_MODES = new Set(['1', '2', '3', '4', '5', '6', '7']);
+
+/**
+ * Warnings on one pathway: a non-zero max_slope on a mode other than a
+ * walkway (1) or moving sidewalk (3), and a pathway from a location to
+ * itself. An unknown mode or a max_slope that is not a number is the format
+ * checks' to report.
+ */
+export function pathwayWarnings(pathway: Row): RuleProblem[] {
+  const out: RuleProblem[] = [];
+  const mode = cell(pathway, 'pathway_mode');
+  const slopeText = cell(pathway, 'max_slope');
+  const slope = Number(slopeText);
+  if (
+    PATHWAY_MODES.has(mode) &&
+    mode !== '1' &&
+    mode !== '3' &&
+    slopeText !== '' &&
+    Number.isFinite(slope) &&
+    slope !== 0
+  ) {
+    out.push({
+      code: 'irrelevant_max_slope_set_for_pathway_mode',
+      field: 'max_slope',
+      message: t('pathwayRule.irrelevantMaxSlope', { slope: slopeText, mode }),
+    });
+  }
+  const from = cell(pathway, 'from_stop_id');
+  if (from !== '' && from === cell(pathway, 'to_stop_id')) {
+    out.push({
+      code: 'pathway_loop',
+      field: 'to_stop_id',
+      message: t('pathwayRule.loop', { stop: from }),
+    });
+  }
+  return out;
+}
+
+/** A generic node and the one location its pathways lead to. */
+export interface DanglingNode {
+  stopId: string;
+  neighbour: string;
+}
+
+/**
+ * Generic nodes (location_type=3) whose pathways, either way, connect to a
+ * single other location.
+ *
+ * @param stopRows - stops.txt rows, in file order
+ * @param pathways - pathways.txt rows
+ */
+export function danglingGenericNodes(
+  stopRows: Row[],
+  pathways: Row[]
+): DanglingNode[] {
+  const neighbours = new Map<string, Set<string>>();
+  const link = (id: string, other: string) => {
+    const set = neighbours.get(id);
+    if (set) {
+      set.add(other);
+    } else {
+      neighbours.set(id, new Set([other]));
+    }
+  };
+  for (const pathway of pathways) {
+    const from = cell(pathway, 'from_stop_id');
+    const to = cell(pathway, 'to_stop_id');
+    link(from, to);
+    link(to, from);
+  }
+  const out: DanglingNode[] = [];
+  for (const stop of stopRows) {
+    const stopId = cell(stop, 'stop_id');
+    const set = neighbours.get(stopId);
+    if (locationTypeOf(stop) === '3' && set?.size === 1) {
+      out.push({ stopId, neighbour: [...set][0] });
+    }
+  }
+  return out;
+}
+
+/** The message for one dangling generic node. */
+export function danglingNodeProblem(node: DanglingNode): RuleProblem {
+  return {
+    code: 'pathway_dangling_generic_node',
+    field: 'stop_id',
+    message: t('pathwayRule.danglingNode', { stop: node.neighbour }),
+  };
+}

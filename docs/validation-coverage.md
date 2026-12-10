@@ -153,25 +153,25 @@ Open work (partly or not covered) by severity and cost:
 | Notice | Severity | Ours | Status | Cost | Notes |
 | --- | --- | --- | --- | --- | --- |
 | [`missing_stop_name`](https://gtfs-validator.mobilitydata.org/rules.html#missing_stop_name-rule) | error | `missing_stop_name` | covered | cheap | |
-| [`same_name_and_description_for_stop`](https://gtfs-validator.mobilitydata.org/rules.html#same_name_and_description_for_stop-rule) | warning |  | not covered | cheap |  |
+| [`same_name_and_description_for_stop`](https://gtfs-validator.mobilitydata.org/rules.html#same_name_and_description_for_stop-rule) | warning | `same_name_and_description_for_stop` | covered | cheap |  |
 | [`stop_without_location`](https://gtfs-validator.mobilitydata.org/rules.html#stop_without_location-rule) | error | `stop_without_location`, `missing_coords_inherited` | partly | cheap | ours accepts coordinates inherited from a parent station (as a warning); the spec does not |
 | [`location_without_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#location_without_parent_station-rule) | error | `location_without_parent_station` | covered | cheap |  |
-| [`platform_without_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#platform_without_parent_station-rule) | info |  | not covered | cheap |  |
+| [`platform_without_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#platform_without_parent_station-rule) | info | `platform_without_parent_station` | covered | cheap |  |
 | [`station_with_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#station_with_parent_station-rule) | error | `station_with_parent_station` | covered | cheap |  |
 | [`wrong_parent_location_type`](https://gtfs-validator.mobilitydata.org/rules.html#wrong_parent_location_type-rule) | error | `wrong_parent_location_type` | covered | cheap |  |
-| [`parent_station_missing_timezone`](https://gtfs-validator.mobilitydata.org/rules.html#parent_station_missing_timezone-rule) | info |  | not covered | cheap |  |
+| [`parent_station_missing_timezone`](https://gtfs-validator.mobilitydata.org/rules.html#parent_station_missing_timezone-rule) | info | `parent_station_missing_timezone` | covered | cheap |  |
 | [`missing_level_id`](https://gtfs-validator.mobilitydata.org/rules.html#missing_level_id-rule) | error | `missing_level_id` | covered | cheap |  |
 | [`stop_access_specified_for_incorrect_location`](https://gtfs-validator.mobilitydata.org/rules.html#stop_access_specified_for_incorrect_location-rule) | error | `stop_access_specified_for_incorrect_location` | covered | cheap |  |
 | [`stop_access_specified_for_stop_with_no_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#stop_access_specified_for_stop_with_no_parent_station-rule) | error | `stop_access_specified_for_stop_with_no_parent_station` | covered | cheap |  |
-| [`child_stop_far_from_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#child_stop_far_from_parent_station-rule) | info |  | not covered | cheap |  |
-| [`child_stop_too_far_from_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#child_stop_too_far_from_parent_station-rule) | warning |  | not covered | cheap |  |
+| [`child_stop_far_from_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#child_stop_far_from_parent_station-rule) | info | `child_stop_far_from_parent_station` | covered | cheap |  |
+| [`child_stop_too_far_from_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#child_stop_too_far_from_parent_station-rule) | warning | `child_stop_too_far_from_parent_station` | covered | cheap |  |
 | [`stops_too_close`](https://gtfs-validator.mobilitydata.org/rules.html#stops_too_close-rule) | warning |  | not covered | heavy | pairwise distance over all stops; needs a spatial index |
 | [`stations_too_close`](https://gtfs-validator.mobilitydata.org/rules.html#stations_too_close-rule) | warning |  | not covered | heavy | pairwise distance over all stations |
 | [`stop_too_close_to_non_parent_station`](https://gtfs-validator.mobilitydata.org/rules.html#stop_too_close_to_non_parent_station-rule) | warning |  | not covered | heavy | pairwise distance, stops against stations |
 | [`unused_station`](https://gtfs-validator.mobilitydata.org/rules.html#unused_station-rule) | warning | `unused_station` | covered | cheap | ours is an info with a delete fix |
 | [`stop_without_stop_time`](https://gtfs-validator.mobilitydata.org/rules.html#stop_without_stop_time-rule) | warning | `stop_without_stop_time` | partly | cheap | ours skips a stop any other file names (transfers, stop_areas, ...); theirs looks at stop_times only |
 | [`location_with_unexpected_stop_time`](https://gtfs-validator.mobilitydata.org/rules.html#location_with_unexpected_stop_time-rule) | error | `location_with_unexpected_stop_time` | covered | cheap | stop_times.stop_id pointing at a station, entrance, node or boarding area |
-| [`stop_without_zone_id`](https://gtfs-validator.mobilitydata.org/rules.html#stop_without_zone_id-rule) | info |  | not covered | cheap | fare_rules zone fares only |
+| [`stop_without_zone_id`](https://gtfs-validator.mobilitydata.org/rules.html#stop_without_zone_id-rule) | info | `stop_without_zone_id` | covered | cheap | fare_rules zone fares only |
 
 ### Trips and stop_times
 
@@ -217,40 +217,40 @@ Open work (partly or not covered) by severity and cost:
 | Notice | Severity | Ours | Status | Cost | Notes |
 | --- | --- | --- | --- | --- | --- |
 | [`missing_calendar_and_calendar_date_files`](https://gtfs-validator.mobilitydata.org/rules.html#missing_calendar_and_calendar_date_files-rule) | error | `missing_calendar_and_calendar_date_files` | covered | cheap |  |
-| [`service_has_no_active_day_of_the_week`](https://gtfs-validator.mobilitydata.org/rules.html#service_has_no_active_day_of_the_week-rule) | warning |  | not covered | cheap |  |
-| [`expired_calendar`](https://gtfs-validator.mobilitydata.org/rules.html#expired_calendar-rule) | warning |  | not covered | cheap | relative to today |
-| [`feed_expiration_date7_days`](https://gtfs-validator.mobilitydata.org/rules.html#feed_expiration_date7_days-rule) | warning |  | not covered | cheap | relative to today |
-| [`feed_expiration_date30_days`](https://gtfs-validator.mobilitydata.org/rules.html#feed_expiration_date30_days-rule) | warning |  | not covered | cheap | relative to today |
-| [`future_feed`](https://gtfs-validator.mobilitydata.org/rules.html#future_feed-rule) | info |  | not covered | cheap | relative to today |
-| [`future_calendar`](https://gtfs-validator.mobilitydata.org/rules.html#future_calendar-rule) | info |  | not covered | cheap | relative to today |
-| [`trip_coverage_not_active_for_next7_days`](https://gtfs-validator.mobilitydata.org/rules.html#trip_coverage_not_active_for_next7_days-rule) | warning |  | not covered | cheap | relative to today; trips per service date |
-| [`big_gap_in_service`](https://gtfs-validator.mobilitydata.org/rules.html#big_gap_in_service-rule) | info |  | not covered | cheap |  |
-| [`service_extends_far_in_the_future`](https://gtfs-validator.mobilitydata.org/rules.html#service_extends_far_in_the_future-rule) | info |  | not covered | cheap | relative to today |
+| [`service_has_no_active_day_of_the_week`](https://gtfs-validator.mobilitydata.org/rules.html#service_has_no_active_day_of_the_week-rule) | warning | `service_has_no_active_day_of_the_week` | covered | cheap |  |
+| [`expired_calendar`](https://gtfs-validator.mobilitydata.org/rules.html#expired_calendar-rule) | warning | `expired_calendar` | covered | cheap | relative to today |
+| [`feed_expiration_date7_days`](https://gtfs-validator.mobilitydata.org/rules.html#feed_expiration_date7_days-rule) | warning | `feed_expiration_date7_days` | covered | cheap | relative to today |
+| [`feed_expiration_date30_days`](https://gtfs-validator.mobilitydata.org/rules.html#feed_expiration_date30_days-rule) | warning | `feed_expiration_date30_days` | covered | cheap | relative to today |
+| [`future_feed`](https://gtfs-validator.mobilitydata.org/rules.html#future_feed-rule) | info | `future_feed` | covered | cheap | relative to today |
+| [`future_calendar`](https://gtfs-validator.mobilitydata.org/rules.html#future_calendar-rule) | info | `future_calendar` | covered | cheap | relative to today; reported on the first service's row |
+| [`trip_coverage_not_active_for_next7_days`](https://gtfs-validator.mobilitydata.org/rules.html#trip_coverage_not_active_for_next7_days-rule) | warning |  | not covered | cheap | relative to today; trips per service date; feed-wide, with no row to name |
+| [`big_gap_in_service`](https://gtfs-validator.mobilitydata.org/rules.html#big_gap_in_service-rule) | info | `big_gap_in_service` | covered | cheap | one instance per service, listing its gaps |
+| [`service_extends_far_in_the_future`](https://gtfs-validator.mobilitydata.org/rules.html#service_extends_far_in_the_future-rule) | info | `service_extends_far_in_the_future` | covered | cheap | relative to today |
 | [`service_window_outside_feed_period`](https://gtfs-validator.mobilitydata.org/rules.html#service_window_outside_feed_period-rule) | info | `service_window_outside_feed_period` | covered | cheap | ours has a fix that moves the feed_info date |
-| [`feed_valid_beyond_total_service_window`](https://gtfs-validator.mobilitydata.org/rules.html#feed_valid_beyond_total_service_window-rule) | info |  | not covered | cheap | the opposite of `service_window_outside_feed_period` |
+| [`feed_valid_beyond_total_service_window`](https://gtfs-validator.mobilitydata.org/rules.html#feed_valid_beyond_total_service_window-rule) | info | `feed_valid_beyond_total_service_window` | covered | cheap | the opposite of `service_window_outside_feed_period` |
 
 ### Frequencies and transfers
 
 | Notice | Severity | Ours | Status | Cost | Notes |
 | --- | --- | --- | --- | --- | --- |
 | [`overlapping_frequency`](https://gtfs-validator.mobilitydata.org/rules.html#overlapping_frequency-rule) | error | `overlapping_frequency` | covered | cheap |  |
-| [`transfer_distance_above_2_km`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_distance_above_2_km-rule) | info |  | not covered | cheap |  |
-| [`transfer_distance_too_large`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_distance_too_large-rule) | warning |  | not covered | cheap |  |
-| [`transfer_walking_speed_too_fast`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_walking_speed_too_fast-rule) | info |  | not covered | cheap |  |
+| [`transfer_distance_above_2_km`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_distance_above_2_km-rule) | info | `transfer_distance_above_2_km` | covered | cheap | a stop without coordinates (own or a parent's) is skipped; theirs measures from (0, 0) |
+| [`transfer_distance_too_large`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_distance_too_large-rule) | warning | `transfer_distance_too_large` | covered | cheap | a stop without coordinates (own or a parent's) is skipped; theirs measures from (0, 0) |
+| [`transfer_walking_speed_too_fast`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_walking_speed_too_fast-rule) | info | `transfer_walking_speed_too_fast` | covered | cheap |  |
 | [`transfer_with_invalid_stop_location_type`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_with_invalid_stop_location_type-rule) | error | `transfer_with_invalid_stop_location_type` | covered | cheap |  |
 | [`transfer_with_invalid_trip_and_route`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_with_invalid_trip_and_route-rule) | error | `transfer_with_invalid_trip_and_route` | covered | cheap |  |
 | [`transfer_with_invalid_trip_and_stop`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_with_invalid_trip_and_stop-rule) | error | `transfer_with_invalid_trip_and_stop` | covered | cheap | reads the stop list of each trip a transfer names |
-| [`transfer_with_suspicious_mid_trip_in_seat`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_with_suspicious_mid_trip_in_seat-rule) | warning |  | not covered | cheap |  |
-| [`inconsistent_route_type_for_in_seat_transfer`](https://gtfs-validator.mobilitydata.org/rules.html#inconsistent_route_type_for_in_seat_transfer-rule) | warning |  | not covered | cheap |  |
+| [`transfer_with_suspicious_mid_trip_in_seat`](https://gtfs-validator.mobilitydata.org/rules.html#transfer_with_suspicious_mid_trip_in_seat-rule) | warning | `transfer_with_suspicious_mid_trip_in_seat` | covered | cheap |  |
+| [`inconsistent_route_type_for_in_seat_transfer`](https://gtfs-validator.mobilitydata.org/rules.html#inconsistent_route_type_for_in_seat_transfer-rule) | warning | `inconsistent_route_type_for_in_seat_transfer` | covered | cheap |  |
 
 ### Pathways
 
 | Notice | Severity | Ours | Status | Cost | Notes |
 | --- | --- | --- | --- | --- | --- |
 | [`bidirectional_exit_gate`](https://gtfs-validator.mobilitydata.org/rules.html#bidirectional_exit_gate-rule) | error | `bidirectional_exit_gate` | covered | cheap |  |
-| [`irrelevant_max_slope_set_for_pathway_mode`](https://gtfs-validator.mobilitydata.org/rules.html#irrelevant_max_slope_set_for_pathway_mode-rule) | warning |  | not covered | cheap |  |
-| [`pathway_dangling_generic_node`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_dangling_generic_node-rule) | warning |  | not covered | cheap |  |
-| [`pathway_loop`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_loop-rule) | warning |  | not covered | cheap |  |
+| [`irrelevant_max_slope_set_for_pathway_mode`](https://gtfs-validator.mobilitydata.org/rules.html#irrelevant_max_slope_set_for_pathway_mode-rule) | warning | `irrelevant_max_slope_set_for_pathway_mode` | covered | cheap |  |
+| [`pathway_dangling_generic_node`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_dangling_generic_node-rule) | warning | `pathway_dangling_generic_node` | covered | cheap |  |
+| [`pathway_loop`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_loop-rule) | warning | `pathway_loop` | covered | cheap |  |
 | [`pathway_to_platform_with_boarding_areas`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_to_platform_with_boarding_areas-rule) | error | `pathway_to_platform_with_boarding_areas` | covered | cheap |  |
 | [`pathway_to_stop_with_access_outside_of_station_pathways`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_to_stop_with_access_outside_of_station_pathways-rule) | error | `pathway_to_stop_with_access_outside_of_station_pathways` | covered | cheap |  |
 | [`pathway_to_wrong_location_type`](https://gtfs-validator.mobilitydata.org/rules.html#pathway_to_wrong_location_type-rule) | error | `pathway_to_wrong_location_type` | covered | cheap |  |

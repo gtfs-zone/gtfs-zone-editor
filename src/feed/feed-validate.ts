@@ -91,8 +91,11 @@ import {
 } from '../utils/duplicate-sets';
 import {
   bidirectionalExitGateProblem,
+  danglingGenericNodes,
+  danglingNodeProblem,
   pathwayEndpointProblems,
   pathwayStops,
+  pathwayWarnings,
   unreachableLocations,
   unreachableProblem,
 } from '../utils/pathway-rules';
@@ -101,17 +104,36 @@ import {
   elevatorEndpoints,
   missingLevelProblem,
   stopHierarchyProblems,
+  stopInfos,
+  stopWarnings,
   unexpectedStopTimeProblem,
+  zoneFaredRoutes,
 } from '../utils/stop-rules';
 import {
   type TransferContext,
+  transferInfos,
   transferProblems,
   transferStops,
+  transferWarnings,
 } from '../utils/transfer-rules';
 import {
   type ServiceWindow,
   widenServiceWindow,
 } from '../utils/service-window';
+import {
+  bigGapProblem,
+  expiredProblem,
+  expiredServices,
+  extendsFarProblem,
+  feedBeyondWindowProblem,
+  feedExpirationProblem,
+  futureCalendarProblem,
+  futureFeedProblem,
+  noActiveDayProblem,
+  serviceRuns,
+  totalServiceWindow,
+} from '../utils/calendar-rules';
+import { todayGtfsDate } from '../utils/gtfs-date';
 import { buildStopCoordResolver, hasValidCoords } from '../utils/stop-coords';
 import { TimeFormatter } from '../utils/time-formatter';
 import {
@@ -887,6 +909,65 @@ function* stops(c: Sweep): Pass {
   }
 }
 
+/**
+ * Stop warnings and infos (`utils/stop-rules.ts`): descriptions, distance to
+ * the parent station, platforms without one, timezones and fare zones,
+ * reported on the stops row.
+ */
+function stopAdvice(c: Sweep): void {
+  const file = GTFS_TABLES.STOPS;
+  const rows = allRows(c.s, 'stops');
+  if (rows.length === 0) {
+    return;
+  }
+  const byId = new Map<string, Row>();
+  for (const row of rows) {
+    const id = (row.stop_id ?? '').trim();
+    if (id !== '' && !byId.has(id)) {
+      byId.set(id, row);
+    }
+  }
+  // Stops a trip of a zone-fared route calls at
+  const zoneFaredStops = new Set<string>();
+  const zoneRoutes = zoneFaredRoutes(allRows(c.s, 'fare_rules'));
+  if (zoneRoutes.size > 0 && c.s.hasTable('trips') && c.has('stop_times')) {
+    const tripRoutes = new Map<string, string>();
+    c.s.scan('trips', ['trip_id', 'route_id'], ([trip, route]) => {
+      tripRoutes.set(trip.trim(), route.trim());
+    });
+    c.s.forEachStopList((stops, tripIds) => {
+      if (tripIds.some((id) => zoneRoutes.has(tripRoutes.get(id) ?? ''))) {
+        for (const stop of stops) {
+          zoneFaredStops.add(stop.stop_id);
+        }
+      }
+    });
+  }
+  rows.forEach((stop, index) => {
+    const parent = byId.get((stop.parent_station ?? '').trim());
+    const report = (level: 'warning' | 'info', problem: RuleProblem) =>
+      c.push(
+        level,
+        `Row ${index + 1}: ${problem.message}`,
+        problem.code,
+        file,
+        index + 1,
+        {
+          file,
+          id: rowId('stops', stop),
+          field: problem.field,
+          value: stop[problem.field] ?? '',
+        }
+      );
+    for (const problem of stopWarnings(stop, parent)) {
+      report('warning', problem);
+    }
+    for (const problem of stopInfos(stop, parent, zoneFaredStops)) {
+      report('info', problem);
+    }
+  });
+}
+
 // ─── stop_times ──────────────────────────────────────────────────────────────
 
 /** An invalid or unclean time in the base patterns. */
@@ -1542,6 +1623,40 @@ function pathways(c: Sweep): void {
       }
     );
   }
+
+  // max_slope, loops and dangling generic nodes, as warnings
+  rows.forEach((row, index) => {
+    for (const problem of pathwayWarnings(row)) {
+      c.warning(
+        `Row ${index + 1}: ${problem.message}`,
+        problem.code,
+        file,
+        index + 1,
+        {
+          file,
+          id: rowId('pathways', row),
+          field: problem.field,
+          value: row[problem.field] ?? '',
+        }
+      );
+    }
+  });
+  for (const node of danglingGenericNodes(stopRows, rows)) {
+    const problem = danglingNodeProblem(node);
+    const rowNum = rowNumbers.get(node.stopId) ?? 0;
+    c.warning(
+      `Row ${rowNum}: ${problem.message}`,
+      problem.code,
+      GTFS_TABLES.STOPS,
+      rowNum,
+      {
+        file: GTFS_TABLES.STOPS,
+        id: rowId('stops', stopRows[rowNum - 1]),
+        field: problem.field,
+        value: node.stopId,
+      }
+    );
+  }
 }
 
 /**
@@ -1579,6 +1694,36 @@ function transfers(c: Sweep): void {
           value: row[problem.field] ?? '',
         }
       );
+    }
+  });
+
+  // Distances, walking speed and in-seat transfers, as warnings and infos
+  const routeTypes = new Map<string, string>();
+  if (c.s.hasTable('routes')) {
+    c.s.scan('routes', ['route_id', 'route_type'], ([route, type]) => {
+      routeTypes.set(route.trim(), type.trim());
+    });
+  }
+  rows.forEach((row, index) => {
+    const report = (level: 'warning' | 'info', problem: RuleProblem) =>
+      c.push(
+        level,
+        `Row ${index + 1}: ${problem.message}`,
+        problem.code,
+        file,
+        index + 1,
+        {
+          file,
+          id: rowId('transfers', row),
+          field: problem.field,
+          value: row[problem.field] ?? '',
+        }
+      );
+    for (const problem of transferWarnings(row, ctx, routeTypes)) {
+      report('warning', problem);
+    }
+    for (const problem of transferInfos(row, ctx.stops)) {
+      report('info', problem);
     }
   });
 }
@@ -2267,6 +2412,7 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['routes', routes],
   ['routeRules', routeRules],
   ['stops', stops],
+  ['stopAdvice', stopAdvice],
   ['stopTimes', stopTimes],
   ['shapes', shapes],
   ['networks', networks],
@@ -2288,6 +2434,7 @@ const PASSES: [string, (c: Sweep) => Pass | void][] = [
   ['unusedRows', unusedRows],
   ['redundantExceptions', redundantExceptions],
   ['feedInfoWindow', feedInfoWindow],
+  ['serviceDates', serviceDates],
   ['duplicateShapes', duplicateShapes],
   ['duplicateServices', duplicateServices],
   ['duplicateStops', duplicateStops],
@@ -2614,6 +2761,161 @@ function* feedInfoWindow(c: Sweep): Pass {
     (date) => date > window.start!
   );
   report('feed_end_date', endRow, window.end, (date) => date < window.end!);
+}
+
+/**
+ * When services run and how feed_info frames them
+ * (`utils/calendar-rules.ts`), relative to today's local date. Service
+ * problems are on the service's calendar row, or its first calendar_dates
+ * row when it has none; feed problems on the feed_info row.
+ */
+function* serviceDates(c: Sweep): Pass {
+  const today = todayGtfsDate();
+  const calFile = GTFS_TABLES.CALENDAR;
+  const datesFile = GTFS_TABLES.CALENDAR_DATES;
+  const calendarRows = allRows(c.s, 'calendar');
+  const dateRows: Row[] = [];
+  yield* eachRow(c.s, 'calendar_dates', (row) => {
+    dateRows.push(row);
+  });
+  const runs = serviceRuns(calendarRows, dateRows);
+
+  const calendarAt = new Map<string, number>();
+  calendarRows.forEach((row, index) => {
+    const id = (row.service_id ?? '').trim();
+    if (!calendarAt.has(id)) {
+      calendarAt.set(id, index);
+    }
+  });
+  const datesAt = new Map<string, number>();
+  dateRows.forEach((row, index) => {
+    const id = (row.service_id ?? '').trim();
+    if (!datesAt.has(id)) {
+      datesAt.set(id, index);
+    }
+  });
+  const report = (
+    level: 'warning' | 'info',
+    problem: RuleProblem,
+    file: string,
+    table: string,
+    row: Row,
+    index: number
+  ) =>
+    c.push(
+      level,
+      `Row ${index + 1}: ${problem.message}`,
+      problem.code,
+      file,
+      index + 1,
+      {
+        file,
+        id: rowId(table, row),
+        field: problem.field,
+        value: row[problem.field] ?? '',
+      }
+    );
+  // A service's own row: calendar.txt, else its first calendar_dates row
+  const reportService = (
+    level: 'warning' | 'info',
+    serviceId: string,
+    problem: (inCalendar: boolean) => RuleProblem | null
+  ) => {
+    const calIndex = calendarAt.get(serviceId);
+    const dateIndex = datesAt.get(serviceId);
+    if (calIndex !== undefined) {
+      const p = problem(true);
+      if (p) {
+        report(level, p, calFile, 'calendar', calendarRows[calIndex], calIndex);
+      }
+    } else if (dateIndex !== undefined) {
+      const p = problem(false);
+      if (p) {
+        report(
+          level,
+          p,
+          datesFile,
+          'calendar_dates',
+          dateRows[dateIndex],
+          dateIndex
+        );
+      }
+    }
+  };
+
+  // Warnings
+  calendarRows.forEach((row, index) => {
+    const problem = noActiveDayProblem(row);
+    if (problem) {
+      report('warning', problem, calFile, 'calendar', row, index);
+    }
+  });
+  for (const service of expiredServices(
+    runs,
+    new Set(calendarAt.keys()),
+    today
+  )) {
+    reportService('warning', service.serviceId, (inCalendar) =>
+      expiredProblem(service, inCalendar ? 'end_date' : 'date')
+    );
+  }
+  const feedInfos = allRows(c.s, 'feed_info');
+  feedInfos.forEach((row, index) => {
+    const problem = feedExpirationProblem(row, today);
+    if (problem) {
+      report(
+        'warning',
+        problem,
+        GTFS_TABLES.FEED_INFO,
+        'feed_info',
+        row,
+        index
+      );
+    }
+  });
+
+  // Infos
+  const future = futureFeedProblem(feedInfos, today);
+  if (future) {
+    report(
+      'info',
+      future.problem,
+      GTFS_TABLES.FEED_INFO,
+      'feed_info',
+      feedInfos[future.index],
+      future.index
+    );
+  }
+  const window = totalServiceWindow(runs, c.values('trips', 'service_id'));
+  if (window) {
+    reportService('info', window.firstService, (inCalendar) =>
+      futureCalendarProblem(window, inCalendar ? 'start_date' : 'date', today)
+    );
+  }
+  if (feedInfos.length > 0) {
+    const problem = feedBeyondWindowProblem(feedInfos[0], window);
+    if (problem) {
+      report(
+        'info',
+        problem,
+        GTFS_TABLES.FEED_INFO,
+        'feed_info',
+        feedInfos[0],
+        0
+      );
+    }
+  }
+  calendarRows.forEach((row, index) => {
+    const serviceRunsOf = runs.get((row.service_id ?? '').trim()) ?? [];
+    for (const problem of [
+      bigGapProblem(serviceRunsOf),
+      extendsFarProblem(serviceRunsOf, today),
+    ]) {
+      if (problem) {
+        report('info', problem, calFile, 'calendar', row, index);
+      }
+    }
+  });
 }
 
 /**

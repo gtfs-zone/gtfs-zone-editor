@@ -124,6 +124,38 @@ export const issues: Translation<typeof en> = {
     "qui nomment une entrée, un nœud générique ou une zone d'embarquement",
   'issues.transferTripAndRoute': "dont le trajet n'est pas sur la ligne nommée",
   'issues.transferTripAndStop': "dont le trajet ne dessert pas l'arrêt nommé",
+  'issues.sameNameAndDescription': 'dont stop_desc répète stop_name',
+  'issues.childStopTooFar': 'à plus de 10 km de leur station parente',
+  'issues.irrelevantMaxSlope':
+    'avec max_slope sur un pathway_mode autre que couloir ou trottoir roulant',
+  'issues.pathwayLoop': 'qui partent et arrivent au même lieu',
+  'issues.pathwayDanglingNode':
+    'qui sont des nœuds génériques reliés à un seul lieu',
+  'issues.transferTooFar': 'entre des arrêts distants de plus de 10 km',
+  'issues.transferMidTripInSeat': 'qui restent à bord en milieu de trajet',
+  'issues.transferInSeatRouteType':
+    'qui restent à bord entre des lignes de route_type différents',
+  'issues.platformWithoutParent':
+    'avec un platform_code mais sans parent_station',
+  'issues.parentMissingTimezone':
+    "dont stop_timezone est ignoré : la station parente n'en a pas",
+  'issues.childStopFar': 'à 1 à 10 km de leur station parente',
+  'issues.stopWithoutZone': 'sans zone_id sur une ligne tarifée par zones',
+  'issues.transferAbove2Km': 'entre des arrêts distants de 2 à 10 km',
+  'issues.transferWalkingSpeed':
+    'dont min_transfer_time impose de marcher à plus de 2 m/s',
+  'issues.noActiveDay': 'dont le service ne circule aucun jour de la semaine',
+  'issues.expiredCalendar': 'dont le service est terminé',
+  'issues.feedExpiration7': 'dont feed_end_date tombe dans les 7 jours',
+  'issues.feedExpiration30': 'dont feed_end_date tombe dans les 30 jours',
+  'issues.futureFeed': "dont feed_start_date est après aujourd'hui",
+  'issues.futureCalendar':
+    "du premier service, quand tous les services commencent après aujourd'hui",
+  'issues.bigGapInService': "dont le service s'interrompt plus de 13 jours",
+  'issues.serviceExtendsFar':
+    "dont le service circule à plus de deux ans d'ici",
+  'issues.feedBeyondWindow':
+    'dont les dates du flux dépassent les services de plus de 14 jours',
   'issues.duplicateGeographyId':
     "dont le location_group_id est déjà l'id d'un arrêt ou d'une zone",
   'issues.outOfRange': 'avec un nombre hors limites',

@@ -126,6 +126,40 @@ export const issues: Translation<typeof en> = {
     'deren Fahrt nicht auf der genannten Linie liegt',
   'issues.transferTripAndStop':
     'deren Fahrt nicht an der genannten Haltestelle hält',
+  'issues.sameNameAndDescription': 'deren stop_desc den stop_name wiederholt',
+  'issues.childStopTooFar': 'mehr als 10 km von ihrer Elternstation entfernt',
+  'issues.irrelevantMaxSlope':
+    'mit max_slope bei einem pathway_mode außer Gehweg oder Fahrsteig',
+  'issues.pathwayLoop': 'die am selben Ort beginnen und enden',
+  'issues.pathwayDanglingNode':
+    'die generische Knoten sind und nur mit einem Ort verbunden',
+  'issues.transferTooFar':
+    'zwischen Haltestellen, die mehr als 10 km auseinanderliegen',
+  'issues.transferMidTripInSeat':
+    'bei denen man mitten in der Fahrt sitzen bleibt',
+  'issues.transferInSeatRouteType':
+    'bei denen man zwischen Linien mit verschiedenem route_type sitzen bleibt',
+  'issues.platformWithoutParent': 'mit platform_code, aber ohne parent_station',
+  'issues.parentMissingTimezone':
+    'deren stop_timezone ignoriert wird: die Elternstation hat keine',
+  'issues.childStopFar': '1 bis 10 km von ihrer Elternstation entfernt',
+  'issues.stopWithoutZone': 'ohne zone_id an einer Linie mit Zonentarifen',
+  'issues.transferAbove2Km':
+    'zwischen Haltestellen, die 2 bis 10 km auseinanderliegen',
+  'issues.transferWalkingSpeed':
+    'deren min_transfer_time einen Fußweg schneller als 2 m/s verlangt',
+  'issues.noActiveDay': 'deren Dienst an keinem Wochentag fährt',
+  'issues.expiredCalendar': 'deren Dienst abgelaufen ist',
+  'issues.feedExpiration7': 'deren feed_end_date innerhalb von 7 Tagen liegt',
+  'issues.feedExpiration30': 'deren feed_end_date innerhalb von 30 Tagen liegt',
+  'issues.futureFeed': 'deren feed_start_date nach heute liegt',
+  'issues.futureCalendar':
+    'des ersten Dienstes, wenn alle Dienste nach heute beginnen',
+  'issues.bigGapInService': 'deren Dienst mehr als 13 Tage pausiert',
+  'issues.serviceExtendsFar':
+    'deren Dienst mehr als zwei Jahre im Voraus fährt',
+  'issues.feedBeyondWindow':
+    'deren Feed-Daten mehr als 14 Tage über die Dienste hinausreichen',
   'issues.duplicateGeographyId':
     'deren location_group_id schon die ID einer Haltestelle oder Zone ist',
   'issues.outOfRange': 'mit einer Zahl außerhalb des Bereichs',
