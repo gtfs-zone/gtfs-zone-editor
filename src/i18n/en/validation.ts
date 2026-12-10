@@ -1,5 +1,27 @@
 /** Validation messages, in English. */
 export const validation = {
+  'deepRule.stopsTooClose':
+    "stop '{stop}' is {distance} m from stop '{other}', less than 2 m",
+  'deepRule.stationsTooClose':
+    "station '{stop}' is {distance} m from station '{other}', less than 2 m",
+  'deepRule.stopTooCloseToStation':
+    "stop '{stop}' is {distance} m from station '{station}', which is not its parent_station",
+  'deepRule.duplicateTrips':
+    "trip '{trip}' has the same service_id, stops and times as trip '{other}'",
+  'deepRule.blockOverlap':
+    "trip '{trip}' overlaps trip '{other}' of block_id '{block}' on {date}",
+  'deepRule.fastTravel':
+    "{speed} km/h over {distance} km from stop '{from}' to stop '{to}' on trip '{trip}'",
+  'deepRule.fastTravelFar':
+    "{speed} km/h over {distance} km from stop '{from}' to the far stop '{to}' on trip '{trip}'",
+  'deepRule.stopTooFarFromShape':
+    "stop '{stop}' is {distance} m from shape '{shape}' of trip '{trip}', closest at {match}",
+  'deepRule.stopTooFarFromShapeUserDistance':
+    "stop '{stop}' is {distance} m from shape '{shape}' of trip '{trip}' at its shape_dist_traveled ({match})",
+  'deepRule.stopTooManyMatches':
+    "stop '{stop}' matches shape '{shape}' of trip '{trip}' in {count} places, closest at {match}",
+  'deepRule.stopsOutOfOrder':
+    "stop '{stop}' matches shape '{shape}' of trip '{trip}' at {match}, before the stop before it, '{prev}'",
   'rule.bothOrNeither': '{a} and {b} must both be set, or both left empty',
   'rule.requiredWhen': '{field} is required when {condition}',
   'rule.forbiddenWhen': '{field} is forbidden when {condition}',

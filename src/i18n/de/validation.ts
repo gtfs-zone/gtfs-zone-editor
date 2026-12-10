@@ -3,6 +3,28 @@ import type { validation as en } from '../en/validation';
 
 /** Validation messages, in German. */
 export const validation: Translation<typeof en> = {
+  'deepRule.stopsTooClose':
+    "Haltestelle '{stop}' ist {distance} m von Haltestelle '{other}' entfernt, weniger als 2 m",
+  'deepRule.stationsTooClose':
+    "Station '{stop}' ist {distance} m von Station '{other}' entfernt, weniger als 2 m",
+  'deepRule.stopTooCloseToStation':
+    "Haltestelle '{stop}' ist {distance} m von Station '{station}' entfernt, die nicht ihre parent_station ist",
+  'deepRule.duplicateTrips':
+    "Fahrt '{trip}' hat dieselbe service_id, dieselben Haltestellen und Zeiten wie Fahrt '{other}'",
+  'deepRule.blockOverlap':
+    "Fahrt '{trip}' überschneidet sich am {date} mit Fahrt '{other}' der block_id '{block}'",
+  'deepRule.fastTravel':
+    "{speed} km/h über {distance} km von Haltestelle '{from}' zu Haltestelle '{to}' auf Fahrt '{trip}'",
+  'deepRule.fastTravelFar':
+    "{speed} km/h über {distance} km von Haltestelle '{from}' zur fernen Haltestelle '{to}' auf Fahrt '{trip}'",
+  'deepRule.stopTooFarFromShape':
+    "Haltestelle '{stop}' ist {distance} m vom Linienverlauf '{shape}' der Fahrt '{trip}' entfernt, am nächsten bei {match}",
+  'deepRule.stopTooFarFromShapeUserDistance':
+    "Haltestelle '{stop}' ist {distance} m vom Linienverlauf '{shape}' der Fahrt '{trip}' an ihrer shape_dist_traveled entfernt ({match})",
+  'deepRule.stopTooManyMatches':
+    "Haltestelle '{stop}' passt an {count} Stellen auf den Linienverlauf '{shape}' der Fahrt '{trip}', am nächsten bei {match}",
+  'deepRule.stopsOutOfOrder':
+    "Haltestelle '{stop}' passt bei {match} auf den Linienverlauf '{shape}' der Fahrt '{trip}', vor der vorigen Haltestelle '{prev}'",
   'rule.bothOrNeither':
     '{a} und {b} müssen beide gesetzt oder beide leer gelassen werden',
   'rule.requiredWhen': '{field} ist erforderlich, wenn {condition}',

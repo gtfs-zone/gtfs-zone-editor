@@ -306,6 +306,40 @@ export const issues: Translation<typeof en> = {
     "La copie de {file} est fusionnée dans la ligne qu'elle duplique, et les lignes qui la nomment pointent vers cette ligne. Une seule annulation suffit pour revenir en arrière.",
   'issues.mergeConfirm_other':
     "Chacune des {count} copies de {file} est fusionnée dans la ligne qu'elle duplique, et les lignes qui nomment une copie pointent vers son original. Une seule annulation suffit pour revenir en arrière.",
+  'issues.stopsTooClose': "à moins de 2 m d'un autre arrêt",
+  'issues.stationsTooClose':
+    "qui sont des stations à moins de 2 m d'une autre station",
+  'issues.stopTooCloseToStation':
+    "à moins de 2 m d'une station qui n'est pas leur parent_station",
+  'issues.duplicateTrips':
+    "avec le même service_id, les mêmes arrêts et horaires qu'un autre trajet",
+  'issues.blockOverlap':
+    'qui chevauchent un autre trajet de leur block_id à une date commune',
+  'issues.fastTravel': "atteints trop vite depuis l'arrêt précédent",
+  'issues.fastTravelFar': 'atteints trop vite depuis un arrêt à plus de 10 km',
+  'issues.stopTooFarFromShape': 'à plus de 100 m du tracé de leur trajet',
+  'issues.stopTooFarFromShapeUserDistance':
+    'à plus de 100 m du tracé de leur trajet à leur shape_dist_traveled',
+  'issues.stopTooManyMatches':
+    "dont l'arrêt correspond au tracé de leur trajet à trop d'endroits",
+  'issues.stopsOutOfOrder':
+    "dont l'arrêt correspond au tracé de leur trajet avant l'arrêt précédent",
+  'check.deep.run': 'Lancer la validation approfondie',
+  'check.deep.hint':
+    'Contrôles plus lents : arrêts trop proches, trajets en double, blocs qui se chevauchent, vitesse, arrêts face aux tracés.',
+  'check.deep.running': 'Validation approfondie en cours : {rule}',
+  'check.deep.busy': 'La validation approfondie est en cours',
+  'check.deep.done_one':
+    "La validation approfondie a trouvé {count} problème. Les résultats restent jusqu'à ce qu'une modification touche les fichiers lus.",
+  'check.deep.done_other':
+    "La validation approfondie a trouvé {count} problèmes. Les résultats restent jusqu'à ce qu'une modification touche les fichiers lus.",
+  'check.deep.failed': 'La validation approfondie a échoué, voir la console',
+  'check.deep.marker': 'Trouvé par la validation approfondie.',
+  'check.deep.rule.stopDistance': 'arrêts trop proches',
+  'check.deep.rule.duplicateTrips': 'trajets en double',
+  'check.deep.rule.blockOverlap': 'blocs qui se chevauchent',
+  'check.deep.rule.travelSpeed': 'vitesse',
+  'check.deep.rule.shapeStops': 'arrêts face aux tracés',
   'check.title': 'Vérifier',
   'check.errors_one': '{count} erreur',
   'check.errors_other': '{count} erreurs',

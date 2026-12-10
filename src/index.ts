@@ -78,6 +78,7 @@ import {
   showCheckModal,
 } from './modules/check-modal';
 import { showStorageModal } from './modules/storage-modal';
+import { deepRunCount } from './modules/check-deep';
 import { ShapesManager } from './modules/shapes-manager';
 import { DOCK_ICONS, NAVBAR_ACTIONS } from './modules/navbar-action-list';
 import {
@@ -229,7 +230,7 @@ export class GTFSEditor {
       validate: () => this.validator.validateFeed(),
       source: this.feed,
       getStalenessKey: () =>
-        `${this.feed.feedGeneration}:${this.feed.version}:${getShapeTolerance()}`,
+        `${this.feed.feedGeneration}:${this.feed.version}:${getShapeTolerance()}:${deepRunCount()}`,
     });
     this.feed.onEdit(() => scheduleFeedIssuePass());
 

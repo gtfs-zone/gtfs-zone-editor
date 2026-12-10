@@ -159,6 +159,18 @@ export const ISSUE_CODES = {
   unused_station: 'validator',
   stop_without_stop_time: 'validator',
   service_window_outside_feed_period: 'validator',
+  // Deeper validation (on demand, src/utils/deep-rules)
+  stops_too_close: 'validator',
+  stations_too_close: 'validator',
+  stop_too_close_to_non_parent_station: 'validator',
+  duplicate_trips: 'validator',
+  block_trips_with_overlapping_stop_times: 'validator',
+  fast_travel_between_consecutive_stops: 'validator',
+  fast_travel_between_far_stops: 'validator',
+  stop_too_far_from_shape: 'validator',
+  stop_too_far_from_shape_using_user_distance: 'validator',
+  stop_has_too_many_matches_for_shape: 'validator',
+  stops_match_shape_out_of_order: 'validator',
 
   // Editor-only
   conditional_presence: 'editor',

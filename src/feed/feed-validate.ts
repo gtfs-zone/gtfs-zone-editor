@@ -186,6 +186,8 @@ export interface ValidationEntity {
    * for a merge the ids merged into the row.
    */
   cleanup?: { after: string; removes?: number; members?: string[] };
+  /** The full message, shown in place of `field: value` (deep pass issues). */
+  detail?: string;
 }
 
 export interface ValidationMessage {
@@ -196,6 +198,8 @@ export interface ValidationMessage {
   line?: number;
   field?: string;
   entity?: ValidationEntity;
+  /** Raised by the on-demand deep pass (`feed-validate-deep.ts`). */
+  deep?: boolean;
 }
 
 export interface ValidationResults {

@@ -306,6 +306,43 @@ export const issues: Translation<typeof en> = {
     'Die Kopie aus {file} wird mit der Zeile zusammengeführt, die sie dupliziert, und Zeilen, die sie nennen, verweisen danach auf diese Zeile. Ein einziges Rückgängigmachen stellt alles wieder her.',
   'issues.mergeConfirm_other':
     'Jede der {count} Kopien aus {file} wird mit der Zeile zusammengeführt, die sie dupliziert, und Zeilen, die eine Kopie nennen, verweisen danach auf ihr Original. Ein einziges Rückgängigmachen stellt alles wieder her.',
+  'issues.stopsTooClose':
+    'weniger als 2 m von einer anderen Haltestelle entfernt',
+  'issues.stationsTooClose':
+    'die Stationen weniger als 2 m von einer anderen Station entfernt sind',
+  'issues.stopTooCloseToStation':
+    'weniger als 2 m von einer Station entfernt, die nicht ihre parent_station ist',
+  'issues.duplicateTrips':
+    'mit derselben service_id, denselben Haltestellen und Zeiten wie eine andere Fahrt',
+  'issues.blockOverlap':
+    'die sich an einem gemeinsamen Datum mit einer anderen Fahrt ihrer block_id überschneiden',
+  'issues.fastTravel': 'zu schnell von der vorigen Haltestelle erreicht',
+  'issues.fastTravelFar':
+    'zu schnell von einer über 10 km entfernten Haltestelle erreicht',
+  'issues.stopTooFarFromShape':
+    'mehr als 100 m vom Linienverlauf ihrer Fahrt entfernt',
+  'issues.stopTooFarFromShapeUserDistance':
+    'mehr als 100 m vom Linienverlauf ihrer Fahrt an ihrer shape_dist_traveled entfernt',
+  'issues.stopTooManyMatches':
+    'deren Haltestelle an zu vielen Stellen auf den Linienverlauf ihrer Fahrt passt',
+  'issues.stopsOutOfOrder':
+    'deren Haltestelle vor der vorigen Haltestelle auf den Linienverlauf ihrer Fahrt passt',
+  'check.deep.run': 'Tiefere Prüfung starten',
+  'check.deep.hint':
+    'Langsamere Prüfungen: zu nahe Haltestellen, doppelte Fahrten, überlappende Umläufe, Geschwindigkeit, Haltestellen gegen Linienverläufe.',
+  'check.deep.running': 'Tiefere Prüfung läuft: {rule}',
+  'check.deep.busy': 'Die tiefere Prüfung läuft',
+  'check.deep.done_one':
+    'Die tiefere Prüfung hat {count} Problem gefunden. Die Ergebnisse bleiben, bis eine Änderung die gelesenen Dateien betrifft.',
+  'check.deep.done_other':
+    'Die tiefere Prüfung hat {count} Probleme gefunden. Die Ergebnisse bleiben, bis eine Änderung die gelesenen Dateien betrifft.',
+  'check.deep.failed': 'Tiefere Prüfung fehlgeschlagen, siehe Konsole',
+  'check.deep.marker': 'Von der tieferen Prüfung gefunden.',
+  'check.deep.rule.stopDistance': 'zu nahe Haltestellen',
+  'check.deep.rule.duplicateTrips': 'doppelte Fahrten',
+  'check.deep.rule.blockOverlap': 'überlappende Umläufe',
+  'check.deep.rule.travelSpeed': 'Geschwindigkeit',
+  'check.deep.rule.shapeStops': 'Haltestellen gegen Linienverläufe',
   'check.title': 'Prüfen',
   'check.errors_one': '{count} Fehler',
   'check.errors_other': '{count} Fehler',

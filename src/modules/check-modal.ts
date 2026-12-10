@@ -42,6 +42,11 @@ import {
   refreshFeedIssuesIfStale,
   type IssueGroup,
 } from './feed-issues';
+import {
+  onDeepValidationChange,
+  renderDeepControls,
+  runDeepValidation,
+} from './check-deep';
 import { openModal } from './navigation-actions';
 import { getPageStateManager } from './page-state-manager';
 import type { PageState } from '../types/page-state';
@@ -344,6 +349,7 @@ export async function showCheckModal(
     const rows = getFeedIssueGroups().map(feedIssueListRow);
     root.innerHTML = `
       <div class="flex-1 min-h-0 overflow-y-auto">
+        ${renderDeepControls(deps.feed)}
         ${renderIssueList(rows)}
       </div>
     `;
@@ -514,8 +520,23 @@ export async function showCheckModal(
     }
   };
 
+  /** Redraws the deeper validation's controls in place on level 1. */
+  const onDeepChange = (): void => {
+    const el = body()?.querySelector('[data-check-deep]');
+    if (el) {
+      el.outerHTML = renderDeepControls(deps.feed);
+    }
+  };
+
   const onClick = (event: Event): void => {
     const target = event.target as Element;
+    if (target.closest('[data-check-deep-run]')) {
+      runDeepValidation(deps.feed).catch((error: unknown) => {
+        console.error('[CheckModal] deeper validation failed:', error);
+        notify.error(t('check.deep.failed'));
+      });
+      return;
+    }
     const row = target.closest<HTMLElement>('[data-issue-open]');
     if (row?.dataset.issueOpen) {
       openCheck(row.dataset.issueOpen);
@@ -524,6 +545,7 @@ export async function showCheckModal(
 
   getPageStateManager().addNavigationHandler(onNavigate);
   const unsubscribe = onFeedIssuesPublished(onPublished);
+  const unsubscribeDeep = onDeepValidationChange(onDeepChange);
   try {
     await showModal({
       title: t('check.title'),
@@ -546,6 +568,7 @@ export async function showCheckModal(
   } finally {
     dropInstanceList();
     unsubscribe();
+    unsubscribeDeep();
     getPageStateManager().removeNavigationHandler(onNavigate);
   }
 }

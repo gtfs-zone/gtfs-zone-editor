@@ -33,6 +33,7 @@ import type { FeedPatch, FeedPatchRecord, PatchRename } from '../types/patch';
 import { applyPatch, applyPatches, rowByKey } from './patch-apply';
 import { patchTargets } from './patch-build';
 import { FeedValidator, type ValidateStep } from './feed-validate';
+import { DeepValidator, type DeepStep } from './feed-validate-deep';
 import { FeedExporter, type ExportStep } from './feed-export';
 import { MapTiles, type MapRoutesBuilt, type MapTileLayer } from './map-tiles';
 import {
@@ -683,6 +684,7 @@ export function feedWorkerApi(ctx: StoreContext) {
   /** Bumped before every store change an edit or history move makes. */
   let revision = 0;
   const validator = new FeedValidator();
+  const deep = new DeepValidator();
   const exporter = new FeedExporter();
   const mapTiles = new MapTiles();
 
@@ -760,6 +762,7 @@ export function feedWorkerApi(ctx: StoreContext) {
     const store = ctx.store();
     revision++;
     applyPatches(store, patches, dir);
+    deep.invalidate(patches.flatMap((p) => patchTargets(p).tables));
     next = counted(next);
     try {
       await log.saveState(next);
@@ -827,6 +830,7 @@ export function feedWorkerApi(ctx: StoreContext) {
     const store = ctx.store();
     revision++;
     applyPatch(store, patch, 'forward');
+    deep.invalidate(patchTargets(patch).tables);
     try {
       state = await log.append(counted(s), patch);
     } catch (err) {
@@ -1247,12 +1251,22 @@ export function feedWorkerApi(ctx: StoreContext) {
      * calls run between steps, and a store change restarts the sweep.
      */
     validateStep: (shapeToleranceM: number): ValidateStep =>
-      validator.step(
+      deep.merge(
         ctx.store(),
-        revision,
-        requireState().extensionColumns,
-        shapeToleranceM
+        validator.step(
+          ctx.store(),
+          revision,
+          requireState().extensionColumns,
+          shapeToleranceM
+        )
       ),
+
+    /**
+     * Run the deeper validation for one short step. Call until `done`; its
+     * results then join every `validateStep` result until an edit touches the
+     * tables they read.
+     */
+    validateDeepStep: (): DeepStep => deep.step(ctx.store(), revision),
 
     /**
      * Run the zip export for one short step. Call until `done`; other calls

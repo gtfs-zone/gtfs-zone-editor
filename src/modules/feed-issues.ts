@@ -324,6 +324,15 @@ function fieldLabel(
 }
 
 /** The unclean-value notices: one fix for all three. */
+/** A deep pass notice: its detail is the message the rule wrote. */
+function deepKind(text: string, wholeRow = false): IssueKind {
+  return {
+    label: rowsLabel(text),
+    detail: (entity) => entity.detail ?? `${entity.field}: ${entity.value}`,
+    ...(wholeRow && { wholeRow }),
+  };
+}
+
 function uncleanKind(label: IssueKind['label']): IssueKind {
   return {
     label,
@@ -613,6 +622,22 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
       t('issues.missingNamed', { field: 'id' })
     ),
   },
+  // Deeper validation: the detail is the full message
+  stops_too_close: deepKind(t('issues.stopsTooClose'), true),
+  stations_too_close: deepKind(t('issues.stationsTooClose'), true),
+  stop_too_close_to_non_parent_station: deepKind(
+    t('issues.stopTooCloseToStation')
+  ),
+  duplicate_trips: deepKind(t('issues.duplicateTrips'), true),
+  block_trips_with_overlapping_stop_times: deepKind(t('issues.blockOverlap')),
+  fast_travel_between_consecutive_stops: deepKind(t('issues.fastTravel')),
+  fast_travel_between_far_stops: deepKind(t('issues.fastTravelFar')),
+  stop_too_far_from_shape: deepKind(t('issues.stopTooFarFromShape')),
+  stop_too_far_from_shape_using_user_distance: deepKind(
+    t('issues.stopTooFarFromShapeUserDistance')
+  ),
+  stop_has_too_many_matches_for_shape: deepKind(t('issues.stopTooManyMatches')),
+  stops_match_shape_out_of_order: deepKind(t('issues.stopsOutOfOrder')),
   missing_required_file: { label: rowsLabel(t('issues.missingRequiredFile')) },
   missing_calendar_and_calendar_date_files: {
     label: rowsLabel(t('issues.missingCalendar')),
@@ -1220,6 +1245,8 @@ export interface IssueGroup {
   entities: ValidationEntity[];
   /** Messages raised without a row, e.g. a missing file. */
   loose: string[];
+  /** Raised by the deeper validation, kept until an edit touches its files. */
+  deep?: boolean;
 }
 
 /** A group's key in the issue list and in `modal_table`. */
@@ -1256,6 +1283,9 @@ export function deriveFeedIssueGroups(
       const key = groupKey(candidate);
       const group = groups.get(key) ?? candidate;
       group.count += 1;
+      if (message.deep) {
+        group.deep = true;
+      }
       if (message.entity) {
         group.entities.push(message.entity);
       } else {
@@ -1291,7 +1321,9 @@ export function feedIssueListRow(group: IssueGroup): IssueListRow {
     severity: group.severity,
     label,
     count: group.count,
-    why: note,
+    why: group.deep
+      ? [note, t('check.deep.marker')].filter(Boolean).join(' ')
+      : note,
     ...(ruleUrl && {
       rule: { href: ruleUrl, text: t('issues.validatorRule') },
     }),

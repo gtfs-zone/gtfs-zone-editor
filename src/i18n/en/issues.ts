@@ -285,6 +285,40 @@ export const issues = {
     'The {file} copy merges into the row it duplicates, and rows naming it point at that row. This is one undo step.',
   'issues.mergeConfirm_other':
     'Each of the {count} {file} copies merges into the row it duplicates, and rows naming a copy point at its original. This is one undo step.',
+  'issues.stopsTooClose': 'less than 2 m from another stop',
+  'issues.stationsTooClose':
+    'that are stations less than 2 m from another station',
+  'issues.stopTooCloseToStation':
+    'less than 2 m from a station that is not their parent_station',
+  'issues.duplicateTrips':
+    'with the same service_id, stops and times as another trip',
+  'issues.blockOverlap':
+    'overlapping another trip of their block_id on a shared date',
+  'issues.fastTravel': 'reached too fast from the stop before',
+  'issues.fastTravelFar': 'reached too fast from a stop over 10 km away',
+  'issues.stopTooFarFromShape': "more than 100 m from their trip's shape",
+  'issues.stopTooFarFromShapeUserDistance':
+    "more than 100 m from their trip's shape at their shape_dist_traveled",
+  'issues.stopTooManyMatches':
+    "whose stop matches their trip's shape in too many places",
+  'issues.stopsOutOfOrder':
+    "whose stop matches their trip's shape before the stop before it",
+  'check.deep.run': 'Run deeper validation',
+  'check.deep.hint':
+    'Slower checks: stops close together, duplicate trips, overlapping blocks, travel speed, stops against shapes.',
+  'check.deep.running': 'Running deeper validation: {rule}',
+  'check.deep.busy': 'Deeper validation is running',
+  'check.deep.done_one':
+    'Deeper validation found {count} issue. Results stay until an edit touches the files they read.',
+  'check.deep.done_other':
+    'Deeper validation found {count} issues. Results stay until an edit touches the files they read.',
+  'check.deep.failed': 'Deeper validation failed, see the console',
+  'check.deep.marker': 'Found by the deeper validation.',
+  'check.deep.rule.stopDistance': 'stops close together',
+  'check.deep.rule.duplicateTrips': 'duplicate trips',
+  'check.deep.rule.blockOverlap': 'overlapping blocks',
+  'check.deep.rule.travelSpeed': 'travel speed',
+  'check.deep.rule.shapeStops': 'stops against shapes',
   'check.title': 'Check',
   'check.errors_one': '{count} error',
   'check.errors_other': '{count} errors',

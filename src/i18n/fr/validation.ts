@@ -3,6 +3,28 @@ import type { validation as en } from '../en/validation';
 
 /** Validation messages, in French. */
 export const validation: Translation<typeof en> = {
+  'deepRule.stopsTooClose':
+    "l'arrêt '{stop}' est à {distance} m de l'arrêt '{other}', moins de 2 m",
+  'deepRule.stationsTooClose':
+    "la station '{stop}' est à {distance} m de la station '{other}', moins de 2 m",
+  'deepRule.stopTooCloseToStation':
+    "l'arrêt '{stop}' est à {distance} m de la station '{station}', qui n'est pas sa parent_station",
+  'deepRule.duplicateTrips':
+    "le trajet '{trip}' a le même service_id, les mêmes arrêts et horaires que le trajet '{other}'",
+  'deepRule.blockOverlap':
+    "le trajet '{trip}' chevauche le trajet '{other}' du block_id '{block}' le {date}",
+  'deepRule.fastTravel':
+    "{speed} km/h sur {distance} km de l'arrêt '{from}' à l'arrêt '{to}' du trajet '{trip}'",
+  'deepRule.fastTravelFar':
+    "{speed} km/h sur {distance} km de l'arrêt '{from}' à l'arrêt lointain '{to}' du trajet '{trip}'",
+  'deepRule.stopTooFarFromShape':
+    "l'arrêt '{stop}' est à {distance} m du tracé '{shape}' du trajet '{trip}', au plus près en {match}",
+  'deepRule.stopTooFarFromShapeUserDistance':
+    "l'arrêt '{stop}' est à {distance} m du tracé '{shape}' du trajet '{trip}' à sa shape_dist_traveled ({match})",
+  'deepRule.stopTooManyMatches':
+    "l'arrêt '{stop}' correspond au tracé '{shape}' du trajet '{trip}' à {count} endroits, au plus près en {match}",
+  'deepRule.stopsOutOfOrder':
+    "l'arrêt '{stop}' correspond au tracé '{shape}' du trajet '{trip}' en {match}, avant l'arrêt précédent '{prev}'",
   'rule.bothOrNeither':
     '{a} et {b} doivent être renseignés tous les deux, ou laissés vides tous les deux',
   'rule.requiredWhen': '{field} est obligatoire quand {condition}',
