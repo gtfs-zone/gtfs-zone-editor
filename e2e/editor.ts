@@ -13,7 +13,14 @@ import {
 
 const MAP_PATH = 'gtfsEditor.mapController.map';
 
-const HELP_PAGES = ['welcome', 'getting-started', 'shapes', 'fares', 'on-demand'];
+const HELP_PAGES = [
+  'welcome',
+  'getting-started',
+  'shapes',
+  'check',
+  'fares',
+  'on-demand',
+];
 
 /**
  * Seed the page, then open the app and load a feed zip through the boot load
@@ -129,7 +136,10 @@ export async function editField(
   value: string,
   { commit = true }: { commit?: boolean } = {}
 ): Promise<void> {
-  await page.locator(`.inline-editable-field[data-field="${field}"]`).first().click();
+  await page
+    .locator(`.inline-editable-field[data-field="${field}"]`)
+    .first()
+    .click();
   await page.keyboard.press('ControlOrMeta+a');
   await page.keyboard.type(value, { delay: 20 });
   if (commit) {
@@ -169,7 +179,9 @@ export async function scrollToStopRows(page: Page): Promise<void> {
   await page.waitForFunction(
     () => {
       const w = window as unknown as { __stopRowsAligned?: number };
-      const cell = document.querySelector('[role=gridcell][data-stop-index="0"]');
+      const cell = document.querySelector(
+        '[role=gridcell][data-stop-index="0"]'
+      );
       const row = cell?.closest('tr');
       const scroller = row?.closest<HTMLElement>('.overflow-x-auto');
       const pinned = scroller?.querySelector('thead tr');
@@ -190,6 +202,8 @@ export async function scrollToStopRows(page: Page): Promise<void> {
     undefined,
     { polling: 200 }
   );
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.evaluate(() =>
+    (document.activeElement as HTMLElement | null)?.blur()
+  );
   await page.waitForTimeout(300);
 }
