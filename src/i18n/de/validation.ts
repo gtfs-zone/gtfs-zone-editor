@@ -260,4 +260,33 @@ export const validation: Translation<typeof en> = {
     'der Dienst fährt bis {date}, mehr als {days} Tage ab heute',
   'calendarRule.feedBeyondWindow':
     'feed_info gilt von {feedStart} bis {feedEnd}, die Dienste fahren aber von {start} bis {end}, mehr als {days} Tage Abstand',
+  'fareRule.transferCountRequired':
+    'transfer_count ist erforderlich, wenn from_leg_group_id gleich to_leg_group_id ist',
+  'fareRule.transferCountInvalid':
+    "transfer_count '{value}' muss -1 (unbegrenzt) oder mindestens 1 sein",
+  'fareRule.transferCountForbidden':
+    'transfer_count ist nicht erlaubt, wenn from_leg_group_id sich von to_leg_group_id unterscheidet',
+  'fareRule.duplicateMedia':
+    "dieselben fare_media_name und fare_media_type wie fare_media_id '{first}'",
+  'fareRule.timeframeOverlap':
+    "start_time '{start}' liegt vor end_time '{end}' von Zeile {line}, die dieselbe timeframe_group_id und service_id hat",
+  'booking.durationOrder':
+    'prior_notice_duration_max darf nicht kleiner als prior_notice_duration_min sein',
+  'booking.lastDayAfterStart':
+    'prior_notice_last_day darf nicht größer als prior_notice_start_day sein',
+  'geoRule.unknownElement':
+    "'{element}' ist kein Element, das die GTFS-Spezifikation für locations.geojson definiert",
+  'geoRule.missingElement': "das erforderliche Element '{element}' fehlt",
+  'geoRule.rootType':
+    "type ist '{type}'; locations.geojson muss eine FeatureCollection sein",
+  'geoRule.featureType':
+    "type ist '{type}'; jedes Feature muss den type Feature haben",
+  'geoRule.invalidGeometry': 'die {type}-Geometrie ist ungültig: {reason}',
+  'flexRule.missingRecord':
+    'eine Fahrt innerhalb einer {field} braucht zwei stop_times-Einträge auf der Fahrt, und diese Fahrt hat nur einen',
+  'flexRule.zoneOverlap':
+    "location_id überschneidet sich mit location_id '{other}' bei stop_sequence {seq}, in einem sich überschneidenden Abhol- und Absetzfenster mit demselben pickup_type oder drop_off_type",
+  'flexRule.bookingRuleMissing': '{field} wird empfohlen, wenn {typeField}=2',
+  'flexRule.routeContinuous':
+    "{field}={value} ist nicht erlaubt, weil Fahrt '{trip}' dieser Linie ein Abhol- und Absetzfenster hat; der Wert muss 1 oder leer sein",
 };

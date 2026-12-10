@@ -146,7 +146,30 @@ export const issues = {
   'issues.feedBeyondWindow':
     'whose feed dates reach more than 14 days past the services',
   'issues.duplicateGeographyId':
-    'whose location_group_id is already a stop or zone id',
+    'whose id is already used by a stop, zone or location group',
+  'issues.duplicateFareMedia':
+    'with the same name and type as another fare medium',
+  'issues.transferCountInvalid': 'with a transfer_count of 0 or below -1',
+  'issues.transferCountForbidden':
+    'with a transfer_count between two different leg groups',
+  'issues.transferCountMissing':
+    'within one leg group but without transfer_count',
+  'issues.timeframeOverlap':
+    'that overlap another timeframe of the same group and service',
+  'issues.geoJsonUnknownElement':
+    '{file}: members the GTFS spec does not define',
+  'issues.unsupportedFeatureType': '{file}: features whose type is not Feature',
+  'issues.unsupportedGeoJsonType': '{file} is not a FeatureCollection',
+  'issues.zoneWindowOverlap':
+    'that serve overlapping zones in overlapping windows',
+  'issues.missingStopTimesRecord':
+    'with a lone pickup and drop-off record for a zone',
+  'issues.bookingRuleMissing':
+    'with pickup_type or drop_off_type 2 but no booking rule',
+  'issues.priorNoticeDurationOrder':
+    'with prior_notice_duration_max below prior_notice_duration_min',
+  'issues.priorNoticeLastDayAfterStart':
+    'with prior_notice_last_day after prior_notice_start_day',
   'issues.outOfRange': 'with a number out of range',
   'issues.outOfRangeField': 'whose {field} is out of range',
   'issues.unexpectedEnum': '{file} rows with an unknown {field} value',

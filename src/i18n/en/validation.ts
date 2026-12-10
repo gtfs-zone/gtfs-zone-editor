@@ -243,4 +243,33 @@ export const validation = {
     'the service runs until {date}, more than {days} days from today',
   'calendarRule.feedBeyondWindow':
     'feed_info covers {feedStart} to {feedEnd}, but services run {start} to {end}, more than {days} days apart',
+  'fareRule.transferCountRequired':
+    'transfer_count is required when from_leg_group_id equals to_leg_group_id',
+  'fareRule.transferCountInvalid':
+    "transfer_count '{value}' must be -1 (no limit) or at least 1",
+  'fareRule.transferCountForbidden':
+    'transfer_count is forbidden when from_leg_group_id differs from to_leg_group_id',
+  'fareRule.duplicateMedia':
+    "same fare_media_name and fare_media_type as fare_media_id '{first}'",
+  'fareRule.timeframeOverlap':
+    "start_time '{start}' is before end_time '{end}' of row {line}, which has the same timeframe_group_id and service_id",
+  'booking.durationOrder':
+    'prior_notice_duration_max must not be less than prior_notice_duration_min',
+  'booking.lastDayAfterStart':
+    'prior_notice_last_day must not be greater than prior_notice_start_day',
+  'geoRule.unknownElement':
+    "'{element}' is not a member the GTFS spec defines for locations.geojson",
+  'geoRule.missingElement': "the required member '{element}' is missing",
+  'geoRule.rootType':
+    "type is '{type}'; locations.geojson must be a FeatureCollection",
+  'geoRule.featureType':
+    "type is '{type}'; every feature must have type Feature",
+  'geoRule.invalidGeometry': 'the {type} geometry is invalid: {reason}',
+  'flexRule.missingRecord':
+    'travel within one {field} needs two stop_times records on the trip, and this trip has only one',
+  'flexRule.zoneOverlap':
+    "location_id overlaps location_id '{other}' at stop_sequence {seq}, in an overlapping pickup/drop-off window with the same pickup_type or drop_off_type",
+  'flexRule.bookingRuleMissing': '{field} is recommended when {typeField}=2',
+  'flexRule.routeContinuous':
+    "{field}={value} is forbidden because trip '{trip}' of this route has a pickup/drop-off window; it must be 1 or empty",
 } as const;

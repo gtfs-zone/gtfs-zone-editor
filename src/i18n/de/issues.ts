@@ -161,7 +161,31 @@ export const issues: Translation<typeof en> = {
   'issues.feedBeyondWindow':
     'deren Feed-Daten mehr als 14 Tage über die Dienste hinausreichen',
   'issues.duplicateGeographyId':
-    'deren location_group_id schon die ID einer Haltestelle oder Zone ist',
+    'deren ID schon von einer Haltestelle, Zone oder Ortsgruppe verwendet wird',
+  'issues.duplicateFareMedia':
+    'mit demselben Namen und Typ wie ein anderes Tarifmedium',
+  'issues.transferCountInvalid': 'mit einem transfer_count von 0 oder unter -1',
+  'issues.transferCountForbidden':
+    'mit einem transfer_count zwischen zwei verschiedenen Fahrtgruppen',
+  'issues.transferCountMissing':
+    'innerhalb einer Fahrtgruppe, aber ohne transfer_count',
+  'issues.timeframeOverlap':
+    'die sich mit einem anderen Zeitraum derselben Gruppe und desselben Service überschneiden',
+  'issues.geoJsonUnknownElement':
+    '{file}: Elemente, die die GTFS-Spezifikation nicht definiert',
+  'issues.unsupportedFeatureType':
+    '{file}: Features, deren type nicht Feature ist',
+  'issues.unsupportedGeoJsonType': '{file} ist keine FeatureCollection',
+  'issues.zoneWindowOverlap':
+    'die sich überschneidende Zonen in sich überschneidenden Zeitfenstern bedienen',
+  'issues.missingStopTimesRecord':
+    'mit einem einzigen Abhol- und Absetzeintrag für eine Zone',
+  'issues.bookingRuleMissing':
+    'mit pickup_type oder drop_off_type 2, aber ohne Buchungsregel',
+  'issues.priorNoticeDurationOrder':
+    'mit prior_notice_duration_max unter prior_notice_duration_min',
+  'issues.priorNoticeLastDayAfterStart':
+    'mit prior_notice_last_day nach prior_notice_start_day',
   'issues.outOfRange': 'mit einer Zahl außerhalb des Bereichs',
   'issues.outOfRangeField': 'deren {field} außerhalb des Bereichs liegt',
   'issues.unexpectedEnum': '{file}: Zeilen mit unbekanntem Wert in {field}',

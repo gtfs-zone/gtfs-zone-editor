@@ -256,4 +256,33 @@ export const validation: Translation<typeof en> = {
     "le service circule jusqu'au {date}, à plus de {days} jours d'ici",
   'calendarRule.feedBeyondWindow':
     "feed_info couvre du {feedStart} au {feedEnd}, mais les services circulent du {start} au {end}, plus de {days} jours d'écart",
+  'fareRule.transferCountRequired':
+    'transfer_count est obligatoire quand from_leg_group_id est égal à to_leg_group_id',
+  'fareRule.transferCountInvalid':
+    "transfer_count '{value}' doit valoir -1 (sans limite) ou au moins 1",
+  'fareRule.transferCountForbidden':
+    'transfer_count est interdit quand from_leg_group_id diffère de to_leg_group_id',
+  'fareRule.duplicateMedia':
+    "mêmes fare_media_name et fare_media_type que fare_media_id '{first}'",
+  'fareRule.timeframeOverlap':
+    "start_time '{start}' est avant end_time '{end}' de la ligne {line}, qui a les mêmes timeframe_group_id et service_id",
+  'booking.durationOrder':
+    'prior_notice_duration_max ne doit pas être inférieur à prior_notice_duration_min',
+  'booking.lastDayAfterStart':
+    'prior_notice_last_day ne doit pas être supérieur à prior_notice_start_day',
+  'geoRule.unknownElement':
+    "'{element}' n'est pas un membre que la spécification GTFS définit pour locations.geojson",
+  'geoRule.missingElement': "le membre obligatoire '{element}' est absent",
+  'geoRule.rootType':
+    "type vaut '{type}' ; locations.geojson doit être une FeatureCollection",
+  'geoRule.featureType':
+    "type vaut '{type}' ; chaque entité doit avoir le type Feature",
+  'geoRule.invalidGeometry': 'la géométrie {type} est invalide : {reason}',
+  'flexRule.missingRecord':
+    "un déplacement au sein d'un même {field} demande deux enregistrements stop_times sur le trajet, et ce trajet n'en a qu'un",
+  'flexRule.zoneOverlap':
+    "location_id chevauche location_id '{other}' au stop_sequence {seq}, dans une fenêtre de prise en charge ou de dépose qui se chevauche, avec le même pickup_type ou drop_off_type",
+  'flexRule.bookingRuleMissing': '{field} est recommandé quand {typeField}=2',
+  'flexRule.routeContinuous':
+    "{field}={value} est interdit car le trajet '{trip}' de cette ligne a une fenêtre de prise en charge ou de dépose ; il doit valoir 1 ou être vide",
 };

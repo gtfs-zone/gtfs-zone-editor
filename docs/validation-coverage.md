@@ -260,16 +260,16 @@ Open work (partly or not covered) by severity and cost:
 
 | Notice | Severity | Ours | Status | Cost | Notes |
 | --- | --- | --- | --- | --- | --- |
-| [`duplicate_fare_media`](https://gtfs-validator.mobilitydata.org/rules.html#duplicate_fare_media-rule) | warning |  | not covered | cheap |  |
+| [`duplicate_fare_media`](https://gtfs-validator.mobilitydata.org/rules.html#duplicate_fare_media-rule) | warning | `duplicate_fare_media` | covered | cheap | reported on the later row |
 | [`fare_product_with_multiple_default_rider_categories`](https://gtfs-validator.mobilitydata.org/rules.html#fare_product_with_multiple_default_rider_categories-rule) | error | `fare_product_with_multiple_default_rider_categories` | covered | cheap | zero defaults report as `fare_product_without_default_rider_category` |
 | [`fare_transfer_rule_duration_limit_type_without_duration_limit`](https://gtfs-validator.mobilitydata.org/rules.html#fare_transfer_rule_duration_limit_type_without_duration_limit-rule) | error | `fare_transfer_rule_duration_limit_type_without_duration_limit` | covered | cheap |  |
 | [`fare_transfer_rule_duration_limit_without_type`](https://gtfs-validator.mobilitydata.org/rules.html#fare_transfer_rule_duration_limit_without_type-rule) | error | `fare_transfer_rule_duration_limit_without_type` | covered | cheap |  |
-| [`fare_transfer_rule_invalid_transfer_count`](https://gtfs-validator.mobilitydata.org/rules.html#fare_transfer_rule_invalid_transfer_count-rule) | error |  | not covered | cheap |  |
-| [`fare_transfer_rule_with_forbidden_transfer_count`](https://gtfs-validator.mobilitydata.org/rules.html#fare_transfer_rule_with_forbidden_transfer_count-rule) | error |  | not covered | cheap |  |
-| [`fare_transfer_rule_without_transfer_count`](https://gtfs-validator.mobilitydata.org/rules.html#fare_transfer_rule_without_transfer_count-rule) | error |  | not covered | cheap |  |
+| [`fare_transfer_rule_invalid_transfer_count`](https://gtfs-validator.mobilitydata.org/rules.html#fare_transfer_rule_invalid_transfer_count-rule) | error | `fare_transfer_rule_invalid_transfer_count` | covered | cheap |  |
+| [`fare_transfer_rule_with_forbidden_transfer_count`](https://gtfs-validator.mobilitydata.org/rules.html#fare_transfer_rule_with_forbidden_transfer_count-rule) | error | `fare_transfer_rule_with_forbidden_transfer_count` | covered | cheap |  |
+| [`fare_transfer_rule_without_transfer_count`](https://gtfs-validator.mobilitydata.org/rules.html#fare_transfer_rule_without_transfer_count-rule) | error | `fare_transfer_rule_without_transfer_count` | covered | cheap |  |
 | [`timeframe_only_start_or_end_time_specified`](https://gtfs-validator.mobilitydata.org/rules.html#timeframe_only_start_or_end_time_specified-rule) | error | `timeframe_only_start_or_end_time_specified` | covered | cheap |  |
 | [`timeframe_start_or_end_time_greater_than_twenty_four_hours`](https://gtfs-validator.mobilitydata.org/rules.html#timeframe_start_or_end_time_greater_than_twenty_four_hours-rule) | error | `timeframe_start_or_end_time_greater_than_twenty_four_hours` | covered | cheap |  |
-| [`timeframe_overlap`](https://gtfs-validator.mobilitydata.org/rules.html#timeframe_overlap-rule) | error |  | not covered | cheap |  |
+| [`timeframe_overlap`](https://gtfs-validator.mobilitydata.org/rules.html#timeframe_overlap-rule) | error | `timeframe_overlap` | covered | cheap | reported on the later-starting row; empty times count as 00:00:00, as in the validator |
 
 ### Flex: locations.geojson
 
@@ -278,13 +278,13 @@ Open work (partly or not covered) by severity and cost:
 | [`malformed_json`](https://gtfs-validator.mobilitydata.org/rules.html#malformed_json-rule) | error | `malformed_json` | covered | cheap | locations.geojson that does not parse |
 | [`duplicate_geo_json_key`](https://gtfs-validator.mobilitydata.org/rules.html#duplicate_geo_json_key-rule) | error |  | not covered (import) | cheap | needs the raw JSON text; `JSON.parse` keeps the last key |
 | [`geo_json_duplicated_element`](https://gtfs-validator.mobilitydata.org/rules.html#geo_json_duplicated_element-rule) | error |  | not covered (import) | cheap | needs the raw JSON text |
-| [`geo_json_unknown_element`](https://gtfs-validator.mobilitydata.org/rules.html#geo_json_unknown_element-rule) | info |  | not covered | cheap | the parsed features keep unknown members |
-| [`unsupported_feature_type`](https://gtfs-validator.mobilitydata.org/rules.html#unsupported_feature_type-rule) | error |  | not covered | cheap |  |
-| [`unsupported_geo_json_type`](https://gtfs-validator.mobilitydata.org/rules.html#unsupported_geo_json_type-rule) | error |  | not covered | cheap |  |
+| [`geo_json_unknown_element`](https://gtfs-validator.mobilitydata.org/rules.html#geo_json_unknown_element-rule) | info | `geo_json_unknown_element` | covered | cheap | root, feature and geometry members |
+| [`unsupported_feature_type`](https://gtfs-validator.mobilitydata.org/rules.html#unsupported_feature_type-rule) | error | `unsupported_feature_type` | covered | cheap |  |
+| [`unsupported_geo_json_type`](https://gtfs-validator.mobilitydata.org/rules.html#unsupported_geo_json_type-rule) | error | `unsupported_geo_json_type` | covered | cheap |  |
 | [`unsupported_geometry_type`](https://gtfs-validator.mobilitydata.org/rules.html#unsupported_geometry_type-rule) | error | `unsupported_geometry_type` | covered | cheap |  |
-| [`invalid_geometry`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_geometry-rule) | error | `invalid_geometry` | partly | cheap | ours checks the type and that coordinates exist, not ring validity or self-intersection |
-| [`missing_required_element`](https://gtfs-validator.mobilitydata.org/rules.html#missing_required_element-rule) | error | `missing_required_element` | partly | cheap | feature id only |
-| [`duplicate_geography_id`](https://gtfs-validator.mobilitydata.org/rules.html#duplicate_geography_id-rule) | error | `duplicate_geography_id` | partly | cheap | location_group_id against stops and zones only; zones against stops unchecked |
+| [`invalid_geometry`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_geometry-rule) | error | `invalid_geometry` | partly | cheap | closed rings, point counts, ring and ring-to-ring self-intersection, holes outside the shell or nested, overlapping or nested MultiPolygon shells (`utils/zone-geometry.ts`); not "Interior is disconnected" (holes touching at several points) |
+| [`missing_required_element`](https://gtfs-validator.mobilitydata.org/rules.html#missing_required_element-rule) | error | `missing_required_element` | covered | cheap | root type; feature id, type, properties, geometry, geometry.type and geometry.coordinates |
+| [`duplicate_geography_id`](https://gtfs-validator.mobilitydata.org/rules.html#duplicate_geography_id-rule) | error | `duplicate_geography_id` | covered | cheap | reported on the location_group_id row or the zone; an id shared by a zone and a location group is reported on the group row only |
 
 ### Flex: stop_times and booking rules
 
@@ -296,10 +296,10 @@ Open work (partly or not covered) by severity and cost:
 | [`invalid_pickup_drop_off_window`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_pickup_drop_off_window-rule) | error | `invalid_pickup_drop_off_window` | covered | cheap | |
 | [`forbidden_pickup_type`](https://gtfs-validator.mobilitydata.org/rules.html#forbidden_pickup_type-rule) | error | `forbidden_pickup_type` | covered | cheap |  |
 | [`forbidden_drop_off_type`](https://gtfs-validator.mobilitydata.org/rules.html#forbidden_drop_off_type-rule) | error | `forbidden_drop_off_type` | covered | cheap |  |
-| [`forbidden_continuous_pickup_drop_off`](https://gtfs-validator.mobilitydata.org/rules.html#forbidden_continuous_pickup_drop_off-rule) | error | `forbidden_continuous_pickup_drop_off` | partly | cheap | ours checks stop_times continuous_* under a window; not the routes.continuous_* side |
-| [`overlapping_zone_and_pickup_drop_off_window`](https://gtfs-validator.mobilitydata.org/rules.html#overlapping_zone_and_pickup_drop_off_window-rule) | error |  | not covered | cheap | pairs within one trip; flex trips are short |
-| [`missing_stop_times_record`](https://gtfs-validator.mobilitydata.org/rules.html#missing_stop_times_record-rule) | error | `unpaired_flex_row` | partly | cheap | ours warns on a lone half only when the route pairs it elsewhere |
-| [`missing_pickup_drop_off_booking_rule_id`](https://gtfs-validator.mobilitydata.org/rules.html#missing_pickup_drop_off_booking_rule_id-rule) | warning |  | not covered | cheap |  |
+| [`forbidden_continuous_pickup_drop_off`](https://gtfs-validator.mobilitydata.org/rules.html#forbidden_continuous_pickup_drop_off-rule) | error | `forbidden_continuous_pickup_drop_off` | covered | cheap | routes.txt side reported once per route, on the routes row |
+| [`overlapping_zone_and_pickup_drop_off_window`](https://gtfs-validator.mobilitydata.org/rules.html#overlapping_zone_and_pickup_drop_off_window-rule) | error | `overlapping_zone_and_pickup_drop_off_window` | covered | cheap | JTS `overlaps`: touching, equal or nested zones do not count; reported on the later row |
+| [`missing_stop_times_record`](https://gtfs-validator.mobilitydata.org/rules.html#missing_stop_times_record-rule) | error | `missing_stop_times_record` | covered | cheap | `unpaired_flex_row` additionally warns on a lone half the route pairs elsewhere |
+| [`missing_pickup_drop_off_booking_rule_id`](https://gtfs-validator.mobilitydata.org/rules.html#missing_pickup_drop_off_booking_rule_id-rule) | warning | `missing_pickup_drop_off_booking_rule_id` | covered | cheap | only when booking_rules.txt exists, as in the validator |
 | [`forbidden_prior_day_booking_field_value`](https://gtfs-validator.mobilitydata.org/rules.html#forbidden_prior_day_booking_field_value-rule) | error | `forbidden_prior_day_booking_field_value` | covered | cheap |  |
 | [`forbidden_real_time_booking_field_value`](https://gtfs-validator.mobilitydata.org/rules.html#forbidden_real_time_booking_field_value-rule) | error | `forbidden_real_time_booking_field_value` | covered | cheap |  |
 | [`forbidden_same_day_booking_field_value`](https://gtfs-validator.mobilitydata.org/rules.html#forbidden_same_day_booking_field_value-rule) | error | `forbidden_same_day_booking_field_value` | covered | cheap |  |
@@ -309,8 +309,8 @@ Open work (partly or not covered) by severity and cost:
 | [`missing_prior_notice_last_day`](https://gtfs-validator.mobilitydata.org/rules.html#missing_prior_notice_last_day-rule) | error | `missing_prior_notice_last_day` | covered | cheap |  |
 | [`missing_prior_notice_last_time`](https://gtfs-validator.mobilitydata.org/rules.html#missing_prior_notice_last_time-rule) | error | `missing_prior_notice_last_time` | covered | cheap |  |
 | [`missing_prior_notice_start_time`](https://gtfs-validator.mobilitydata.org/rules.html#missing_prior_notice_start_time-rule) | error | `missing_prior_notice_start_time` | covered | cheap |  |
-| [`invalid_prior_notice_duration_min`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_prior_notice_duration_min-rule) | error |  | not covered | cheap | min greater than max |
-| [`prior_notice_last_day_after_start_day`](https://gtfs-validator.mobilitydata.org/rules.html#prior_notice_last_day_after_start_day-rule) | error |  | not covered | cheap |  |
+| [`invalid_prior_notice_duration_min`](https://gtfs-validator.mobilitydata.org/rules.html#invalid_prior_notice_duration_min-rule) | error | `invalid_prior_notice_duration_min` | covered | cheap |  |
+| [`prior_notice_last_day_after_start_day`](https://gtfs-validator.mobilitydata.org/rules.html#prior_notice_last_day_after_start_day-rule) | error | `prior_notice_last_day_after_start_day` | covered | cheap |  |
 
 ### Translations
 

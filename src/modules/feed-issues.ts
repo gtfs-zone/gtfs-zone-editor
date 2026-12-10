@@ -607,7 +607,12 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   feed_valid_beyond_total_service_window: {
     label: rowsLabel(t('issues.feedBeyondWindow')),
   },
-  missing_required_element: missingNamedKind('id'),
+  missing_required_element: {
+    label: fieldLabel(
+      (field) => t('issues.missingNamed', { field }),
+      t('issues.missingNamed', { field: 'id' })
+    ),
+  },
   missing_required_file: { label: rowsLabel(t('issues.missingRequiredFile')) },
   missing_calendar_and_calendar_date_files: {
     label: rowsLabel(t('issues.missingCalendar')),
@@ -761,6 +766,41 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   missing_prior_notice_last_day: missingNamedKind('prior_notice_last_day'),
   missing_prior_notice_last_time: missingNamedKind('prior_notice_last_time'),
   missing_prior_notice_start_time: missingNamedKind('prior_notice_start_time'),
+  duplicate_fare_media: { label: rowsLabel(t('issues.duplicateFareMedia')) },
+  fare_transfer_rule_invalid_transfer_count: {
+    label: rowsLabel(t('issues.transferCountInvalid')),
+  },
+  fare_transfer_rule_with_forbidden_transfer_count: {
+    label: rowsLabel(t('issues.transferCountForbidden')),
+  },
+  fare_transfer_rule_without_transfer_count: {
+    label: rowsLabel(t('issues.transferCountMissing')),
+  },
+  timeframe_overlap: { label: rowsLabel(t('issues.timeframeOverlap')) },
+  geo_json_unknown_element: {
+    label: (group) => t('issues.geoJsonUnknownElement', { file: group.file }),
+  },
+  unsupported_feature_type: {
+    label: (group) => t('issues.unsupportedFeatureType', { file: group.file }),
+  },
+  unsupported_geo_json_type: {
+    label: (group) => t('issues.unsupportedGeoJsonType', { file: group.file }),
+  },
+  overlapping_zone_and_pickup_drop_off_window: {
+    label: rowsLabel(t('issues.zoneWindowOverlap')),
+  },
+  missing_stop_times_record: {
+    label: rowsLabel(t('issues.missingStopTimesRecord')),
+  },
+  missing_pickup_drop_off_booking_rule_id: {
+    label: rowsLabel(t('issues.bookingRuleMissing')),
+  },
+  invalid_prior_notice_duration_min: {
+    label: rowsLabel(t('issues.priorNoticeDurationOrder')),
+  },
+  prior_notice_last_day_after_start_day: {
+    label: rowsLabel(t('issues.priorNoticeLastDayAfterStart')),
+  },
   timeframe_only_start_or_end_time_specified: {
     label: rowsLabel(t('issues.onlyOneOf', { a: 'start_time', b: 'end_time' })),
   },

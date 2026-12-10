@@ -157,7 +157,32 @@ export const issues: Translation<typeof en> = {
   'issues.feedBeyondWindow':
     'dont les dates du flux dépassent les services de plus de 14 jours',
   'issues.duplicateGeographyId':
-    "dont le location_group_id est déjà l'id d'un arrêt ou d'une zone",
+    "dont l'id est déjà utilisé par un arrêt, une zone ou un groupe de lieux",
+  'issues.duplicateFareMedia':
+    "avec le même nom et le même type qu'un autre support tarifaire",
+  'issues.transferCountInvalid':
+    'avec un transfer_count de 0 ou inférieur à -1',
+  'issues.transferCountForbidden':
+    'avec un transfer_count entre deux groupes de trajets différents',
+  'issues.transferCountMissing':
+    "au sein d'un même groupe de trajets mais sans transfer_count",
+  'issues.timeframeOverlap':
+    'qui chevauchent une autre plage horaire du même groupe et du même service',
+  'issues.geoJsonUnknownElement':
+    '{file} : membres que la spécification GTFS ne définit pas',
+  'issues.unsupportedFeatureType':
+    "{file} : entités dont le type n'est pas Feature",
+  'issues.unsupportedGeoJsonType': "{file} n'est pas une FeatureCollection",
+  'issues.zoneWindowOverlap':
+    'qui desservent des zones qui se chevauchent dans des fenêtres qui se chevauchent',
+  'issues.missingStopTimesRecord':
+    'avec un seul enregistrement de prise en charge et de dépose pour une zone',
+  'issues.bookingRuleMissing':
+    'avec pickup_type ou drop_off_type 2 mais sans règle de réservation',
+  'issues.priorNoticeDurationOrder':
+    'avec prior_notice_duration_max inférieur à prior_notice_duration_min',
+  'issues.priorNoticeLastDayAfterStart':
+    'avec prior_notice_last_day après prior_notice_start_day',
   'issues.outOfRange': 'avec un nombre hors limites',
   'issues.outOfRangeField': 'dont {field} est hors limites',
   'issues.unexpectedEnum':

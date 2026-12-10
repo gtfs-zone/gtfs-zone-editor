@@ -1,6 +1,12 @@
+// SPDX-FileCopyrightText: MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+// The locations.geojson structure, booking rule range and per-trip flex rules
+// are ported to TypeScript from the MobilityData GTFS validator, with changes.
+
 import { t } from '../i18n/messages';
 import type { IssueCode, RuleProblem } from './issue-codes';
 import { TimeFormatter } from './time-formatter';
+import { zoneArea } from './zone-geometry';
 
 /**
  * The conditional-presence rules GTFS Flex puts on a row.
@@ -438,4 +444,329 @@ export function validateLocationGroupId(
     return null;
   }
   return t('ids.groupTaken', { id: location_group_id, owner });
+}
+
+function integer(value: string): number | null {
+  return /^-?\d+$/.test(value) ? Number(value) : null;
+}
+
+/**
+ * prior_notice_duration_max must not be less than prior_notice_duration_min.
+ * Ported from the validator's BookingRulesEntityValidator.
+ */
+export function priorNoticeDurationProblem(
+  row: Record<string, unknown>
+): RuleProblem | null {
+  const min = integer(cell(row, 'prior_notice_duration_min'));
+  const max = integer(cell(row, 'prior_notice_duration_max'));
+  if (min !== null && max !== null && max < min) {
+    return {
+      code: 'invalid_prior_notice_duration_min',
+      field: 'prior_notice_duration_min',
+      message: t('booking.durationOrder'),
+    };
+  }
+  return null;
+}
+
+/**
+ * prior_notice_last_day must not be greater than prior_notice_start_day.
+ * Ported from the validator's BookingRulesEntityValidator.
+ */
+export function priorNoticeDayRangeProblem(
+  row: Record<string, unknown>
+): RuleProblem | null {
+  const last = integer(cell(row, 'prior_notice_last_day'));
+  const start = integer(cell(row, 'prior_notice_start_day'));
+  if (last !== null && start !== null && last > start) {
+    return {
+      code: 'prior_notice_last_day_after_start_day',
+      field: 'prior_notice_last_day',
+      message: t('booking.lastDayAfterStart'),
+    };
+  }
+  return null;
+}
+
+/** A locations.geojson problem, on the member it names. */
+export interface GeoJsonProblem extends RuleProblem {
+  level: 'error' | 'info';
+  value: string;
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function unknownMembers(
+  object: Record<string, unknown>,
+  known: string[],
+  prefix: string
+): GeoJsonProblem[] {
+  return Object.keys(object)
+    .filter((key) => !known.includes(key))
+    .map((key) => ({
+      level: 'info',
+      code: 'geo_json_unknown_element',
+      field: `${prefix}${key}`,
+      value: '',
+      message: t('geoRule.unknownElement', { element: `${prefix}${key}` }),
+    }));
+}
+
+function missingElement(field: string): GeoJsonProblem {
+  return {
+    level: 'error',
+    code: 'missing_required_element',
+    field,
+    value: '',
+    message: t('geoRule.missingElement', { element: field }),
+  };
+}
+
+/**
+ * The top level of locations.geojson: a FeatureCollection with only `type`
+ * and `features`. Ported from the validator's GeoJsonFileLoader. A root that
+ * is not an object is malformed_json's.
+ */
+export function geoJsonRootProblems(root: unknown): GeoJsonProblem[] {
+  if (!isObject(root)) {
+    return [];
+  }
+  const out: GeoJsonProblem[] = [];
+  if (!('type' in root)) {
+    out.push(missingElement('type'));
+  } else if (root.type !== 'FeatureCollection') {
+    out.push({
+      level: 'error',
+      code: 'unsupported_geo_json_type',
+      field: 'type',
+      value: String(root.type),
+      message: t('geoRule.rootType', { type: String(root.type) }),
+    });
+  }
+  out.push(...unknownMembers(root, ['type', 'features'], ''));
+  return out;
+}
+
+/**
+ * One locations.geojson feature: its required members, its type, a valid
+ * Polygon or MultiPolygon geometry, and members the spec does not define.
+ * Ported from the validator's GeoJsonFileLoader and GeoJsonGeometryValidator.
+ * A geometry type other than Polygon or MultiPolygon is
+ * unsupported_geometry_type's.
+ */
+export function zoneFeatureProblems(feature: unknown): GeoJsonProblem[] {
+  if (!isObject(feature)) {
+    return [];
+  }
+  const out: GeoJsonProblem[] = [];
+  if (String(feature.id ?? '').trim() === '') {
+    out.push(missingElement('id'));
+  }
+  if (!('type' in feature)) {
+    out.push(missingElement('type'));
+  } else if (feature.type !== 'Feature') {
+    out.push({
+      level: 'error',
+      code: 'unsupported_feature_type',
+      field: 'type',
+      value: String(feature.type),
+      message: t('geoRule.featureType', { type: String(feature.type) }),
+    });
+  }
+  if (!('properties' in feature)) {
+    out.push(missingElement('properties'));
+  }
+  const geometry = feature.geometry;
+  if (!isObject(geometry)) {
+    out.push(missingElement('geometry'));
+  } else if (!('type' in geometry)) {
+    out.push(missingElement('geometry.type'));
+  } else if (!('coordinates' in geometry)) {
+    out.push(missingElement('geometry.coordinates'));
+  } else if (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') {
+    const parsed = zoneArea(geometry);
+    if ('error' in parsed) {
+      out.push({
+        level: 'error',
+        code: 'invalid_geometry',
+        field: 'geometry',
+        value: String(geometry.type),
+        message: t('geoRule.invalidGeometry', {
+          type: String(geometry.type),
+          reason: parsed.error,
+        }),
+      });
+    }
+  }
+  out.push(
+    ...unknownMembers(feature, ['id', 'type', 'properties', 'geometry'], '')
+  );
+  if (isObject(geometry)) {
+    out.push(...unknownMembers(geometry, ['type', 'coordinates'], 'geometry.'));
+  }
+  return out;
+}
+
+/**
+ * A routes.txt continuous_pickup or continuous_drop_off that allows
+ * continuous stopping (0, 2 or 3), which no trip with a pickup/drop-off
+ * window may have; null when both are 1 or empty. Ported from the
+ * validator's ContinuousPickupDropOffValidator.
+ */
+export function routeContinuousField(
+  route: Record<string, unknown>
+): string | null {
+  for (const field of ['continuous_pickup', 'continuous_drop_off']) {
+    const value = cell(route, field);
+    if (value === '0' || value === '2' || value === '3') {
+      return field;
+    }
+  }
+  return null;
+}
+
+/** What the per-trip flex rules read beyond the trip's own stop_times. */
+export interface FlexTripContext {
+  /** Whether the feed has booking_rules.txt. */
+  hasBookingRules: boolean;
+  /** Whether two locations.geojson zones overlap; false when either is missing or invalid. */
+  zonesOverlap: (a: string, b: string) => boolean;
+}
+
+/** A problem of one stop_times row of a trip, by its index in the trip. */
+export interface FlexRowProblem extends RuleProblem {
+  index: number;
+  level: 'error' | 'warning';
+}
+
+/** pickup_type / drop_off_type with empty as 0, or null outside the enum. */
+function stopType(row: Record<string, unknown>, field: string): string | null {
+  const value = cell(row, field) || '0';
+  return /^[0-3]$/.test(value) ? value : null;
+}
+
+/** Window bounds in seconds, or null when either is empty or unreadable. */
+function windowSeconds(
+  row: Record<string, unknown>
+): { start: number; end: number } | null {
+  const start = cell(row, 'start_pickup_drop_off_window');
+  const end = cell(row, 'end_pickup_drop_off_window');
+  if (start === '' || end === '') {
+    return null;
+  }
+  const startSecs = TimeFormatter.timeToSeconds(start);
+  const endSecs = TimeFormatter.timeToSeconds(end);
+  return startSecs === null || endSecs === null
+    ? null
+    : { start: startSecs, end: endSecs };
+}
+
+/**
+ * The rules that read a whole trip's stop_times: a lone pickup-and-drop-off
+ * record, two overlapping zones served in overlapping windows with the same
+ * pickup_type or drop_off_type, and a missing booking rule. Ported from the
+ * validator's StopTimesRecordValidator, OverlappingPickupDropOffZoneValidator
+ * and PickupBookingRuleIdValidator. Errors come first, then warnings.
+ */
+export function flexTripProblems(
+  rows: Record<string, unknown>[],
+  ctx: FlexTripContext
+): FlexRowProblem[] {
+  const out: FlexRowProblem[] = [];
+
+  if (
+    rows.length === 1 &&
+    windowSeconds(rows[0]) !== null &&
+    cell(rows[0], 'pickup_type') === '2' &&
+    cell(rows[0], 'drop_off_type') === '2'
+  ) {
+    const field =
+      cell(rows[0], 'location_group_id') !== ''
+        ? 'location_group_id'
+        : 'location_id';
+    out.push({
+      index: 0,
+      level: 'error',
+      code: 'missing_stop_times_record',
+      field,
+      message: t('flexRule.missingRecord', { field }),
+    });
+  }
+
+  const windows = rows.map(windowSeconds);
+  for (let j = 1; j < rows.length; j++) {
+    for (let i = 0; i < j; i++) {
+      const a = rows[i];
+      const b = rows[j];
+      const pickupA = stopType(a, 'pickup_type');
+      const pickupB = stopType(b, 'pickup_type');
+      const dropA = stopType(a, 'drop_off_type');
+      const dropB = stopType(b, 'drop_off_type');
+      if (!pickupA || !pickupB || !dropA || !dropB) {
+        continue;
+      }
+      if (pickupA !== pickupB && dropA !== dropB) {
+        continue;
+      }
+      const locationA = cell(a, 'location_id');
+      const locationB = cell(b, 'location_id');
+      if (locationA === '' || locationB === '' || locationA === locationB) {
+        continue;
+      }
+      const wa = windows[i];
+      const wb = windows[j];
+      if (!wa || !wb || wa.start >= wb.end || wb.start >= wa.end) {
+        continue;
+      }
+      if (ctx.zonesOverlap(locationA, locationB)) {
+        out.push({
+          index: j,
+          level: 'error',
+          code: 'overlapping_zone_and_pickup_drop_off_window',
+          field: 'location_id',
+          message: t('flexRule.zoneOverlap', {
+            other: locationA,
+            seq: cell(a, 'stop_sequence'),
+          }),
+        });
+      }
+    }
+  }
+
+  if (ctx.hasBookingRules) {
+    rows.forEach((row, index) => {
+      for (const [typeField, windowField, ruleField] of [
+        [
+          'pickup_type',
+          'start_pickup_drop_off_window',
+          'pickup_booking_rule_id',
+        ],
+        [
+          'drop_off_type',
+          'end_pickup_drop_off_window',
+          'drop_off_booking_rule_id',
+        ],
+      ] as const) {
+        if (
+          cell(row, typeField) === '2' &&
+          cell(row, windowField) !== '' &&
+          cell(row, ruleField) === ''
+        ) {
+          out.push({
+            index,
+            level: 'warning',
+            code: 'missing_pickup_drop_off_booking_rule_id',
+            field: ruleField,
+            message: t('flexRule.bookingRuleMissing', {
+              field: ruleField,
+              typeField,
+            }),
+          });
+        }
+      }
+    });
+  }
+  return out;
 }
