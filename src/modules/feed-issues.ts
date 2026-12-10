@@ -83,14 +83,26 @@ export type FeedIssueRowSource = EditorFeed;
 
 /**
  * What `refreshFeedIssuesIfStale` needs to re-run a pass on its own: the
- * validator, the rows for the labels, and a key that tells it whether the feed
- * has moved since the last pass.
+ * validator, the rows for the labels, a key that tells it whether the feed
+ * has moved since the last pass, and the loaded feed's generation (null with
+ * no feed open).
  */
 export interface FeedIssueRevalidator {
-  validate(): Promise<ValidationResults>;
+  validate(
+    onProgress: (pass: string, progress: number) => void
+  ): Promise<ValidationResults>;
   source: FeedIssueRowSource;
   getStalenessKey(): string;
+  getFeedGeneration(): number | null;
 }
+
+/**
+ * Where the next published issues are: a pass running (its pass name and
+ * progress, 0 to 1), or scheduled passes held for the map.
+ */
+export type FeedIssuePassProgress =
+  | { waiting: false; pass: string; value: number }
+  | { waiting: true; pass: ''; value: 0 };
 
 /**
  * Files whose rows have their own page, and the page-state key to navigate by.
@@ -1289,6 +1301,47 @@ let pending: Promise<void> | null = null;
 /** Bumped on every publish, so a caller can tell whether its wait published. */
 let publishCount = 0;
 
+/** The feed generation the published issues were derived from. */
+let publishedGeneration: number | null = null;
+
+/** The running pass's progress, while one runs. */
+let passRunning: { pass: string; value: number } | null = null;
+
+const progressListeners = new Set<() => void>();
+
+/** Run `listener` whenever `getFeedIssuePassProgress` may have changed. */
+export function onFeedIssuePassProgress(listener: () => void): () => void {
+  progressListeners.add(listener);
+  return () => progressListeners.delete(listener);
+}
+
+function progressChanged(): void {
+  for (const listener of progressListeners) {
+    try {
+      listener();
+    } catch (error) {
+      console.error('[FeedIssues] progress listener failed:', error);
+    }
+  }
+}
+
+/** The pass running, or held for the map; null when neither. */
+export function getFeedIssuePassProgress(): FeedIssuePassProgress | null {
+  if (passRunning) {
+    return { waiting: false, ...passRunning };
+  }
+  return passGate ? { waiting: true, pass: '', value: 0 } : null;
+}
+
+/**
+ * Whether the published issues come from the loaded feed, even if edits have
+ * moved it on since. False from a feed load until its first pass publishes.
+ */
+export function feedIssuesFromLoadedFeed(): boolean {
+  const generation = revalidator?.getFeedGeneration() ?? null;
+  return generation === null || generation === publishedGeneration;
+}
+
 /** One issue kind in one file / field, with every row it was raised on. */
 export interface IssueGroup {
   file: string;
@@ -1635,6 +1688,7 @@ function publishFeedIssues(
   indexRowIssues(currentGroups);
   publishedSource = source;
   validatedKey = revalidator?.getStalenessKey() ?? null;
+  publishedGeneration = revalidator?.getFeedGeneration() ?? null;
   publishCount += 1;
   for (const listener of publishListeners) {
     try {
@@ -1698,8 +1752,13 @@ export async function refreshFeedIssuesIfStale(): Promise<boolean> {
     `[FeedIssues] revalidating: issues are from ${validatedKey}, feed is at ${key}`
   );
   const start = performance.mark('gtfs:issuePass:start').startTime;
+  passRunning = { pass: '', value: 0 };
+  progressChanged();
   pending = active
-    .validate()
+    .validate((pass, value) => {
+      passRunning = { pass, value };
+      progressChanged();
+    })
     .then((results) => {
       // The feed moved on while the pass ran. Publishing now would stamp these
       // results with the key they no longer describe, leaving issues from a
@@ -1719,6 +1778,8 @@ export async function refreshFeedIssuesIfStale(): Promise<boolean> {
     })
     .finally(() => {
       pending = null;
+      passRunning = null;
+      progressChanged();
     });
   await pending;
   return publishCount !== publishedBefore;
@@ -1758,8 +1819,16 @@ export function holdFeedIssuePassUntil(ready: Promise<unknown>): void {
   );
   passGate = gate;
   console.log('[FeedIssues] scheduled passes held');
+  progressChanged();
   if (passTimer !== null || cancelPassIdle !== null) {
     scheduleFeedIssuePass();
+  }
+}
+
+/** Resolve once no gate holds scheduled passes. */
+export async function feedIssuePassGateOpen(): Promise<void> {
+  while (passGate) {
+    await passGate;
   }
 }
 
@@ -1769,6 +1838,7 @@ function openPassGate(gate: Promise<void>): void {
   }
   passGate = null;
   console.log('[FeedIssues] scheduled passes released');
+  progressChanged();
   if (passWaitingOnGate) {
     passWaitingOnGate = false;
     scheduleFeedIssuePass();

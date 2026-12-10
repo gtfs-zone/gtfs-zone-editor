@@ -24,7 +24,10 @@ function emptyResults(): ValidationResults {
 export class GTFSValidator {
   constructor(private feed: EditorFeed) {}
 
-  async validateFeed(): Promise<ValidationResults> {
+  /** `onProgress` hears the running pass and the progress (0 to 1) per step. */
+  async validateFeed(
+    onProgress?: (pass: string, progress: number) => void
+  ): Promise<ValidationResults> {
     if (!this.feed.isOpen) {
       return emptyResults();
     }
@@ -40,6 +43,7 @@ export class GTFSValidator {
         );
         return step.results;
       }
+      onProgress?.(step.pass, step.progress);
     }
   }
 }

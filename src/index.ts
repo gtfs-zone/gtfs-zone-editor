@@ -227,10 +227,12 @@ export class GTFSEditor {
     // Validation reruns once edits settle; the Check modal and export also run
     // it on demand when the issues are behind the feed.
     setFeedIssueRevalidator({
-      validate: () => this.validator.validateFeed(),
+      validate: (onProgress) => this.validator.validateFeed(onProgress),
       source: this.feed,
       getStalenessKey: () =>
         `${this.feed.feedGeneration}:${this.feed.version}:${getShapeTolerance()}:${deepRunCount()}`,
+      getFeedGeneration: () =>
+        this.feed.isOpen ? this.feed.feedGeneration : null,
     });
     this.feed.onEdit(() => scheduleFeedIssuePass());
 

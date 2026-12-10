@@ -232,11 +232,22 @@ export interface ValidationResults {
   };
 }
 
-/** One `validateStep` reply: the pass still running, or the results. */
+/**
+ * One `validateStep` reply: the pass still running and the sweep's progress
+ * (0 to 1), or the results.
+ */
 export type ValidateStep =
-  { done: false; pass: string } | { done: true; results: ValidationResults };
+  | { done: false; pass: string; progress: number }
+  | { done: true; results: ValidationResults };
 
-type Pass = Generator<void, void, void>;
+/** A pass may yield its own share done (0 to 1) at a chunk boundary. */
+type Pass = Generator<number | void, void, void>;
+
+/** Where a sweep is: the running pass and the progress (0 to 1). */
+interface SweepAt {
+  pass: string;
+  progress: number;
+}
 
 /**
  * Declarations the generic sweep must not treat as hard references. They stay
@@ -481,7 +492,7 @@ function* eachRow(
   });
   for (let i = 0; i < ids.length; i++) {
     if (i > 0 && i % CONFIG.VALIDATE_CHUNK_ROWS === 0) {
-      yield;
+      yield i / ids.length;
     }
     fn(s.row(table, ids[i])!, i);
   }
@@ -1844,7 +1855,7 @@ function* references(c: Sweep): Pass {
   });
   for (let i = 0; i < ids.length; i++) {
     if (i > 0 && i % CONFIG.VALIDATE_CHUNK_ROWS === 0) {
-      yield;
+      yield i / ids.length;
     }
     const id = ids[i];
     if (c.s.stopListKey(id) === null) {
@@ -2959,7 +2970,7 @@ function* shapeCleanup(c: Sweep): Pass {
       scan.next++;
       if (points >= CONFIG.VALIDATE_CHUNK_ROWS) {
         points = 0;
-        yield;
+        yield scan.next / scan.ids.length;
       }
     }
     for (const shapeId of scan.ids) {
@@ -3513,22 +3524,27 @@ function* duplicateStops(c: Sweep): Pass {
   }
 }
 
-/** The whole sweep; yields the running pass's name at each chunk boundary. */
+/**
+ * The whole sweep; yields where it is at each chunk boundary. A pass's share
+ * only moves forward, as one that walks several tables restarts it per table.
+ */
 function* sweep(
   s: FeedStore,
   extensionColumns: Record<string, string[]>,
   shapeToleranceM: number
-): Generator<string, ValidationResults, void> {
+): Generator<SweepAt, ValidationResults, void> {
   const c = new Sweep(s, extensionColumns, shapeToleranceM);
   const timings: string[] = [];
-  for (const [name, pass] of PASSES) {
+  for (const [index, [name, pass]] of PASSES.entries()) {
     const t0 = performance.now();
     const g = pass(c);
-    while (g && !g.next().done) {
-      yield name;
+    let share = 0;
+    for (let r = g?.next(); r && !r.done; r = g!.next()) {
+      share = Math.max(share, r.value ?? 0);
+      yield { pass: name, progress: (index + share) / PASSES.length };
     }
     timings.push(`${name} ${Math.round(performance.now() - t0)}ms`);
-    yield name;
+    yield { pass: name, progress: (index + 1) / PASSES.length };
   }
   console.log(`[FeedValidator] passes: ${timings.join(', ')}`);
   return {
@@ -3554,11 +3570,13 @@ function* resimplify(
   s: FeedStore,
   extensionColumns: Record<string, string[]>,
   shapeToleranceM: number
-): Generator<string, ValidationResults, void> {
+): Generator<SweepAt, ValidationResults, void> {
   const c = new Sweep(s, extensionColumns, shapeToleranceM);
   const g = shapeCleanup(c);
-  while (!g.next().done) {
-    yield 'shapeCleanup';
+  let share = 0;
+  for (let r = g.next(); !r.done; r = g.next()) {
+    share = Math.max(share, r.value ?? 0);
+    yield { pass: 'shapeCleanup', progress: share };
   }
   const at = results.info.findIndex((m) => m.code === 'shape_simplifiable');
   const info = results.info.filter((m) => m.code !== 'shape_simplifiable');
@@ -3576,7 +3594,7 @@ export class FeedValidator {
     store: FeedStore;
     revision: number;
     shapeToleranceM: number;
-    gen: Generator<string, ValidationResults, void>;
+    gen: Generator<SweepAt, ValidationResults, void>;
     t0: number;
   } | null = null;
   private last: {
@@ -3636,7 +3654,7 @@ export class FeedValidator {
           return { done: true, results: r.value };
         }
         if (performance.now() >= until) {
-          return { done: false, pass: r.value };
+          return { done: false, ...r.value };
         }
       }
     } catch (err) {

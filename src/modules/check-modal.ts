@@ -9,7 +9,11 @@
  * Back/Forward moves between the levels. The modal follows
  * every publish of the issues, so a fix drops its rows and the counts update.
  *
- * Also owns the navbar Check badge (open errors plus warnings).
+ * Until the loaded feed's first pass publishes, level 1 shows that pass's
+ * progress; later passes show only a thin bar above the last result.
+ *
+ * Also owns the navbar Check badge (open errors plus warnings, a spinner until
+ * the first result).
  */
 
 import {
@@ -19,6 +23,7 @@ import {
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import type { NavigationEvent } from 'gtfs-zone-web-common/ui/page-state-manager';
+import { NAVBAR_BADGE_CLASS } from 'gtfs-zone-web-common/ui/navbar-actions';
 import {
   setIssueNavbarBadge,
   renderIssueList,
@@ -33,12 +38,16 @@ import {
   feedIssueGroupLabel,
   feedIssueListRow,
   feedIssueRule,
+  feedIssuePassGateOpen,
+  feedIssuesFromLoadedFeed,
   feedIssuesNeedRefresh,
   getFeedIssueGroup,
   getFeedIssueGroups,
+  getFeedIssuePassProgress,
   getIssueAction,
   getIssueActions,
   groupKey,
+  onFeedIssuePassProgress,
   onFeedIssuesPublished,
   refreshFeedIssuesIfStale,
   type IssueGroup,
@@ -186,10 +195,24 @@ function navigateToHref(href: string): void {
   void getPageStateManager().navigateTo(state);
 }
 
-/** Set the navbar badge: red with errors open, amber with warnings only. */
+const CHECK_BADGE_ID = 'check-count-badge';
+
+/**
+ * Set the navbar badge: a spinner until the loaded feed's first result, then
+ * red with errors open, amber with warnings only.
+ */
 function updateCheckBadge(): void {
+  if (!feedIssuesFromLoadedFeed()) {
+    const el = document.getElementById(CHECK_BADGE_ID);
+    if (el) {
+      el.className = `${NAVBAR_BADGE_CLASS} badge-ghost`;
+      el.innerHTML = '<span class="loading loading-spinner loading-xs"></span>';
+      el.title = t('check.pass.starting');
+    }
+    return;
+  }
   setIssueNavbarBadge(
-    'check-count-badge',
+    CHECK_BADGE_ID,
     getFeedIssueGroups().map(feedIssueListRow)
   );
 }
@@ -197,7 +220,38 @@ function updateCheckBadge(): void {
 /** Keep the navbar badge on the last published issues. */
 export function initCheckBadge(): void {
   onFeedIssuesPublished(updateCheckBadge);
+  onFeedIssuePassProgress(updateCheckBadge);
   updateCheckBadge();
+}
+
+/**
+ * The pass's progress: before the loaded feed's first result, a bar with the
+ * pass name (or "Waiting for the map" while the map holds passes); after it, a
+ * thin bar while a pass runs, else an empty placeholder.
+ */
+function renderPassProgress(): string {
+  const progress = getFeedIssuePassProgress();
+  const value = Math.round((progress?.value ?? 0) * 100);
+  if (feedIssuesFromLoadedFeed()) {
+    return progress && !progress.waiting
+      ? `<progress class="progress progress-primary w-full h-1 block mb-2" value="${value}" max="100" data-check-progress></progress>`
+      : '<div class="hidden" data-check-progress></div>';
+  }
+  let text: string;
+  if (progress?.waiting) {
+    text = t('check.pass.waiting');
+  } else if (progress?.pass) {
+    text = t('check.pass.running', {
+      pass: t(`check.pass.${progress.pass}` as 'check.pass.routes'),
+    });
+  } else {
+    text = t('check.pass.starting');
+  }
+  return `
+    <div class="flex flex-col gap-1 py-6" data-check-progress>
+      <progress class="progress progress-primary w-full" value="${value}" max="100"></progress>
+      <p class="text-xs opacity-60">${escapeHtml(text)}</p>
+    </div>`;
 }
 
 /**
@@ -349,6 +403,7 @@ export async function showCheckModal(
     const rows = getFeedIssueGroups().map(feedIssueListRow);
     root.innerHTML = `
       <div class="flex-1 min-h-0 overflow-y-auto">
+        ${renderPassProgress()}
         ${renderDeepControls(deps.feed)}
         ${renderIssueList(rows)}
       </div>
@@ -480,21 +535,31 @@ export async function showCheckModal(
     }
   };
 
-  /** Waits for a pass that describes the feed as it is, then draws. */
+  /**
+   * Draws from the last result while a pass catches up with edits, and
+   * follows its publish. Before the loaded feed's first result it shows that
+   * pass's progress, waits for the map to release passes, then draws.
+   */
   const showWhenCurrent = async (
     key: string | undefined,
     row: string | undefined
   ): Promise<void> => {
+    const fromLoadedFeed = feedIssuesFromLoadedFeed();
     const root = body();
-    if (root && feedIssuesNeedRefresh()) {
+    if (fromLoadedFeed) {
+      show(key, row);
+    } else if (root) {
       dropInstanceList();
-      root.innerHTML = renderModalLoading();
+      root.innerHTML = renderPassProgress();
+      await feedIssuePassGateOpen();
     }
     // A pass discarded because the feed moved on leaves the issues stale.
-    do {
+    while (body() && feedIssuesNeedRefresh()) {
       await refreshFeedIssuesIfStale();
-    } while (body() && feedIssuesNeedRefresh());
-    show(key, row);
+    }
+    if (!fromLoadedFeed && body()) {
+      show(key, row);
+    }
   };
 
   const onNavigate = (event: NavigationEvent<PageState>): void => {
@@ -515,6 +580,14 @@ export async function showCheckModal(
       }
     } else {
       refreshItems?.();
+    }
+  };
+
+  /** Redraws the pass's progress in place, where the level shows it. */
+  const onPassProgress = (): void => {
+    const el = body()?.querySelector('[data-check-progress]');
+    if (el) {
+      el.outerHTML = renderPassProgress();
     }
   };
 
@@ -544,6 +617,7 @@ export async function showCheckModal(
   getPageStateManager().addNavigationHandler(onNavigate);
   const unsubscribe = onFeedIssuesPublished(onPublished);
   const unsubscribeDeep = onDeepValidationChange(onDeepChange);
+  const unsubscribeProgress = onFeedIssuePassProgress(onPassProgress);
   try {
     await showModal({
       title: t('check.title'),
@@ -567,6 +641,7 @@ export async function showCheckModal(
     dropInstanceList();
     unsubscribe();
     unsubscribeDeep();
+    unsubscribeProgress();
     getPageStateManager().removeNavigationHandler(onNavigate);
   }
 }

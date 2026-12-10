@@ -75,6 +75,7 @@ describe('Whole-row issue markers', () => {
       validate: () => Promise.resolve(results),
       source: {} as EditorFeed,
       getStalenessKey: () => 'k1',
+      getFeedGeneration: () => null,
     });
     await refreshFeedIssuesIfStale();
 
