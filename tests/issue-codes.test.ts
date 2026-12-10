@@ -1,14 +1,20 @@
 /**
  * Issue codes: a code marked `validator` is a live MobilityData validator
  * notice, and an `editor` code is not, so Check reports line up with the
- * validator's; only a `validator` code links to the validator's rule. Notices are read from the coverage table.
+ * validator's; only a `validator` code links to the validator's rule and
+ * carries the validator's severity. Notices and their severities are read
+ * from the coverage table.
  * docs/validation-coverage.md
  * https://gtfs-validator.mobilitydata.org/rules.html
  */
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ISSUE_CODES, validatorRuleUrl } from '../src/utils/issue-codes';
+import {
+  ISSUE_CODES,
+  validatorRuleUrl,
+  validatorSeverity,
+} from '../src/utils/issue-codes';
 
 const doc = readFileSync(
   new URL('../docs/validation-coverage.md', import.meta.url),
@@ -18,11 +24,16 @@ const notices = doc.slice(
   doc.indexOf('## Notices'),
   doc.indexOf('### Deprecated')
 );
-const liveNotices = new Set(
-  [...notices.matchAll(/^\| \[`([a-z0-9_]+)`\]/gm)].map((match) => match[1])
+const noticeSeverity = new Map(
+  [...notices.matchAll(/^\| \[`([a-z0-9_]+)`\][^|]*\| (\w+) \|/gm)].map(
+    (match) => [match[1], match[2]]
+  )
 );
+const liveNotices = new Set(noticeSeverity.keys());
 
-const codes = Object.entries(ISSUE_CODES);
+const codes = Object.entries(ISSUE_CODES).map(
+  ([code, info]) => [code, info.provenance] as const
+);
 
 describe('ISSUE_CODES', () => {
   it('reads the notices from the coverage table', () => {
@@ -33,6 +44,15 @@ describe('ISSUE_CODES', () => {
     '%s is a validator notice',
     (code) => {
       expect(liveNotices.has(code)).toBe(true);
+    }
+  );
+
+  it.each(codes.filter(([, provenance]) => provenance === 'validator'))(
+    '%s has the severity of its notice',
+    (code) => {
+      expect(validatorSeverity(code as keyof typeof ISSUE_CODES)).toBe(
+        noticeSeverity.get(code)
+      );
     }
   );
 
@@ -54,5 +74,10 @@ describe('ISSUE_CODES', () => {
       'https://gtfs-validator.mobilitydata.org/rules.html#missing_required_field-rule'
     );
     expect(validatorRuleUrl('duplicate_stop')).toBeUndefined();
+  });
+
+  it('gives editor codes no severity', () => {
+    expect(validatorSeverity('new_line_in_value')).toBe('error');
+    expect(validatorSeverity('duplicate_stop')).toBeUndefined();
   });
 });
