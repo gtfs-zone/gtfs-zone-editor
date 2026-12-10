@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2020-2021 Google LLC
+// SPDX-FileCopyrightText: 2021 MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+// Ported to TypeScript from the MobilityData GTFS validator, with changes.
+
 /**
  * The rules stops.txt puts on a location's place in its station: which
  * location types need or forbid a parent_station, which type that parent must

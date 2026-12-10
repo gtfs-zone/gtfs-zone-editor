@@ -339,6 +339,12 @@ const onDemandPage: HelpPage = {
 const ABOUT_APP: AboutApp = {
   name: 'edit.gtfs.zone',
   blurb: [t('help.intro')],
+  blurbFooter: t('help.about.validatorCredit', {
+    link: renderExternalLink(
+      'https://github.com/MobilityData/gtfs-validator',
+      'MobilityData GTFS Validator'
+    ),
+  }),
   contactSubject: t('help.about.subject'),
   repo: 'gtfs-zone-editor',
   sibling: {

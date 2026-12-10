@@ -105,6 +105,8 @@ export const help = {
     'Give a stop_time a pickup and drop-off window instead of an arrival and departure, point it at a zone or location group, and name the booking rule it uses.',
   'help.about.subject': 'edit.gtfs.zone feedback',
   'help.about.sibling': 'watch a GTFS Realtime feed on a live map',
+  'help.about.validatorCredit':
+    'Many Check rules are ported from the {link} (Apache-2.0).',
   'help.mapKey.label': 'Map Key',
   'help.mapKey.title': 'Reading the map symbols',
   'help.mapKey.unlocated': 'Node with no location',

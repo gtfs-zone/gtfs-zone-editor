@@ -111,6 +111,8 @@ export const help: Translation<typeof en> = {
     "Donnez à un stop_time une plage de prise en charge et de dépose au lieu d'une arrivée et d'un départ, faites-le pointer vers une zone ou un groupe d'emplacements, et indiquez la règle de réservation utilisée.",
   'help.about.subject': 'Retour sur edit.gtfs.zone',
   'help.about.sibling': 'suivez un flux GTFS Realtime sur une carte en direct',
+  'help.about.validatorCredit':
+    'De nombreuses règles de vérification sont reprises du {link} (Apache-2.0).',
   'help.mapKey.label': 'Légende de la carte',
   'help.mapKey.title': 'Lire les symboles de la carte',
   'help.mapKey.unlocated': 'Nœud sans position',

@@ -6,6 +6,11 @@ Mapped against the validator's `master` at `6bc66da` (2026-12-01): every
 `@GtfsValidationNotice` under `main/` and `core/`, 196 live notices plus 4
 deprecated ones.
 
+The rules in `src/utils/stop-rules.ts`, `pathway-rules.ts` and
+`transfer-rules.ts`, and their tests, are ported from the validator, which is
+Apache-2.0 (`LICENSES/Apache-2.0.txt`); each carries its upstream copyright
+in an SPDX header.
+
 ## Legend
 
 - **Severity**: the validator's.

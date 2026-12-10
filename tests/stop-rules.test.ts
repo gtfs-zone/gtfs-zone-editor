@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2020-2021 Google LLC
+// SPDX-FileCopyrightText: 2021 MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+// Ported to TypeScript from the MobilityData GTFS validator, with changes.
+
 /**
  * Stop rules: a location's parent_station, stop_access, stop_times use and
  * elevator level_id follow the stops.txt conditions, reported under the

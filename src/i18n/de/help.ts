@@ -117,6 +117,8 @@ export const help: Translation<typeof en> = {
   'help.about.subject': 'Feedback zu edit.gtfs.zone',
   'help.about.sibling':
     'einen GTFS-Realtime-Feed auf einer Live-Karte verfolgen',
+  'help.about.validatorCredit':
+    'Viele Prüfregeln stammen aus dem {link} (Apache-2.0).',
   'help.mapKey.label': 'Legende',
   'help.mapKey.title': 'Die Kartensymbole lesen',
   'help.mapKey.unlocated': 'Knoten ohne Standort',

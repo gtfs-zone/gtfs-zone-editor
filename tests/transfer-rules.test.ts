@@ -1,3 +1,7 @@
+// SPDX-FileCopyrightText: MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+// Ported to TypeScript from the MobilityData GTFS validator, with changes.
+
 /**
  * Transfer rules: a transfer stop is a stop, platform or station, a named
  * trip runs on the named route and calls at the named stop (or a stop of

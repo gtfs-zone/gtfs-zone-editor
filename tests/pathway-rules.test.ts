@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2021 Google LLC
+// SPDX-FileCopyrightText: MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+// Ported to TypeScript from the MobilityData GTFS validator, with changes.
+
 /**
  * Pathway rules: exit gates run one way, a pathway ends at a platform,
  * entrance, node or boarding area that is not reached from the street, and
