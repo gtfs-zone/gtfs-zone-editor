@@ -4,6 +4,7 @@
  * Accessed via Objects tab -> Route -> Service ID
  */
 
+import { gtfsName } from 'gtfs-zone-web-common/gtfs/field';
 import { Stops, StopTimes, Trips } from '../types/gtfs-entities';
 import type { StopTimeRef } from 'gtfs-zone-web-common/gtfs/types';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
@@ -90,7 +91,7 @@ import {
   validateFrequencyRow,
   frequencyPeriodKey,
 } from '../utils/frequency-rules';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 import { fieldInputError } from '../utils/spec-field-edit';
 
 /**
@@ -836,7 +837,7 @@ export class ScheduleController {
     }
 
     const picked = await showOptionPickerModal({
-      title: t('sched.addFieldTitle'),
+      title: tHtml('sched.addFieldTitle'),
       options,
       searchable: true,
     });
@@ -967,7 +968,7 @@ export class ScheduleController {
       mode: 'compact',
     });
     popover.innerHTML = `
-      <div class="px-1 pb-1 text-xs opacity-60 font-mono truncate">${escapeHtml(cell.tripId)} - stop_sequence ${escapeHtml(record.stop_sequence)}</div>
+      <div class="px-1 pb-1 text-xs opacity-60 font-mono truncate">${escapeHtml(cell.tripId)} - ${gtfsName('stop_sequence')} ${escapeHtml(record.stop_sequence)}</div>
       ${body}
     `;
     this.positionStopTimePopover();
@@ -1304,7 +1305,7 @@ export class ScheduleController {
       }));
 
     openInlineMenu(span, {
-      title: t('field.selectTitle', { field }),
+      title: tHtml('field.selectTitle', { field }),
       currentValue: value ?? '',
       options: restricted
         ? enumOptions
@@ -1732,7 +1733,7 @@ export class ScheduleController {
     const enumOptions = getEnumOptions(field) ?? [];
 
     openInlineMenu(span, {
-      title: t('field.selectTitle', { field }),
+      title: tHtml('field.selectTitle', { field }),
       currentValue: value ?? '',
       options: [
         { value: '', label: '-' },
@@ -2649,7 +2650,7 @@ export class ScheduleController {
 
     if (fieldKind === 'enum') {
       openInlineMenu(span, {
-        title: t('field.selectTitle', { field }),
+        title: tHtml('field.selectTitle', { field }),
         currentValue: value ?? '',
         options: [
           { value: '', label: t('sched.emptySameAs0') },
@@ -3882,7 +3883,7 @@ export class ScheduleController {
           label: t('sched.flipLabel'),
           type: 'checkbox',
           presence: 'Optional',
-          note: t('sched.flipNote'),
+          note: tHtml('sched.flipNote'),
         },
       ],
       validate: (values) =>
@@ -4049,7 +4050,7 @@ export class ScheduleController {
       title: t('sched.tripHasStopTimes'),
       body: `<p>${t('sched.tripHasStopTimesBody', {
         trip: `<strong>${trip_id}</strong>`,
-        stopTimes: `<strong>${t('count.stopTimes', { count: stopTimes.length })}</strong>`,
+        stopTimes: `<strong>${tHtml('count.stopTimes', { count: stopTimes.length })}</strong>`,
       })}</p>
              <p class="mt-3">${t('sched.tripCascade')}</p>`,
       enterAction: 1,

@@ -12,7 +12,7 @@ import { updateOp } from '../feed/patch-build';
 import { getStopDisplay, renderOptionLabel } from '../utils/entity-display';
 import { specStoreName } from '../utils/spec-field-edit';
 import { GTFS_TABLES } from '../types/gtfs';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 const INSTANCE_ID = 'levels';
 const STOPS_STORE = specStoreName(GTFS_TABLES.STOPS);
@@ -95,7 +95,7 @@ export class LevelsController {
       tableName: GTFS_TABLES.LEVELS,
       rows: [],
       deps: { feed: this.feed },
-      emptyMessage: t('levels.empty'),
+      emptyMessage: tHtml('levels.empty'),
       columnOverrides: {
         level_id: { widthClass: 'min-w-64' },
       },

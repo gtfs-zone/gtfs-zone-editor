@@ -37,7 +37,7 @@ import {
   setWeekdayToggle,
 } from '../utils/weekday-toggles';
 import { defaultServiceRange } from '../utils/default-values';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 /**
  * ServiceDaysController - Manages GTFS calendar and calendar_dates editing
@@ -352,7 +352,7 @@ export class ServiceDaysController {
     if (!calendar) {
       return `
         <div class="text-xs text-base-content/60">
-          ${t('svc.noCalendarRow')}
+          ${tHtml('svc.noCalendarRow')}
         </div>
       `;
     }

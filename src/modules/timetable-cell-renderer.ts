@@ -27,8 +27,9 @@ import {
   fieldLabel,
   fieldTooltip,
   gtfsField,
+  gtfsName,
 } from 'gtfs-zone-web-common/gtfs/field';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 /** Everything one cell needs to render its stack of sub-rows. */
 export interface StopTimeCellParams {
@@ -247,7 +248,7 @@ export class TimetableCellRenderer {
     // to every cell. Hidden until the cell is hovered or focused, or the grid
     // would be littered with plus signs.
     const addFieldTip =
-      `<div>${t('tt.addFieldTitle', { file: '<code>stop_times.txt</code>' })}</div>` +
+      `<div>${tHtml('tt.addFieldTitle', { file: 'stop_times.txt' })}</div>` +
       `<div class="opacity-70">${t('tt.addFieldText')}</div>`;
     const addField = `
       <button
@@ -443,7 +444,7 @@ export class TimetableCellRenderer {
       const reason = presence.get(field)?.reason;
       // The value first, then why it is flagged, then the field's spec entry.
       const tip =
-        `<div><code>${escapeHtml(field)}</code> = ${escapeHtml(this.displayValue(field, 'enum', value))}</div>` +
+        `<div>${gtfsName(field)} = ${escapeHtml(this.displayValue(field, 'enum', value))}</div>` +
         (reason ? `<div class="text-error">${escapeHtml(reason)}</div>` : '') +
         fieldTooltip(gtfsField('stop_times.txt', field));
       return `<button
@@ -464,7 +465,9 @@ export class TimetableCellRenderer {
         class="stop-time-more field-tooltip-trigger inline-flex items-center rounded px-0.5 cursor-pointer hover:bg-base-200 ${otherSet ? 'text-primary' : 'opacity-0 group-hover:opacity-60'}"
         data-trip-id="${escapeHtml(params.trip_id)}"
         data-stop-index="${params.stopIndex}"
-        ${tooltipContentAttr(escapeHtml(otherSet ? t('tt.moreFieldsSet') : t('tt.moreFields')))}
+        ${tooltipContentAttr(
+          otherSet ? tHtml('tt.moreFieldsSet') : tHtml('tt.moreFields')
+        )}
       >${renderMoreFieldsIcon()}</button>`;
 
     // Any issue on this stop_time, on any field, opens Check on it.
@@ -593,10 +596,9 @@ export class TimetableCellRenderer {
           // The portal tooltip shows on keyboard focus too, so a warning is
           // reachable without a pointer.
           tooltipContentAttr(
-            [
-              `<code>${escapeHtml(field)}</code>`,
-              ...titleParts.slice(1).map(escapeHtml),
-            ].join('<br>')
+            [gtfsName(field), ...titleParts.slice(1).map(escapeHtml)].join(
+              '<br>'
+            )
           )
         }`;
     const display =

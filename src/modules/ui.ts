@@ -61,7 +61,7 @@ import {
   overlayFileNames,
 } from '../utils/spec-origin';
 import { googleExtension } from 'gtfs-zone-web-common/gtfs/spec/extensions/google';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
 import { fileNameLink } from 'gtfs-zone-web-common/gtfs/field';
 
@@ -1104,10 +1104,10 @@ export class UIController {
       }
     };
     await showModal({
-      title: t('export.versionTitle'),
+      title: tHtml('export.versionTitle'),
       body: `
         <div class="space-y-3" data-export-feed-version>
-          <p class="text-sm">${t('export.versionBody')}</p>
+          <p class="text-sm">${tHtml('export.versionBody')}</p>
           ${field}
           <p id="${errorId}" class="text-error text-sm hidden"></p>
         </div>
@@ -1339,7 +1339,7 @@ export class UIController {
           feedProgressIndicator.updateProgress(
             'export',
             p.totalRows > 0 ? Math.min(100, (100 * p.rows) / p.totalRows) : 0,
-            t('export.writing', { file: p.file })
+            { html: tHtml('export.writing', { file: p.file }) }
           ),
       });
       downloadBlob(

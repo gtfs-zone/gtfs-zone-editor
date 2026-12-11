@@ -53,7 +53,7 @@ import {
   languageOptions,
 } from '../utils/constrained-values';
 import { GTFS_TABLES } from '../types/gtfs';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 export type TranslationsModalDeps = EditableTableDeps;
 
@@ -86,11 +86,11 @@ const ALL_ROWS_ID = 'all-rows';
 const RAW_INSTANCE_ID = 'translations-table';
 const SEARCH_DEBOUNCE_MS = 200;
 
-const INTRO = t('translations.intro');
+const INTRO = tHtml('translations.intro');
 
-const MATRIX_NOTE = t('translations.matrixNote');
+const MATRIX_NOTE = tHtml('translations.matrixNote');
 
-const RAW_NOTE = t('translations.rawNote');
+const RAW_NOTE = tHtml('translations.rawNote');
 
 interface PaneFilter {
   search: string;
@@ -578,7 +578,10 @@ export async function showTranslationsModal(
     tableName: GTFS_TABLES.TRANSLATIONS,
     rows: [],
     deps,
-    emptyMessage: emptyState(GTFS_TABLES.TRANSLATIONS, t('translations.hint')),
+    emptyMessage: emptyState(
+      GTFS_TABLES.TRANSLATIONS,
+      tHtml('translations.hint')
+    ),
     columnOverrides: {
       field_name: {
         suggestions: () => Promise.resolve(allTranslatableFieldNames()),
@@ -704,7 +707,7 @@ export async function showTranslationsModal(
             entry.id === 'feed_info'
               ? entry.file
               : `${entry.file}: ${entry.fields[0]}`,
-          note: `${escapeHtml(MATRIX_NOTE)} ${docLink('translationstxt')}`,
+          note: `${MATRIX_NOTE} ${docLink('translationstxt')}`,
           count: async () =>
             (await scanTranslations()).counts.get(entry.id) ?? 0,
           renderPane: () => {
@@ -716,7 +719,7 @@ export async function showTranslationsModal(
           id: ALL_ROWS_ID,
           group: 'translations.txt',
           label: t('translations.allRows'),
-          note: `${escapeHtml(RAW_NOTE)} ${docLink('translationstxt')}`,
+          note: `${RAW_NOTE} ${docLink('translationstxt')}`,
           count: async () => (await rowsOf(GTFS_TABLES.TRANSLATIONS)).length,
           renderPane: () => {
             activeEntry = null;

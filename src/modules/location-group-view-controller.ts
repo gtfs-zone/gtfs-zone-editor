@@ -19,7 +19,7 @@ import type { EditorFeed, FeedRow } from '../feed/editor-feed';
 import { deleteOp, insertOp } from '../feed/patch-build';
 import { renderInlineEntityFields } from '../utils/inline-editable-field';
 import { showOptionPickerModal } from './option-picker-modal';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 const MEMBER_ROW = 'location-group-member-row';
 const MEMBER_REMOVE = 'location-group-member-remove';
@@ -133,7 +133,7 @@ export class LocationGroupViewController {
       // rather than dropping the row and hiding the problem.
       const label = stop
         ? renderCardLabel(getStopDisplay(stop))
-        : `<span class="font-mono text-error">${t('view.missingStop', { id: escapeHtml(stop_id) })}</span>`;
+        : `<span class="font-mono text-error">${tHtml('view.missingStop', { id: stop_id })}</span>`;
       rows.push(`
         <div class="flex items-center gap-3 p-3 rounded-lg hover:bg-base-200 transition-colors ${MEMBER_ROW}" data-stop-id="${escapeHtml(stop_id)}">
           <div class="flex-1 min-w-0 cursor-pointer">${label}</div>
@@ -155,7 +155,7 @@ export class LocationGroupViewController {
         ? await feed.where('trips', [{ col: 'trip_id', in: tripIds }])
         : [];
     if (trips.length === 0) {
-      return `<p class="text-sm opacity-60">${t('view.groupNoStopTimes')}</p>`;
+      return `<p class="text-sm opacity-60">${tHtml('view.groupNoStopTimes')}</p>`;
     }
 
     const counts = new Map<string, number>();

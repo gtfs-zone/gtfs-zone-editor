@@ -44,7 +44,8 @@ import {
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { promptNewEntity } from './entity-form-modal';
 import { firstFreeId } from '../utils/inline-entity-creator';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
+import { fillHtml } from '../utils/html-text';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
 import { CONFIG } from '../config';
 import { renderModalLoading } from '../utils/modal-loading';
@@ -825,11 +826,13 @@ export async function deleteShape(
     body: `<p>${
       trips.length === 0
         ? t('shapes.deleteBody', { id, points: pointCount })
-        : t('shapes.deleteBodyTrips', {
-            id,
-            points: pointCount,
-            count: trips.length,
-          })
+        : fillHtml(
+            tHtml('shapes.deleteBodyTrips', {
+              points: pointCount,
+              count: trips.length,
+            }),
+            { id }
+          )
     }</p>`,
     escapeAction: 1,
     actions: [

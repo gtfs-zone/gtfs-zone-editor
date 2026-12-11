@@ -49,3 +49,13 @@ export function htmlParts(html: string): InstancePart[] {
   }
   return parts;
 }
+
+/**
+ * `tHtml` output with `{name}` placeholders it was given no value for filled
+ * with `values`, which are already HTML (ids in `<code>`, nested messages).
+ */
+export function fillHtml(html: string, values: Record<string, string>): string {
+  return html.replace(/\{(\w+)\}/g, (match, name: string) =>
+    name in values ? values[name] : match
+  );
+}

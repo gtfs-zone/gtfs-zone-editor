@@ -66,7 +66,7 @@ import {
 import { renderTimeHtml } from './time-formatter';
 import type { GTFSFieldSpec } from 'gtfs-zone-web-common/gtfs/spec/types';
 import type { z } from 'zod';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 import type { EditorFeed } from '../feed/editor-feed';
 import { insertOp, updateOp } from '../feed/patch-build';
 
@@ -474,7 +474,7 @@ function openFieldEditor(span: HTMLElement): void {
 
   if (kind === 'enum') {
     openInlineMenu(span, {
-      title: t('field.selectTitle', { field }),
+      title: tHtml('field.selectTitle', { field }),
       currentValue: current,
       options: [
         { value: '', label: '-' },
@@ -497,7 +497,7 @@ function openFieldEditor(span: HTMLElement): void {
         });
       }
       const picked = await showOptionPickerModal({
-        title: t('field.selectTitle', { field }),
+        title: tHtml('field.selectTitle', { field }),
         options: [{ value: '', primary: t('common.noneOption') }, ...options],
         selectedValue: current,
         searchable: true,
@@ -549,7 +549,7 @@ async function openConstrainedPicker(
 
   let custom = false;
   const picked = await showOptionPickerModal({
-    title: t('field.selectTitle', { field }),
+    title: tHtml('field.selectTitle', { field }),
     options: [
       { value: '', primary: t('common.noneOption') },
       ...extra,

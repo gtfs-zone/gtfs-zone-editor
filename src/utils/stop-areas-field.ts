@@ -25,7 +25,7 @@ import {
   getEffectiveAreasForStop,
   stopLocationType,
 } from './area-hierarchy';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 /** Marks the container this module's delegated listeners refresh. */
 const FIELD_CLASS = 'stop-areas-field';
@@ -119,7 +119,7 @@ function stationLabel(stop_id: string): string {
 function renderContent(stop: Record<string, unknown>): string {
   const stop_id = String(stop.stop_id ?? '');
   if (!canStopHaveAreas(stop)) {
-    return `<p class="px-1 py-1.5 text-sm opacity-60">${t('areas.notAllowed', { type: String(stopLocationType(stop)) })}</p>`;
+    return `<p class="px-1 py-1.5 text-sm opacity-60">${tHtml('areas.notAllowed', { type: String(stopLocationType(stop)) })}</p>`;
   }
   if (!deps) {
     return '';

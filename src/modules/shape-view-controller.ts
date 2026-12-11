@@ -2,6 +2,7 @@
  * Browse page for one shape: the shapes.txt points sharing a shape_id.
  */
 
+import { gtfsName } from 'gtfs-zone-web-common/gtfs/field';
 import { GTFS_TABLES } from '../types/gtfs';
 import type { Shapes } from '../types/gtfs-entities';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
@@ -50,7 +51,7 @@ import {
 } from '../utils/shape-geojson';
 import { formatDistance, simplifyShapeRows } from '../utils/shape-simplify';
 import { getShapeTolerance } from '../utils/shape-tolerance';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 const SHAPE_PAGE = 'shape-page';
 const DELETE_BTN = 'shape-delete-btn';
@@ -184,8 +185,8 @@ function renderSequence(
 
   const stopCount =
     sequence.stop_ids.length === 0
-      ? t('view.shapeNoStopTimes')
-      : t('count.stops', { count: sequence.stop_ids.length });
+      ? tHtml('view.shapeNoStopTimes')
+      : tHtml('count.stops', { count: sequence.stop_ids.length });
 
   return `
     <div class="card bg-base-100 shadow-lg">
@@ -201,7 +202,7 @@ function renderSequence(
           ${brouter}
         </div>
         <div class="flex flex-wrap gap-1">
-          <div class="badge badge-outline badge-sm">${escapeHtml(stopCount)}</div>
+          <div class="badge badge-outline badge-sm">${stopCount}</div>
           <div class="badge badge-outline badge-sm">${escapeHtml(t('count.trips', { count: sequence.trips.length }))}</div>
         </div>
         <ul class="flex flex-wrap gap-x-3 gap-y-1 font-mono text-sm">
@@ -275,7 +276,7 @@ export class ShapeViewController {
               ${stat(t('shapes.colPoints'), formatNumber(rows.length))}
               ${stat(t('view.shapeLength'), escapeHtml(formatLength(shapeLength(rows))))}
               ${stat(t('view.shapeTrips'), formatNumber(tripCount))}
-              ${stat('<span class="font-mono">shape_dist_traveled</span>', escapeHtml(distTraveledLabel(rows)), false)}
+              ${stat(gtfsName('shape_dist_traveled'), escapeHtml(distTraveledLabel(rows)), false)}
               ${stat(
                 t('view.shapeSimplifyDrops'),
                 escapeHtml(

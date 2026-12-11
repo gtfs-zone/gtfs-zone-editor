@@ -72,7 +72,7 @@ import { runWhenIdle } from '../utils/run-when-idle';
 import type { EditorFeed } from '../feed/editor-feed';
 import { t, tHtml } from '../i18n/messages';
 import { gtfsName } from 'gtfs-zone-web-common/gtfs/field';
-import { htmlText } from '../utils/html-text';
+import { fillHtml, htmlText } from '../utils/html-text';
 import {
   ISSUE_CODES,
   validatorRuleUrl,
@@ -258,7 +258,7 @@ function collapsedList(items: string[], shown: number): InstanceText {
 
 /** `issues.rows` as HTML, with `textHtml` (already HTML) in its `{text}`. */
 function rowsHtml(file: string, textHtml: string): string {
-  return tHtml('issues.rows', { file }).replace('{text}', textHtml);
+  return fillHtml(tHtml('issues.rows', { file }), { text: textHtml });
 }
 
 /** `${file} rows ${text}`, the shape most labels take; `text` is HTML. */
@@ -422,7 +422,7 @@ function unusedKind(label: IssueKind['label']): IssueKind {
       const refs = usageRefs(target)
         .map((ref) => gtfsName(`${ref.table}.${ref.field}`))
         .join(', ');
-      const note = tHtml('issues.unusedNote').replace('{refs}', refs);
+      const note = fillHtml(tHtml('issues.unusedNote'), { refs });
       return group.file === 'stops.txt'
         ? `${note} ${tHtml('issues.unusedStopsNote')}`
         : note;

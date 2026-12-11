@@ -39,7 +39,7 @@ import {
   modesInCategory,
 } from '../utils/pathway-modes';
 import { fileSpecUrl } from 'gtfs-zone-web-common/gtfs/field';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 /**
  * A link into the GTFS reference for one file, dropped after a `lede()` or
@@ -376,7 +376,7 @@ const onDemandPage: HelpPage = {
         {
           icon: ICON_ZONE,
           term: t('help.onDemand.zone'),
-          description: t('help.onDemand.zoneText'),
+          description: tHtml('help.onDemand.zoneText'),
         },
         {
           icon: ICON_GROUP,
@@ -477,7 +477,7 @@ const publishingPage: HelpPage = {
         {
           icon: ICON_CHECK,
           term: t('help.publish.license'),
-          description: t('help.publish.licenseText'),
+          description: tHtml('help.publish.licenseText'),
         },
         {
           icon: ICON_EXPORT,

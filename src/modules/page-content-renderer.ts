@@ -125,7 +125,7 @@ import {
   VIEW_SERVICE_BTN,
 } from '../utils/entity-references';
 import { introHtml } from '../intro';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 /** The home panel's issues section; `data-pending` until validation lands. */
 const HOME_ISSUES_ID = 'home-issues';
@@ -1241,7 +1241,7 @@ export class PageContentRenderer {
         {
           field: 'network_name',
           tableName: GTFS_TABLES.NETWORKS,
-          note: t('page.networkNote'),
+          note: tHtml('page.networkNote'),
         },
       ],
       validate: () => null,
@@ -1716,9 +1716,9 @@ export class PageContentRenderer {
       title: t('page.routeHasTrips'),
       body: `<p>${t('page.routeHasTripsBody', {
         trips: `<strong>${t('count.trips', { count: trips.length })}</strong>`,
-        stopTimes: `<strong>${t('count.stopTimes', { count: allStopTimes.length })}</strong>`,
+        stopTimes: `<strong>${tHtml('count.stopTimes', { count: allStopTimes.length })}</strong>`,
       })}</p>
-             <p class="mt-3">${t('page.routeCascade')}</p>`,
+             <p class="mt-3">${tHtml('page.routeCascade')}</p>`,
       enterAction: 1,
       escapeAction: 0,
       actions: [
@@ -1782,14 +1782,17 @@ export class PageContentRenderer {
     };
 
     // The non-empty counts among a service's dependents, worded.
-    function serviceDependentParts(): string[] {
+    // `translate` is `tHtml` for the confirm body, `t` for the patch label.
+    function serviceDependentParts(translate: typeof tHtml = t): string[] {
       return [
-        trips.length > 0 ? t('count.trips', { count: trips.length }) : '',
+        trips.length > 0
+          ? translate('count.trips', { count: trips.length })
+          : '',
         allStopTimes.length > 0
-          ? t('count.stopTimes', { count: allStopTimes.length })
+          ? translate('count.stopTimes', { count: allStopTimes.length })
           : '',
         calendarDates.length > 0
-          ? t('count.calendarDates', { count: calendarDates.length })
+          ? translate('count.calendarDates', { count: calendarDates.length })
           : '',
       ].filter((part) => part !== '');
     }
@@ -1818,7 +1821,7 @@ export class PageContentRenderer {
       return;
     }
 
-    const dependentParts = serviceDependentParts();
+    const dependentParts = serviceDependentParts(tHtml);
 
     await showModal({
       title: t('page.serviceHasDependents'),
@@ -1827,7 +1830,7 @@ export class PageContentRenderer {
           .map((part) => `<strong>${part}</strong>`)
           .join(', '),
       })}</p>
-             <p class="mt-3">${t('page.serviceCascade')}</p>`,
+             <p class="mt-3">${tHtml('page.serviceCascade')}</p>`,
       enterAction: 1,
       escapeAction: 0,
       actions: [
@@ -1929,9 +1932,9 @@ export class PageContentRenderer {
       body: `<p>${t('page.agencyHasBody', {
         routes: `<strong>${t('count.routes', { count: routes.length })}</strong>`,
         trips: `<strong>${t('count.trips', { count: allTrips.length })}</strong>`,
-        stopTimes: `<strong>${t('count.stopTimes', { count: allStopTimes.length })}</strong>`,
+        stopTimes: `<strong>${tHtml('count.stopTimes', { count: allStopTimes.length })}</strong>`,
       })}</p>
-             <p class="mt-3">${t('page.agencyCascade')}</p>`,
+             <p class="mt-3">${tHtml('page.agencyCascade')}</p>`,
       enterAction: 1,
       escapeAction: 0,
       actions: [
@@ -2011,11 +2014,11 @@ export class PageContentRenderer {
     await showModal({
       title: t('page.stopHasVisits'),
       body: `<p>${t('page.stopReferenced', {
-        stopTimes: `<strong>${t('count.stopTimes', { count: stopTimes.length })}</strong>`,
+        stopTimes: `<strong>${tHtml('count.stopTimes', { count: stopTimes.length })}</strong>`,
         trips: t('count.trips', { count: tripIds.length }),
       })}</p>
              <p class="text-sm opacity-70 mt-1">${tripSummary}</p>
-             <p class="mt-3">${t('page.stopCascade')}</p>`,
+             <p class="mt-3">${tHtml('page.stopCascade')}</p>`,
       enterAction: 1,
       escapeAction: 0,
       actions: [
@@ -2118,11 +2121,11 @@ export class PageContentRenderer {
     await showModal({
       title: t('page.zoneHasPickups'),
       body: `<p>${t('page.zoneReferenced', {
-        stopTimes: `<strong>${t('count.stopTimes', { count: stopTimes.length })}</strong>`,
+        stopTimes: `<strong>${tHtml('count.stopTimes', { count: stopTimes.length })}</strong>`,
         trips: t('count.trips', { count: tripIds.length }),
       })}</p>
              <p class="text-sm opacity-70 mt-1">${tripSummary}</p>
-             <p class="mt-3">${t('page.zoneCascade')}</p>`,
+             <p class="mt-3">${tHtml('page.zoneCascade')}</p>`,
       enterAction: 1,
       escapeAction: 0,
       actions: [

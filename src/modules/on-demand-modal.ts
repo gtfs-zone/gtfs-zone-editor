@@ -47,7 +47,7 @@ import {
 import { getZoneFeatures } from './zone-store';
 import { GTFS_TABLES } from '../types/gtfs';
 import { firstFreeId } from '../utils/inline-entity-creator';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 export interface OnDemandModalDeps extends EditableTableDeps {
   /** Opens a zone's browse page. The modal closes first. */
@@ -107,7 +107,7 @@ interface OnDemandEntry {
   joinColumns?: (deps: OnDemandModalDeps) => Promise<EditableTableJoinColumn[]>;
   /** Replaces the editable table entirely, for tables the spec has no fields for. */
   render?: (deps: OnDemandModalDeps) => Promise<string>;
-  /** A line of explanation shown above the table. */
+  /** A line of explanation shown above the table, as HTML. */
   note?: string;
 }
 
@@ -144,7 +144,7 @@ async function groupStopOptions(
 async function renderZonesPane(deps: OnDemandModalDeps): Promise<string> {
   const features = getZoneFeatures(deps.feed);
   if (features.length === 0) {
-    return emptyState(ZONES_ENTRY_ID, t('flex.zonesHint'));
+    return emptyState(ZONES_ENTRY_ID, tHtml('flex.zonesHint'));
   }
 
   const rows = features
@@ -288,9 +288,9 @@ const ON_DEMAND_ENTRIES: OnDemandEntry[] = [
     group: 'Booking',
     emptyMessage: emptyState(
       GTFS_TABLES.BOOKING_RULES,
-      t('flex.bookingRulesHint')
+      tHtml('flex.bookingRulesHint')
     ),
-    note: t('flex.bookingRulesNote'),
+    note: tHtml('flex.bookingRulesNote'),
     columnOverrides: (deps) => ({
       prior_notice_service_id: { options: () => serviceOptions(deps) },
     }),
@@ -302,9 +302,9 @@ const ON_DEMAND_ENTRIES: OnDemandEntry[] = [
     group: 'Geography',
     emptyMessage: emptyState(
       GTFS_TABLES.LOCATION_GROUPS,
-      t('flex.locationGroupsHint')
+      tHtml('flex.locationGroupsHint')
     ),
-    note: t('flex.locationGroupsNote'),
+    note: tHtml('flex.locationGroupsNote'),
     validateRow: (context) => (row) =>
       validateLocationGroupId(
         String(row.location_group_id ?? '').trim(),
@@ -326,7 +326,7 @@ const ON_DEMAND_ENTRIES: OnDemandEntry[] = [
     label: t('flex.zones'),
     group: 'Geography',
     emptyMessage: '',
-    note: t('flex.zonesNote'),
+    note: tHtml('flex.zonesNote'),
     render: renderZonesPane,
   },
 ];
@@ -416,7 +416,7 @@ export async function showOnDemandModal(
         id: entry.table,
         label: entry.label,
         group: entry.group,
-        note: entry.note ? escapeHtml(entry.note) : undefined,
+        note: entry.note,
         guidePage: entry.table === ZONES_ENTRY_ID ? 'on-demand' : undefined,
         primaryAction:
           entry.table === ZONES_ENTRY_ID

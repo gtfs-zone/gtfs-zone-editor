@@ -14,7 +14,11 @@ import {
 } from './editable-table';
 import { specStoreName } from '../utils/spec-field-edit';
 import Clusterize from 'clusterize.js';
-import { fieldHeader, gtfsField } from 'gtfs-zone-web-common/gtfs/field';
+import {
+  fieldHeader,
+  gtfsField,
+  gtfsName,
+} from 'gtfs-zone-web-common/gtfs/field';
 import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import { keyToGridDirection } from '../utils/grid-navigation';
 import { t } from '../i18n/messages';
@@ -206,7 +210,7 @@ export class Editor {
       <div class="clusterize-scroll h-full overflow-auto" id="scrollArea">
         <table class="clusterize-table" id="table">
           <thead>
-            <tr>${table.header.map((h) => `<th>${this.escapeHtml(h)}</th>`).join('')}</tr>
+            <tr>${table.header.map((h) => `<th>${gtfsName(h)}</th>`).join('')}</tr>
           </thead>
           <tbody class="clusterize-content" id="contentArea"></tbody>
         </table>
