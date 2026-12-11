@@ -126,7 +126,7 @@ export const help: Translation<typeof en> = {
     'Un service à la demande se réserve au lieu de se prendre à heure fixe. GTFS Flex le décrit avec quelques éléments qui se greffent sur un voyage ordinaire.',
   'help.onDemand.zone': 'Une zone est un secteur, pas un arrêt',
   'help.onDemand.zoneText':
-    "Un polygone tracé sur la carte, à l'intérieur duquel un voyageur peut être pris en charge ou déposé n'importe où. Les zones sont dans locations.geojson, pas dans stops.txt.",
+    "Un polygone tracé sur la carte, à l'intérieur duquel un voyageur peut être pris en charge ou déposé n'importe où. Les zones sont dans `locations.geojson`, pas dans `stops.txt`.",
   'help.onDemand.group': "Un groupe d'emplacements est un ensemble d'arrêts",
   'help.onDemand.groupText':
     "Quand le service dessert quelques arrêts nommés plutôt qu'un secteur entier, regroupez ces arrêts au lieu de tracer une zone.",
@@ -154,7 +154,7 @@ export const help: Translation<typeof en> = {
     'Repérez tout ce que cet éditeur ne vérifie pas.',
   'help.publish.license': 'Respecter la licence du flux source',
   'help.publish.licenseText':
-    "Si vous êtes parti du flux de quelqu'un d'autre, sa licence couvre toujours ce que vous publiez. Créditez-le dans attributions.txt.",
+    "Si vous êtes parti du flux de quelqu'un d'autre, sa licence couvre toujours ce que vous publiez. Créditez-le dans `attributions.txt`.",
   'help.publish.host': 'Héberger le zip à une URL stable',
   'help.publish.hostText':
     'Un emplacement qui ne change pas, pour que les applis récupèrent toujours la dernière version.',

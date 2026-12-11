@@ -10,9 +10,9 @@ export const calendar: Translation<typeof en> = {
   'svc.dateRange': 'Période',
   'svc.exceptions': 'Exceptions de service',
   'svc.renameNeedsRow':
-    'Seul un service ayant une ligne calendar.txt peut être renommé. Activez un jour de la semaine pour en créer une.',
+    'Seul un service ayant une ligne `calendar.txt` peut être renommé. Activez un jour de la semaine pour en créer une.',
   'svc.noCalendarRow':
-    "Ce service n'a pas de ligne calendar.txt, donc pas de période. Ses dates viennent des exceptions ci-dessous. Activez un jour de la semaine pour en créer une.",
+    "Ce service n'a pas de ligne `calendar.txt`, donc pas de période. Ses dates viennent des exceptions ci-dessous. Activez un jour de la semaine pour en créer une.",
   'svc.exceptionsUnavailable':
     "Les exceptions ne peuvent pas être modifiées tant que l'historique des modifications n'est pas prêt.",
   'svc.added': 'Service ajouté',
@@ -49,7 +49,7 @@ export const calendar: Translation<typeof en> = {
   'cal.timeline': 'Frise',
   'newSvc.title': 'Nouveau service',
   'newSvc.idHasExceptions':
-    'calendar_dates contient déjà des exceptions pour le service « {id} »',
+    '`calendar_dates` contient déjà des exceptions pour le service « {id} »',
   'newSvc.needsDates':
     "Un service a besoin d'une date de début et d'une date de fin.",
   'newSvc.endBeforeStart': 'La date de fin est antérieure à la date de début.',

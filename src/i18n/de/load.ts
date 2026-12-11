@@ -62,12 +62,13 @@ export const load: Translation<typeof en> = {
   'load.emptyCreated': 'Neuer leerer GTFS-Feed angelegt.',
   'load.emptyFailed':
     'Der neue GTFS-Feed konnte nicht angelegt werden: {message}',
-  'export.versionTitle': 'feed_version hat sich seit dem Import nicht geändert',
+  'export.versionTitle':
+    '`feed_version` hat sich seit dem Import nicht geändert',
   'export.versionBody':
-    'Datennutzer unterscheiden anhand von feed_version eine Ausgabe eines Feeds von der nächsten. Setzen Sie vor dem Veröffentlichen eine neue.',
+    'Datennutzer unterscheiden anhand von `feed_version` eine Ausgabe eines Feeds von der nächsten. Setzen Sie vor dem Veröffentlichen eine neue.',
   'export.saveAndExport': 'Speichern und exportieren',
   'export.versionUnchanged':
-    'Geben Sie eine neue feed_version ein oder exportieren Sie trotzdem.',
+    'Geben Sie eine neue `feed_version` ein oder exportieren Sie trotzdem.',
   'export.anyway': 'Trotzdem exportieren',
   'export.noData':
     'Keine GTFS-Daten zum Exportieren. Bitte fügen Sie zuerst Daten hinzu.',
@@ -78,7 +79,7 @@ export const load: Translation<typeof en> = {
   'export.errorsBody':
     'Nutzer können einen Feed mit Fehlern ablehnen. Öffnen Sie ein Problem, um seine Zeilen zu sehen und zu beheben, oder exportieren Sie ihn unverändert.',
   'export.done': 'GTFS-Daten erfolgreich exportiert!',
-  'export.writing': '{file} wird geschrieben...',
+  'export.writing': '`{file}` wird geschrieben...',
   'export.cancelled': 'Export abgebrochen.',
   'export.failed': 'Die GTFS-Daten konnten nicht exportiert werden: {message}',
   'db.contextInit': 'der Initialisierung',
@@ -139,7 +140,7 @@ export const load: Translation<typeof en> = {
   'parse.openingStored': 'Gespeicherter Feed wird geöffnet...',
   'parse.preparing': 'Wird vorbereitet...',
   'parse.readingStored': 'Gespeicherter Feed wird gelesen...',
-  'parse.restoringTable': '{table} wird wiederhergestellt...',
+  'parse.restoringTable': '`{table}` wird wiederhergestellt...',
   'parse.buildingIndexes': 'Indizes werden aufgebaut...',
   'parse.restoringFiles': 'Dateien werden wiederhergestellt...',
   'parse.complete': 'Fertig!',
@@ -157,9 +158,9 @@ export const load: Translation<typeof en> = {
   'parse.sessionOnly':
     'Dieser Browser erlaubt GTFS.zone hier nicht, Feeds zu speichern (zum Beispiel in einem privaten Fenster). Änderungen bleiben nur bis zum Schließen dieses Tabs erhalten: Exportieren Sie den Feed, um sie zu behalten.',
   'parse.networkConflict_one':
-    'Dieser Feed definiert Netze in networks.txt oder route_networks.txt und setzt zugleich network_id bei {count} Linie in routes.txt. GTFS verbietet beides gleichzeitig, daher werden die Werte von routes.network_id ignoriert und nicht exportiert.',
+    'Dieser Feed definiert Netze in `networks.txt` oder `route_networks.txt` und setzt zugleich `network_id` bei {count} Linie in `routes.txt`. GTFS verbietet beides gleichzeitig, daher werden die Werte von `routes.network_id` ignoriert und nicht exportiert.',
   'parse.networkConflict_other':
-    'Dieser Feed definiert Netze in networks.txt oder route_networks.txt und setzt zugleich network_id bei {count} Linien in routes.txt. GTFS verbietet beides gleichzeitig, daher werden die Werte von routes.network_id ignoriert und nicht exportiert.',
+    'Dieser Feed definiert Netze in `networks.txt` oder `route_networks.txt` und setzt zugleich `network_id` bei {count} Linien in `routes.txt`. GTFS verbietet beides gleichzeitig, daher werden die Werte von `routes.network_id` ignoriert und nicht exportiert.',
   'parse.noData': 'Keine GTFS-Daten zum Exportieren',
   'dbui.outOfDate': 'Die App ist veraltet',
   'dbui.outOfDateBody':

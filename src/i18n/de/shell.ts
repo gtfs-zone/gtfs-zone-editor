@@ -93,5 +93,5 @@ export const shell: Translation<typeof en> = {
   'levels.usedBy': 'Verwendet von',
   'levels.editStops': 'Haltestellen auf Ebene {id} bearbeiten',
   'levels.empty':
-    'Noch keine Ebenen. Eine Ebene ist ein Stockwerk einer Station, benannt über <code>stops.level_id</code> und von Wegen verwendet.',
+    'Noch keine Ebenen. Eine Ebene ist ein Stockwerk einer Station, benannt über `stops.level_id` und von Wegen verwendet.',
 };

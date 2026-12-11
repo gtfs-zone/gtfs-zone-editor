@@ -57,12 +57,12 @@ export const load: Translation<typeof en> = {
   'files.lines_other': '{count} lignes',
   'load.emptyCreated': 'Nouveau flux GTFS vide créé.',
   'load.emptyFailed': 'Échec de la création du flux GTFS : {message}',
-  'export.versionTitle': "feed_version n'a pas changé depuis l'import",
+  'export.versionTitle': "`feed_version` n'a pas changé depuis l'import",
   'export.versionBody':
-    'Les réutilisateurs se servent de feed_version pour distinguer une version du flux de la suivante. Indiquez-en une nouvelle avant de publier.',
+    'Les réutilisateurs se servent de `feed_version` pour distinguer une version du flux de la suivante. Indiquez-en une nouvelle avant de publier.',
   'export.saveAndExport': 'Enregistrer et exporter',
   'export.versionUnchanged':
-    'Saisissez une nouvelle feed_version, ou exportez quand même.',
+    'Saisissez une nouvelle `feed_version`, ou exportez quand même.',
   'export.anyway': 'Exporter quand même',
   'export.noData':
     "Aucune donnée GTFS à exporter. Ajoutez d'abord des données.",
@@ -73,7 +73,7 @@ export const load: Translation<typeof en> = {
   'export.errorsBody':
     'Les consommateurs peuvent rejeter un flux qui contient des erreurs. Ouvrez un problème pour voir ses lignes et les corriger, ou exportez tel quel.',
   'export.done': 'Données GTFS exportées.',
-  'export.writing': 'Écriture de {file}...',
+  'export.writing': 'Écriture de `{file}`...',
   'export.cancelled': 'Export annulé.',
   'export.failed': "Échec de l'export des données GTFS : {message}",
   'db.contextInit': "l'initialisation",
@@ -133,7 +133,7 @@ export const load: Translation<typeof en> = {
   'parse.openingStored': 'Ouverture du flux enregistré...',
   'parse.preparing': 'Préparation...',
   'parse.readingStored': 'Lecture du flux enregistré...',
-  'parse.restoringTable': 'Restauration de {table}...',
+  'parse.restoringTable': 'Restauration de `{table}`...',
   'parse.buildingIndexes': 'Construction des index...',
   'parse.restoringFiles': 'Restauration des fichiers...',
   'parse.complete': 'Terminé !',
@@ -151,9 +151,9 @@ export const load: Translation<typeof en> = {
   'parse.sessionOnly':
     "Ce navigateur ne permet pas à GTFS.zone d'enregistrer des flux ici (par exemple en navigation privée). Les modifications durent jusqu'à la fermeture de cet onglet : exportez le flux pour les conserver.",
   'parse.networkConflict_one':
-    'Ce flux définit des réseaux dans networks.txt ou route_networks.txt et renseigne aussi network_id sur {count} ligne de routes.txt. GTFS interdit les deux : les valeurs de routes.network_id sont ignorées et ne seront pas exportées.',
+    'Ce flux définit des réseaux dans `networks.txt` ou `route_networks.txt` et renseigne aussi `network_id` sur {count} ligne de `routes.txt`. GTFS interdit les deux : les valeurs de `routes.network_id` sont ignorées et ne seront pas exportées.',
   'parse.networkConflict_other':
-    'Ce flux définit des réseaux dans networks.txt ou route_networks.txt et renseigne aussi network_id sur {count} lignes de routes.txt. GTFS interdit les deux : les valeurs de routes.network_id sont ignorées et ne seront pas exportées.',
+    'Ce flux définit des réseaux dans `networks.txt` ou `route_networks.txt` et renseigne aussi `network_id` sur {count} lignes de `routes.txt`. GTFS interdit les deux : les valeurs de `routes.network_id` sont ignorées et ne seront pas exportées.',
   'parse.noData': 'Aucune donnée GTFS à exporter',
   'dbui.outOfDate': "L'application n'est pas à jour",
   'dbui.outOfDateBody':

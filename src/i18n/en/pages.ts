@@ -4,8 +4,8 @@ export const pages = {
   'page.loadFailed': 'Failed to load content. Please try again.',
   'page.cleanFeed': 'Everything look good? Export your feed and publish.',
   'page.publishingGuide': 'Publishing guide',
-  'page.noFeedStart': 'feed_info has no feed_start_date',
-  'page.noFeedEnd': 'feed_info has no feed_end_date',
+  'page.noFeedStart': '`feed_info` has no `feed_start_date`',
+  'page.noFeedEnd': '`feed_info` has no `feed_end_date`',
   'page.agencies': 'Agencies',
   'page.newAgency': '+ New agency',
   'page.noAgencies': 'No agencies found in GTFS data.',
@@ -13,8 +13,8 @@ export const pages = {
   'page.services': 'Services',
   'page.newService': '+ New service',
   'page.servicesActiveToday': '{count} running today',
-  'page.filterServices': 'Filter by service_id',
-  'page.noServiceMatch': 'No service_id contains "{filter}".',
+  'page.filterServices': 'Filter by `service_id`',
+  'page.noServiceMatch': 'No `service_id` contains "{filter}".',
   'page.issuesChecking': 'Checking the feed for issues...',
   'page.noFeedOpen': 'No feed is open.',
   'page.noServices': 'No services found in GTFS data.',
@@ -35,7 +35,7 @@ export const pages = {
   'page.createNetwork': '+ Create a new network...',
   'page.newNetwork': 'New network',
   'page.networkNote':
-    'Naming a network makes the feed export networks.txt and route_networks.txt rather than a network_id column on routes.txt.',
+    'Naming a network makes the feed export `networks.txt` and `route_networks.txt` rather than a `network_id` column on `routes.txt`.',
   'page.newAgencyTitle': 'New agency',
   'page.newRouteTitle': 'New route',
   'page.serviceAtBound': 'This service already reaches that bound',
@@ -45,29 +45,29 @@ export const pages = {
   'page.routeHasTrips': 'Route has trips',
   'page.routeHasTripsBody': 'This route has {trips} and {stopTimes}.',
   'page.routeCascade':
-    'Deleting this route will cascade-delete all its trips and stop_times (reversible via undo). Or cancel to keep it.',
+    'Deleting this route will cascade-delete all its trips and `stop_times` (reversible via undo). Or cancel to keep it.',
   'page.deleteServiceTitle': 'Delete service?',
   'page.deleteServiceEmpty':
     'This service has no trips or calendar dates. Are you sure you want to delete it?',
   'page.serviceHasDependents': 'Service has dependents',
   'page.serviceHasBody': 'This service has {parts}.',
   'page.serviceCascade':
-    'Deleting this service will cascade-delete all its trips, stop_times, and calendar_dates (reversible via undo). Or cancel to keep it.',
+    'Deleting this service will cascade-delete all its trips, `stop_times`, and `calendar_dates` (reversible via undo). Or cancel to keep it.',
   'page.deleteAgencyTitle': 'Delete agency?',
   'page.deleteAgencyEmpty':
     'This agency has no routes. Are you sure you want to delete it?',
   'page.agencyHasRoutes': 'Agency has routes',
   'page.agencyHasBody': 'This agency has {routes}, {trips}, and {stopTimes}.',
   'page.agencyCascade':
-    'Deleting this agency will cascade-delete all its routes, trips, and stop_times (reversible via undo). Or cancel to keep it.',
+    'Deleting this agency will cascade-delete all its routes, trips, and `stop_times` (reversible via undo). Or cancel to keep it.',
   'page.stopHasVisits': 'Stop has scheduled visits',
   'page.stopReferenced':
     'This stop is referenced by {stopTimes} across {trips}:',
   'page.stopCascade':
-    'You can cascade-delete the stop and all its stop_times (reversible via undo), or cancel.',
+    'You can cascade-delete the stop and all its `stop_times` (reversible via undo), or cancel.',
   'page.zoneHasPickups': 'Zone has scheduled pickups',
   'page.zoneReferenced':
     'This zone is referenced by {stopTimes} across {trips}:',
   'page.zoneCascade':
-    'You can cascade-delete the zone and all its stop_times (reversible via undo), or cancel.',
+    'You can cascade-delete the zone and all its `stop_times` (reversible via undo), or cancel.',
 } as const;

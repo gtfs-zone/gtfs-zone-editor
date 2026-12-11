@@ -93,5 +93,5 @@ export const shell: Translation<typeof en> = {
   'levels.usedBy': 'Utilisé par',
   'levels.editStops': 'Modifier les arrêts du niveau {id}',
   'levels.empty':
-    'Pas encore de niveau. Un niveau est un étage de station, désigné par <code>stops.level_id</code> et utilisé par les cheminements.',
+    'Pas encore de niveau. Un niveau est un étage de station, désigné par `stops.level_id` et utilisé par les cheminements.',
 };

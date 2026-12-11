@@ -120,7 +120,7 @@ export const help = {
     'On-demand service is service a rider books rather than catches at a fixed time. GTFS Flex describes it with a few pieces that plug into an ordinary trip.',
   'help.onDemand.zone': 'A zone is an area, not a stop',
   'help.onDemand.zoneText':
-    'A polygon drawn on the map that a rider can be picked up in or dropped off anywhere inside. Zones live in locations.geojson, not in stops.txt.',
+    'A polygon drawn on the map that a rider can be picked up in or dropped off anywhere inside. Zones live in `locations.geojson`, not in `stops.txt`.',
   'help.onDemand.group': 'A location group is a set of stops',
   'help.onDemand.groupText':
     'When the service serves a handful of named stops rather than a whole area, group those stops instead of drawing a zone.',
@@ -147,7 +147,7 @@ export const help = {
   'help.publish.validatorText': 'Catch anything this editor does not check.',
   'help.publish.license': "Keep the source feed's license",
   'help.publish.licenseText':
-    "If you started from someone else's feed, their license still covers what you publish. Credit them in attributions.txt.",
+    "If you started from someone else's feed, their license still covers what you publish. Credit them in `attributions.txt`.",
   'help.publish.host': 'Host the zip at a stable URL',
   'help.publish.hostText':
     'Somewhere that does not move, so apps can keep fetching the latest version.',

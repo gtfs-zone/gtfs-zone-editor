@@ -131,7 +131,7 @@ export const help: Translation<typeof en> = {
     'Bedarfsverkehr ist ein Angebot, das Fahrgäste buchen, statt es zu einer festen Zeit zu erreichen. GTFS Flex beschreibt ihn mit einigen Bausteinen, die an eine gewöhnliche Fahrt anschließen.',
   'help.onDemand.zone': 'Eine Zone ist ein Gebiet, keine Haltestelle',
   'help.onDemand.zoneText':
-    'Ein auf der Karte gezeichnetes Polygon, innerhalb dessen Fahrgäste überall abgeholt oder abgesetzt werden können. Zonen stehen in locations.geojson, nicht in stops.txt.',
+    'Ein auf der Karte gezeichnetes Polygon, innerhalb dessen Fahrgäste überall abgeholt oder abgesetzt werden können. Zonen stehen in `locations.geojson`, nicht in `stops.txt`.',
   'help.onDemand.group': 'Eine Ortsgruppe ist eine Menge von Haltestellen',
   'help.onDemand.groupText':
     'Bedient das Angebot eine Handvoll benannter Haltestellen statt eines ganzen Gebiets, fassen Sie diese Haltestellen zu einer Gruppe zusammen, statt eine Zone zu zeichnen.',
@@ -159,7 +159,7 @@ export const help: Translation<typeof en> = {
   'help.publish.validatorText': 'Findet alles, was dieser Editor nicht prüft.',
   'help.publish.license': 'Die Lizenz des Quell-Feeds beibehalten',
   'help.publish.licenseText':
-    'Wenn Sie vom Feed eines anderen ausgegangen sind, gilt dessen Lizenz weiterhin für das, was Sie veröffentlichen. Nennen Sie die Quelle in attributions.txt.',
+    'Wenn Sie vom Feed eines anderen ausgegangen sind, gilt dessen Lizenz weiterhin für das, was Sie veröffentlichen. Nennen Sie die Quelle in `attributions.txt`.',
   'help.publish.host': 'Das ZIP unter einer stabilen URL bereitstellen',
   'help.publish.hostText':
     'An einem Ort, der sich nicht ändert, damit Apps immer die neueste Version abrufen können.',

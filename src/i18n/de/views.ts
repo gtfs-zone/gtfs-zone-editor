@@ -39,15 +39,15 @@ export const views: Translation<typeof en> = {
   'view.serviceFailed': 'Die Angaben zum Service konnten nicht geladen werden.',
   'view.alreadyAtStart': 'Beginnt bereits am oder nach dem Feed-Beginn',
   'view.noEarlyExceptions':
-    'Dieser Service hat keine Zeile in calendar.txt und keine früheren Ausnahmen',
+    'Dieser Service hat keine Zeile in `calendar.txt` und keine früheren Ausnahmen',
   'view.trimTitle':
-    'start_date auf {date} vorrücken und alle Ausnahmen davor entfernen',
+    '`start_date` auf {date} vorrücken und alle Ausnahmen davor entfernen',
   'view.trimTitleNoRow': 'Alle Ausnahmen davor entfernen',
   'view.alreadyAtEnd': 'Endet bereits am oder nach dem Feed-Ende',
   'view.noLateExceptions':
-    'Dieser Service hat keine Zeile in calendar.txt und keine späteren Ausnahmen',
+    'Dieser Service hat keine Zeile in `calendar.txt` und keine späteren Ausnahmen',
   'view.extendTitle':
-    'end_date auf {date} vorrücken und alle Ausnahmen danach entfernen',
+    '`end_date` auf {date} vorrücken und alle Ausnahmen danach entfernen',
   'view.extendTitleNoRow': 'Alle Ausnahmen danach entfernen',
   'view.serviceSchedule': 'Verkehrstage',
   'view.trimToStart': 'Auf Feed-Beginn kürzen',
@@ -63,13 +63,13 @@ export const views: Translation<typeof en> = {
   'view.name': 'Name',
   'view.description': 'Beschreibung',
   'view.zoneUnavailable': 'Zonendaten sind nicht verfügbar.',
-  'view.zoneMissing': 'Zone {id} ist nicht in locations.geojson.',
+  'view.zoneMissing': 'Zone {id} ist nicht in `locations.geojson`.',
   'view.onDemandZone': 'Bedarfszone',
   'view.deleteZone': 'Zone löschen',
   'view.zoneRoutes': 'Linien, die diese Zone bedienen',
   'view.zoneFailed': 'Die Angaben zur Zone konnten nicht geladen werden.',
   'view.details': 'Details',
-  'view.zoneNoStopTimes': 'Keine stop_times verweisen auf diese Zone.',
+  'view.zoneNoStopTimes': 'Keine `stop_times` verweisen auf diese Zone.',
   'view.groupNotFound': 'Ortsgruppe nicht gefunden.',
   'view.locationGroup': 'Ortsgruppe',
   'view.shape': 'Linienverlauf',
@@ -83,7 +83,7 @@ export const views: Translation<typeof en> = {
   'view.shapeDropsAt': '{points} bei {distance}',
   'view.shapeSequences': 'Fahrten nach Haltestellenfolge',
   'view.shapeNoTrips': 'Keine Fahrt nutzt diesen Linienverlauf.',
-  'view.shapeNoStopTimes': 'Keine stop_times',
+  'view.shapeNoStopTimes': 'Keine `stop_times`',
   'view.shapeBrouter': 'In BRouter bearbeiten',
   'view.shapeBrouterText':
     'Berechnet in einem neuen Tab eine Route über diese {count} Haltestellen in BRouter, um den Linienverlauf neu zu zeichnen. Der Feed bleibt unverändert.',
@@ -95,8 +95,8 @@ export const views: Translation<typeof en> = {
   'view.groupFailed':
     'Die Angaben zur Ortsgruppe konnten nicht geladen werden.',
   'view.noMembers': 'Diese Gruppe enthält noch keine Haltestellen.',
-  'view.missingStop': '{id} (fehlt in stops.txt)',
+  'view.missingStop': '{id} (fehlt in `stops.txt`)',
   'view.removeFromGroup': 'Aus der Gruppe entfernen',
-  'view.groupNoStopTimes': 'Keine stop_times verweisen auf diese Gruppe.',
+  'view.groupNoStopTimes': 'Keine `stop_times` verweisen auf diese Gruppe.',
   'view.addMemberTitle': 'Haltestelle zur Ortsgruppe hinzufügen',
 };

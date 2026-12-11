@@ -4,7 +4,7 @@ export const worker = {
   'worker.downloadingBytes': 'Downloading feed, {loaded}',
   'worker.opening': 'Opening {path}...',
   'worker.extracting': 'Extracting ZIP file...',
-  'worker.processing': 'Processing {file}...',
+  'worker.processing': 'Processing `{file}`...',
   'worker.finalizing': 'Finalizing...',
   'worker.noEntry': 'The archive has no entry "{path}".',
   'worker.noEntryFound':

@@ -36,15 +36,15 @@ export const views: Translation<typeof en> = {
   'view.serviceFailed': 'Échec du chargement des informations du service.',
   'view.alreadyAtStart': 'Commence déjà au début du flux ou après',
   'view.noEarlyExceptions':
-    "Ce service n'a ni ligne calendar.txt ni exception antérieure",
+    "Ce service n'a ni ligne `calendar.txt` ni exception antérieure",
   'view.trimTitle':
-    'Repousser start_date au {date} et supprimer toutes les exceptions antérieures',
+    'Repousser `start_date` au {date} et supprimer toutes les exceptions antérieures',
   'view.trimTitleNoRow': 'Supprimer toutes les exceptions antérieures',
   'view.alreadyAtEnd': 'Finit déjà à la fin du flux ou après',
   'view.noLateExceptions':
-    "Ce service n'a ni ligne calendar.txt ni exception postérieure",
+    "Ce service n'a ni ligne `calendar.txt` ni exception postérieure",
   'view.extendTitle':
-    'Repousser end_date au {date} et supprimer toutes les exceptions postérieures',
+    'Repousser `end_date` au {date} et supprimer toutes les exceptions postérieures',
   'view.extendTitleNoRow': 'Supprimer toutes les exceptions postérieures',
   'view.serviceSchedule': 'Calendrier du service',
   'view.trimToStart': 'Raccourcir au début du flux',
@@ -60,13 +60,14 @@ export const views: Translation<typeof en> = {
   'view.name': 'Nom',
   'view.description': 'Description',
   'view.zoneUnavailable': 'Les données de zone ne sont pas disponibles.',
-  'view.zoneMissing': "La zone {id} n'est pas dans locations.geojson.",
+  'view.zoneMissing': "La zone {id} n'est pas dans `locations.geojson`.",
   'view.onDemandZone': 'Zone à la demande',
   'view.deleteZone': 'Supprimer la zone',
   'view.zoneRoutes': 'Lignes desservant cette zone',
   'view.zoneFailed': 'Échec du chargement des informations de la zone.',
   'view.details': 'Détails',
-  'view.zoneNoStopTimes': 'Aucun stop_time ne fait référence à cette zone.',
+  'view.zoneNoStopTimes':
+    'Aucune ligne de `stop_times` ne fait référence à cette zone.',
   'view.groupNotFound': "Groupe d'emplacements introuvable.",
   'view.locationGroup': "Groupe d'emplacements",
   'view.shape': 'Tracé',
@@ -80,7 +81,7 @@ export const views: Translation<typeof en> = {
   'view.shapeDropsAt': '{points} à {distance}',
   'view.shapeSequences': 'Voyages par séquence d’arrêts',
   'view.shapeNoTrips': 'Aucun voyage n’utilise ce tracé.',
-  'view.shapeNoStopTimes': 'Aucun stop_times',
+  'view.shapeNoStopTimes': 'Aucun `stop_times`',
   'view.shapeBrouter': 'Modifier dans BRouter',
   'view.shapeBrouterText':
     'Calcule un itinéraire par ces {count} arrêts dans BRouter, dans un nouvel onglet, pour redessiner le tracé. Le flux ne change pas.',
@@ -92,8 +93,9 @@ export const views: Translation<typeof en> = {
   'view.groupFailed':
     "Échec du chargement des informations du groupe d'emplacements.",
   'view.noMembers': "Pas encore d'arrêt dans ce groupe.",
-  'view.missingStop': '{id} (absent de stops.txt)',
+  'view.missingStop': '{id} (absent de `stops.txt`)',
   'view.removeFromGroup': 'Retirer du groupe',
-  'view.groupNoStopTimes': 'Aucun stop_time ne fait référence à ce groupe.',
+  'view.groupNoStopTimes':
+    'Aucune ligne de `stop_times` ne fait référence à ce groupe.',
   'view.addMemberTitle': "Ajouter un arrêt au groupe d'emplacements",
 };
