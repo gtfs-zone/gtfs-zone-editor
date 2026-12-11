@@ -23,6 +23,7 @@ import {
 import {
   fieldLabel,
   fieldTooltip,
+  fileNameLink,
   gtfsField,
 } from 'gtfs-zone-web-common/gtfs/field';
 import { tooltipContentAttr } from 'gtfs-zone-web-common/ui/field-label';
@@ -595,7 +596,7 @@ export class TimetableRenderer {
         .join('');
       return `
         <tr class="frequency-row" data-freq-index="empty">
-          ${labelCell('frequencies')}
+          ${labelCell(fileNameLink('frequencies.txt'))}
           ${cells}
           ${spacerCell}
         </tr>
