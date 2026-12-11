@@ -35,6 +35,8 @@ import {
 import { renderSpecDescription } from 'gtfs-zone-web-common/gtfs/spec-markup';
 import { gtfsSpec } from 'gtfs-zone-web-common/gtfs/spec/gtfs-spec';
 import { GTFS_TABLES } from '../types/gtfs';
+import { FARES_TABLES } from '../utils/fares-tables';
+import { routeSidebarTabs } from './routed-sidebar-tabs';
 import { t, tHtml } from '../i18n/messages';
 import { fileNameLink } from 'gtfs-zone-web-common/gtfs/field';
 
@@ -485,6 +487,11 @@ const FARES_ENTRIES: FaresEntry[] = [
   },
 ];
 
+// Check links each fares file to its pane through FARES_TABLES.
+if (FARES_ENTRIES.map((entry) => entry.table).join() !== FARES_TABLES.join()) {
+  throw new Error('[FaresModal] FARES_ENTRIES and FARES_TABLES differ');
+}
+
 const GROUP_ORDER: FaresGroup[] = ['Definitions', 'Rules', 'Geography'];
 
 const INTRO = `${t('fares.intro', {
@@ -493,7 +500,11 @@ const INTRO = `${t('fares.intro', {
   <a href="https://gtfs.org/documentation/schedule/reference/#fare_productstxt"
      target="_blank" rel="noopener noreferrer" class="link">${t('fares.reference')}</a>.`;
 
-export async function showFaresModal(deps: FaresModalDeps): Promise<void> {
+/** `table` is the pane to open on, a fares file name. */
+export async function showFaresModal(
+  deps: FaresModalDeps,
+  table?: string
+): Promise<void> {
   // Filled in by the scaffold; the table's own callbacks re-render through it.
   const refreshRef = { refresh: async (): Promise<void> => {} };
 
@@ -523,22 +534,29 @@ export async function showFaresModal(deps: FaresModalDeps): Promise<void> {
 
   installEditableTableHandlers(tableConfig);
 
-  await showSidebarModal({
-    title: t('fares.title'),
-    intro: INTRO,
-    groupOrder: GROUP_ORDER,
-    groupLabel: (group) => t(`fares.group.${group as FaresGroup}`),
-    refreshRef,
-    entries: FARES_ENTRIES.map((entry) => ({
-      id: entry.table,
-      label: entry.label,
-      group: entry.group,
-      guidePage: 'fares',
-      note: entry.note,
-      count: async () => deps.feed.table(specStoreName(entry.table)).length,
-      renderPane: () => renderPane(entry),
-    })),
-  });
-
-  uninstallEditableTableHandlers(INSTANCE_ID);
+  const tabs = routeSidebarTabs('fares', table ?? FARES_ENTRIES[0].table);
+  try {
+    await showSidebarModal({
+      title: t('fares.title'),
+      intro: INTRO,
+      groupOrder: GROUP_ORDER,
+      groupLabel: (group) => t(`fares.group.${group as FaresGroup}`),
+      initialId: table,
+      refreshRef,
+      onSelect: tabs.onSelect,
+      selectRef: tabs.selectRef,
+      entries: FARES_ENTRIES.map((entry) => ({
+        id: entry.table,
+        label: entry.label,
+        group: entry.group,
+        guidePage: 'fares',
+        note: entry.note,
+        count: async () => deps.feed.table(specStoreName(entry.table)).length,
+        renderPane: () => renderPane(entry),
+      })),
+    });
+  } finally {
+    tabs.dispose();
+    uninstallEditableTableHandlers(INSTANCE_ID);
+  }
 }

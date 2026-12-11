@@ -67,6 +67,7 @@ import {
 import { formatGtfsDate } from '../utils/gtfs-date';
 import { getEntityDisplay, renderOptionLabel } from '../utils/entity-display';
 import { CONFIG } from '../config';
+import { FARES_TABLES } from '../utils/fares-tables';
 import { getShapeTolerance } from '../utils/shape-tolerance';
 import { runWhenIdle } from '../utils/run-when-idle';
 import type { EditorFeed } from '../feed/editor-feed';
@@ -1564,9 +1565,14 @@ function describeEntity(
   const page = ENTITY_PAGES[entity.file];
   const row = index.get(entity.file, entity.id);
   const table = entity.file.replace(/\.txt$/, '');
-  const label = row
-    ? renderOptionLabel(getEntityDisplay(table, row as Record<string, string>))
-    : entity.id || entity.file;
+  // A row without a name or id of its own reads as its key.
+  const label =
+    (row &&
+      renderOptionLabel(
+        getEntityDisplay(table, row as Record<string, string>)
+      )) ||
+    entity.id ||
+    entity.file;
 
   if (page && row && String(row[page.idField] ?? '') !== '') {
     return { label, href: idHref(entity.file, String(row[page.idField])) };
@@ -1587,6 +1593,15 @@ function describeEntity(
     // whose trip does not exist has nothing to open.
     const trip = index.get('trips.txt', String(row.trip_id ?? ''));
     return { label, href: trip ? timetableHref(trip) : undefined };
+  }
+  if (FARES_TABLES.includes(entity.file)) {
+    return {
+      label,
+      href: pageStateHref({
+        type: 'home',
+        modal: { type: 'fares', table: entity.file },
+      }),
+    };
   }
   return { label };
 }

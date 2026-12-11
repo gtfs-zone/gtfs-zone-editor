@@ -796,7 +796,7 @@ export class GTFSEditor {
       await shapesManager.open();
     });
 
-    router.register('fares', async (_modal, _transient, cancelled) => {
+    router.register('fares', async (modal, _transient, cancelled) => {
       if (
         (await showHelpPageOnce('fares', {
           continueLabel: t('help.continueFares'),
@@ -805,7 +805,7 @@ export class GTFSEditor {
       ) {
         return;
       }
-      await showFaresModal({ feed: this.feed });
+      await showFaresModal({ feed: this.feed }, modal.table);
     });
 
     router.register('transfers', (_modal, transient) =>
