@@ -7,9 +7,6 @@ export const pages: Translation<typeof en> = {
     'Dieser Feed ist schreibgeschützt geöffnet und kann daher nicht korrigiert werden',
   'page.loadFailed':
     'Der Inhalt konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
-  'page.cleanFeed':
-    'Alles in Ordnung? Exportieren und veröffentlichen Sie Ihren Feed.',
-  'page.publishingGuide': 'Anleitung zur Veröffentlichung',
   'page.noFeedStart': '`feed_info` hat kein `feed_start_date`',
   'page.noFeedEnd': '`feed_info` hat kein `feed_end_date`',
   'page.agencies': 'Verkehrsunternehmen',
@@ -21,7 +18,6 @@ export const pages: Translation<typeof en> = {
   'page.servicesActiveToday': '{count} heute in Betrieb',
   'page.filterServices': 'Nach `service_id` filtern',
   'page.noServiceMatch': 'Keine `service_id` enthält „{filter}“.',
-  'page.issuesChecking': 'Feed wird auf Probleme geprüft...',
   'page.noFeedOpen': 'Kein Feed geöffnet.',
   'page.noServices': 'Keine Services in den GTFS-Daten gefunden.',
   'page.feedInfo': 'Feed-Informationen',

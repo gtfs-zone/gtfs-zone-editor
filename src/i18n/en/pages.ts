@@ -2,8 +2,6 @@
 export const pages = {
   'page.readOnly': 'This feed is open read-only, so it cannot be fixed',
   'page.loadFailed': 'Failed to load content. Please try again.',
-  'page.cleanFeed': 'Everything look good? Export your feed and publish.',
-  'page.publishingGuide': 'Publishing guide',
   'page.noFeedStart': '`feed_info` has no `feed_start_date`',
   'page.noFeedEnd': '`feed_info` has no `feed_end_date`',
   'page.agencies': 'Agencies',
@@ -15,7 +13,6 @@ export const pages = {
   'page.servicesActiveToday': '{count} running today',
   'page.filterServices': 'Filter by `service_id`',
   'page.noServiceMatch': 'No `service_id` contains "{filter}".',
-  'page.issuesChecking': 'Checking the feed for issues...',
   'page.noFeedOpen': 'No feed is open.',
   'page.noServices': 'No services found in GTFS data.',
   'page.feedInfo': 'Feed Information',

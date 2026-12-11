@@ -1863,9 +1863,6 @@ let passTimer: ReturnType<typeof setTimeout> | null = null;
 /** Cancels the scheduled pass's idle callback, while it is waiting. */
 let cancelPassIdle: (() => void) | null = null;
 
-/** Told after each scheduled pass, with the error if it failed. */
-const passSettledListeners = new Set<(error?: unknown) => void>();
-
 /** While set, scheduled passes wait for it (the map after a feed load). */
 let passGate: Promise<void> | null = null;
 
@@ -1956,35 +1953,6 @@ async function runScheduledPass(): Promise<void> {
   // normally scheduled the next one already.
   if (failure === undefined && feedIssuesNeedRefresh() && !passScheduled()) {
     scheduleFeedIssuePass();
-  }
-  for (const listener of passSettledListeners) {
-    listener(failure);
-  }
-}
-
-/**
- * Resolve once the published issues describe the feed as it is, or once
- * `stillWanted` turns false. Waits on the scheduled pass rather than running
- * one, scheduling it if none is due. Rejects if a scheduled pass fails.
- */
-export async function waitForCurrentFeedIssues(
-  stillWanted: () => boolean
-): Promise<void> {
-  while (stillWanted() && feedIssuesNeedRefresh()) {
-    if (!passScheduled()) {
-      scheduleFeedIssuePass();
-    }
-    await new Promise<void>((resolve, reject) => {
-      const listener = (error?: unknown): void => {
-        passSettledListeners.delete(listener);
-        if (error === undefined) {
-          resolve();
-        } else {
-          reject(error instanceof Error ? error : new Error(String(error)));
-        }
-      };
-      passSettledListeners.add(listener);
-    });
   }
 }
 

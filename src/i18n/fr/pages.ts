@@ -6,8 +6,6 @@ export const pages: Translation<typeof en> = {
   'page.readOnly':
     'Ce flux est ouvert en lecture seule et ne peut donc pas être corrigé',
   'page.loadFailed': 'Échec du chargement du contenu. Réessayez.',
-  'page.cleanFeed': 'Tout est bon ? Exportez votre flux et publiez-le.',
-  'page.publishingGuide': 'Guide de publication',
   'page.noFeedStart': "`feed_info` n'a pas de `feed_start_date`",
   'page.noFeedEnd': "`feed_info` n'a pas de `feed_end_date`",
   'page.agencies': 'Agences',
@@ -19,7 +17,6 @@ export const pages: Translation<typeof en> = {
   'page.servicesActiveToday': "{count} en circulation aujourd'hui",
   'page.filterServices': 'Filtrer par `service_id`',
   'page.noServiceMatch': 'Aucun `service_id` ne contient « {filter} ».',
-  'page.issuesChecking': 'Recherche de problèmes dans le flux...',
   'page.noFeedOpen': "Aucun flux n'est ouvert.",
   'page.noServices': 'Aucun service dans les données GTFS.',
   'page.feedInfo': 'Informations du flux',

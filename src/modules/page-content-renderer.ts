@@ -38,13 +38,7 @@ import {
 } from '../utils/inline-editable-field';
 import { installStopAreasField } from '../utils/stop-areas-field';
 import { installGuideButtons } from 'gtfs-zone-web-common/ui/help-modal';
-import {
-  feedIssuesNeedRefresh,
-  getFeedIssueGroups,
-  rowTitleIssueMarker,
-  waitForCurrentFeedIssues,
-} from './feed-issues';
-import { openCheck } from './check-modal';
+import { rowTitleIssueMarker } from './feed-issues';
 import { openStorage } from './storage-modal';
 import { ListBoxSlots } from './list-box-slots';
 import { GTFS_TABLES } from '../types/gtfs';
@@ -128,7 +122,6 @@ import { introHtml } from '../intro';
 import { t, tHtml } from '../i18n/messages';
 
 /** The home panel's issues section; `data-pending` until validation lands. */
-const HOME_ISSUES_ID = 'home-issues';
 const HOME_SERVICES_LIST_ID = 'home-services-list';
 const HOME_SERVICES_FILTER_ID = 'home-services-filter';
 
@@ -445,22 +438,6 @@ export class PageContentRenderer {
   }
 
   /**
-   * A clean feed has no issue summary, which would otherwise leave the home
-   * panel with nothing to say about the feed's health. Shown only when the
-   * feed has data and zero warnings or errors.
-   */
-  private renderCleanFeedEncouragement(): string {
-    return `
-      <div class="rounded-lg border border-success/40 bg-success/10 p-3 text-sm flex items-center justify-between gap-3">
-        <span>${t('page.cleanFeed')}</span>
-        <button type="button" class="btn btn-xs btn-success btn-outline" data-open-guide="publishing">
-          ${t('page.publishingGuide')}
-        </button>
-      </div>
-    `;
-  }
-
-  /**
    * Render home page (feed info and agencies list)
    */
   private async renderHome(): Promise<string> {
@@ -557,19 +534,11 @@ export class PageContentRenderer {
     const feedIsEmpty = !Object.values(await feed.read('counts')).some(
       (n) => n > 0
     );
-    // Validation of a large feed takes seconds to minutes, so the issues
-    // section fills in on its own once the pass lands (fillHomeIssues).
-    const issuesPending = feedIssuesNeedRefresh();
-    const issuesHtml = issuesPending
-      ? `<div class="flex items-center gap-2 text-sm opacity-70"><span class="loading loading-spinner loading-sm"></span>${t('page.issuesChecking')}</div>`
-      : this.renderHomeIssues(feedIsEmpty);
 
     const html = `
       <div class="p-4 space-y-4">
         ${feedIsEmpty ? `<div class="card bg-base-100 shadow-lg"><div class="card-body p-4">${introHtml()}</div></div>` : ''}
         ${await this.renderFeedInfoProperties(feedInfo)}
-
-        <div id="${HOME_ISSUES_ID}" class="space-y-4"${issuesPending ? ` data-pending="${feedIsEmpty ? 'empty' : 'data'}"` : ''}>${issuesHtml}</div>
 
         <div class="space-y-4">
           <div class="flex items-center justify-between gap-4">
@@ -664,69 +633,10 @@ export class PageContentRenderer {
         `total=${Math.round(performance.now() - t0)}ms ` +
         `services=${serviceCount} agencies=${agencies.length} ` +
         `shapes=${shapeIds.length} ` +
-        `issues=${issuesPending ? 'pending' : 'current'} ` +
         `html=${Math.round(html.length / 1024)}kb`
     );
 
     return html;
-  }
-
-  /**
-   * One line counting errors and warnings, with a button into the Check
-   * modal; or the clean-feed note when there is nothing to fix.
-   */
-  private renderHomeIssues(feedIsEmpty: boolean): string {
-    const groups = getFeedIssueGroups();
-    const count = (severity: 'error' | 'warning') =>
-      groups
-        .filter((group) => group.severity === severity)
-        .reduce((sum, group) => sum + group.count, 0);
-    const errors = count('error');
-    const warnings = count('warning');
-    if (errors === 0 && warnings === 0) {
-      // Only worth encouraging export once there is something to export.
-      return feedIsEmpty ? '' : this.renderCleanFeedEncouragement();
-    }
-    const parts = [
-      errors > 0 ? t('check.errors', { count: errors }) : '',
-      warnings > 0 ? t('check.warnings', { count: warnings }) : '',
-    ].filter(Boolean);
-    const tone =
-      errors > 0
-        ? 'border-error/40 bg-error/10'
-        : 'border-warning/40 bg-warning/10';
-    return `
-      <div class="rounded-lg border ${tone} p-3 text-sm flex items-center justify-between gap-3">
-        <span>${escapeHtml(parts.join(', '))}</span>
-        <button type="button" class="btn btn-xs" data-check-open>${t('check.open')}</button>
-      </div>
-    `;
-  }
-
-  /**
-   * Fill a pending home issues section once validation has caught up with the
-   * feed. A section the page has since re-rendered away is left alone: its
-   * replacement fills itself.
-   */
-  private async fillHomeIssues(slot: HTMLElement): Promise<void> {
-    const feedIsEmpty = slot.dataset.pending === 'empty';
-    try {
-      await waitForCurrentFeedIssues(() => slot.isConnected);
-    } catch (error) {
-      console.error('[PageContentRenderer] home issues failed:', error);
-      if (slot.isConnected) {
-        slot.innerHTML = this.renderError(t('page.loadFailed'));
-      }
-      return;
-    }
-    if (!slot.isConnected) {
-      console.log('[PageContentRenderer] home re-rendered before its issues');
-      return;
-    }
-    slot.innerHTML = this.renderHomeIssues(feedIsEmpty);
-    delete slot.dataset.pending;
-    installGuideButtons(slot);
-    console.log('[PageContentRenderer] home issues filled in');
   }
 
   /**
@@ -1368,27 +1278,10 @@ export class PageContentRenderer {
       });
     });
 
-    // Home issue summary -> Check modal. Delegated on the slot, which each
-    // render replaces, since the summary fills in after validation.
-    container
-      .querySelector(`#${HOME_ISSUES_ID}`)
-      ?.addEventListener('click', (event) => {
-        if ((event.target as Element).closest('[data-check-open]')) {
-          openCheck();
-        }
-      });
     container
       .querySelector('[data-storage-open]')
       ?.addEventListener('click', () => openStorage());
     this.attachHomeServicesListeners(container);
-
-    // The home issues section renders before validation and fills in after.
-    const issuesSlot = container.querySelector<HTMLElement>(
-      `#${HOME_ISSUES_ID}[data-pending]`
-    );
-    if (issuesSlot) {
-      void this.fillHomeIssues(issuesSlot);
-    }
 
     // Route header timetable button
     const openTimetableBtn = container.querySelector('.open-timetable-btn');
