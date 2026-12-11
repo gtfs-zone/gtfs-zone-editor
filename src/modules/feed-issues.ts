@@ -2048,27 +2048,52 @@ function checkLinkAttrs(issue: RowIssue): string {
   return `data-check-issue="${escapeHtml(issue.key)}" data-check-row="${escapeHtml(issue.entity.id)}"`;
 }
 
-/** One issue's detail: what is wrong with which field. */
-function rowIssueDetail(issue: RowIssue): string {
+/** `InstanceText` as HTML for a tooltip: names styled, tails summarised. */
+function instanceSummaryHtml(text: InstanceText): string {
+  if (typeof text === 'string') {
+    return escapeHtml(text);
+  }
+  return text
+    .map((part) =>
+      typeof part === 'string'
+        ? escapeHtml(part)
+        : 'more' in part
+          ? escapeHtml(instanceSummary([part]))
+          : 'name' in part
+            ? gtfsName(part.name)
+            : escapeHtml(part.text)
+    )
+    .join('');
+}
+
+/** One issue's detail as HTML: what is wrong with which field. */
+function rowIssueDetailHtml(issue: RowIssue): string {
   const { entity } = issue;
   if (issue.code === 'foreign_key_violation') {
-    return t('issues.danglingRef', {
+    return tHtml('issues.danglingRef', {
       field: entity.field,
       value: formatIssueValue(entity.value),
     });
   }
   const kind = issueKind(issue.code);
   if (kind.detail) {
-    return instanceSummary(kind.detail(entity) ?? '');
+    return instanceSummaryHtml(kind.detail(entity) ?? '');
   }
   return entity.field
-    ? `${entity.field}: ${formatIssueValue(entity.value)}`
+    ? `${gtfsName(entity.field)}: ${escapeHtml(formatIssueValue(entity.value))}`
     : '';
 }
 
-function rowIssueLabel(issue: RowIssue): string {
+function rowIssueLabelHtml(issue: RowIssue): string {
   const group = getFeedIssueGroup(issue.key);
-  return group ? htmlText(feedIssueGroupLabel(group).label) : issue.code;
+  return group ? feedIssueGroupLabel(group).label : escapeHtml(issue.code);
+}
+
+/** An issue's label and detail as one HTML line. */
+function rowIssueLineHtml(issue: RowIssue): string {
+  return [rowIssueLabelHtml(issue), rowIssueDetailHtml(issue)]
+    .filter(Boolean)
+    .join(': ');
 }
 
 /**
@@ -2092,27 +2117,22 @@ export interface IssueMarking {
 }
 
 /**
- * An issue's full description for a hover tooltip: label, detail, note and,
- * for a validator notice, its rule.
+ * An issue's full description for a hover tooltip, one HTML line each:
+ * label and detail, note and, for a validator notice, its rule.
  */
-function issueDescription(issue: RowIssue): string {
+function issueDescriptionLines(issue: RowIssue): string[] {
   const group = getFeedIssueGroup(issue.key);
-  const noteHtml = group ? issueKind(issue.code).note?.(group) : undefined;
-  const note = noteHtml === undefined ? undefined : htmlText(noteHtml);
+  const note = group ? issueKind(issue.code).note?.(group) : undefined;
   const severity = validatorSeverity(issue.code);
   const rule = severity
-    ? t('issues.validatorRuleTip', {
+    ? tHtml('issues.validatorRuleTip', {
         code: issue.code,
         severity: ruleSeverityLabel(severity),
       })
     : undefined;
-  return [
-    [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': '),
-    note,
-    rule,
-  ]
-    .filter(Boolean)
-    .join('\n');
+  return [rowIssueLineHtml(issue), note, rule].filter(
+    (line): line is string => !!line
+  );
 }
 
 function markIssues(issues: RowIssue[]): IssueMarking {
@@ -2121,12 +2141,19 @@ function markIssues(issues: RowIssue[]): IssueMarking {
   }
   const worst = issues[0];
   const classes = SEVERITY_CLASSES[worst.severity];
-  const titles = issues.map((issue) =>
-    [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': ')
-  );
-  const title = escapeHtml(issues.map(issueDescription).join('\n\n'));
+  const titles = issues.map((issue) => htmlText(rowIssueLineHtml(issue)));
+  const descriptions = issues.map(issueDescriptionLines);
+  const tooltip = `<div class="space-y-2">${descriptions
+    .map(
+      (lines) =>
+        `<div class="space-y-1">${lines.map((line) => `<div>${line}</div>`).join('')}</div>`
+    )
+    .join('')}</div>`;
+  const label = descriptions
+    .map((lines) => lines.map(htmlText).join('\n'))
+    .join('\n\n');
   return {
-    marker: `<button type="button" tabindex="-1" class="badge badge-xs ${classes.badge} cursor-pointer" data-field-issue-marker ${checkLinkAttrs(worst)} title="${title}" aria-label="${title}">!</button>`,
+    marker: `<button type="button" tabindex="-1" class="badge badge-xs ${classes.badge} cursor-pointer field-tooltip-trigger" data-field-issue-marker ${checkLinkAttrs(worst)} data-tooltip-content="${escapeHtml(tooltip)}" aria-label="${escapeHtml(label)}">!</button>`,
     fieldClass: classes.field,
     textClass: classes.text,
     titles,
