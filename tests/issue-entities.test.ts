@@ -185,8 +185,8 @@ describe('Check issue entities', () => {
         instance.file,
       ])
     ).toEqual([
-      ['stops.txt', 'other_col', true],
-      ['routes.txt', 'my_col', true],
+      ['stops.txt', [{ name: 'other_col' }], true],
+      ['routes.txt', [{ name: 'my_col' }], true],
     ]);
 
     const files = groups.filter((g) => g.code === 'missing_required_file');

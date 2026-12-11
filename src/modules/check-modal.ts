@@ -68,7 +68,7 @@ import {
   setShapeTolerance,
   shapeToleranceLevel,
 } from '../utils/shape-tolerance';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 const BODY_ID = 'check-modal-body';
 
@@ -261,11 +261,11 @@ function renderPassProgress(): string {
  */
 function shapeToleranceControls(): HTMLElement {
   const note = (metres: number): string =>
-    t('issues.shapesSimplifyNote', { distance: formatDistance(metres) });
+    tHtml('issues.shapesSimplifyNote', { distance: formatDistance(metres) });
   const el = document.createElement('div');
   el.className = 'flex flex-col gap-1';
   el.innerHTML = `
-    <p class="text-xs opacity-60" data-tolerance-note>${escapeHtml(note(getShapeTolerance()))}</p>
+    <p class="text-xs opacity-60" data-tolerance-note>${note(getShapeTolerance())}</p>
     <label class="text-xs font-medium" for="check-shape-tolerance">${escapeHtml(t('issues.simplifyTolerance'))}</label>
     <input id="check-shape-tolerance" class="range range-primary range-xs w-full" type="range" min="0" max="${SIMPLIFY_LEVELS.length - 1}" step="1" value="${shapeToleranceLevel()}" />
     <div class="flex justify-between text-xs text-base-content/60 px-1">
@@ -276,7 +276,7 @@ function shapeToleranceControls(): HTMLElement {
   const noteEl = el.querySelector<HTMLElement>('[data-tolerance-note]')!;
   const chosen = (): number => SIMPLIFY_LEVELS[Number(slider.value)];
   slider.addEventListener('input', () => {
-    noteEl.textContent = note(chosen());
+    noteEl.innerHTML = note(chosen());
   });
   slider.addEventListener('change', () => {
     const metres = chosen();
@@ -285,7 +285,7 @@ function shapeToleranceControls(): HTMLElement {
     }
     setShapeTolerance(metres);
     slider.disabled = true;
-    noteEl.textContent = t('issues.simplifyChecking', {
+    noteEl.innerHTML = tHtml('issues.simplifyChecking', {
       distance: formatDistance(metres),
     });
     refreshFeedIssuesIfStale()
@@ -297,7 +297,7 @@ function shapeToleranceControls(): HTMLElement {
         slider.disabled = false;
         // Back to the stored stop, which a failed pass may not match.
         slider.value = String(shapeToleranceLevel());
-        noteEl.textContent = note(getShapeTolerance());
+        noteEl.innerHTML = note(getShapeTolerance());
       });
   });
   return el;
@@ -339,7 +339,7 @@ async function runCheckAction(
   let confirmed = false;
   await showModal({
     title: t('issues.confirmTitle', { label: escapeHtml(applyText) }),
-    body: `<p>${escapeHtml(action.confirm(entities))}</p>`,
+    body: `<p>${action.confirm(entities)}</p>`,
     actions: [
       { label: t('common.cancel'), className: 'btn-ghost', onClick: () => {} },
       {
@@ -437,11 +437,11 @@ export async function showCheckModal(
     instanceList = mountInstanceList(
       root.querySelector<HTMLElement>('[data-check-instances]')!,
       {
-        titleHtml: escapeHtml(label),
+        titleHtml: label,
         severity: group.severity,
         ...(group.code === 'shape_simplifiable'
           ? { controls: shapeToleranceControls() }
-          : { whyHtml: note && escapeHtml(note) }),
+          : { whyHtml: note }),
         ...(rule && { rule }),
         instances: items.map((item) => item.instance),
         ...(restore && {

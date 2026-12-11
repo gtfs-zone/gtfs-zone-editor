@@ -70,7 +70,9 @@ import { CONFIG } from '../config';
 import { getShapeTolerance } from '../utils/shape-tolerance';
 import { runWhenIdle } from '../utils/run-when-idle';
 import type { EditorFeed } from '../feed/editor-feed';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
+import { gtfsName } from 'gtfs-zone-web-common/gtfs/field';
+import { htmlText } from '../utils/html-text';
 import {
   ISSUE_CODES,
   validatorRuleUrl,
@@ -179,7 +181,7 @@ export interface IssueKindAction {
   apply(selected: readonly IssueInstance[]): string;
   /** Deletes rows, so the confirm button is red. */
   destructive?: boolean;
-  /** The confirm modal's body, stating how many rows the run touches. */
+  /** The confirm modal's body as HTML, stating how many rows the run touches. */
   confirm(entities: ValidationEntity[]): string;
   /** Writes one patch and returns the result notification's text. */
   run(entities: ValidationEntity[], deps: EditableTableDeps): Promise<string>;
@@ -199,7 +201,9 @@ export interface IssueKindFix {
 }
 
 export interface IssueKind {
+  /** HTML: names in the `.gtfs-name` style. */
   label(group: IssueGroup): string;
+  /** HTML, like `label`. */
   note?(group: IssueGroup): string | undefined;
   /** An instance's detail line; default `field: value`. */
   detail?(entity: ValidationEntity): InstanceText | undefined;
@@ -252,9 +256,14 @@ function collapsedList(items: string[], shown: number): InstanceText {
     : head;
 }
 
-/** `${file} rows ${text}`, the shape most labels take. */
+/** `issues.rows` as HTML, with `textHtml` (already HTML) in its `{text}`. */
+function rowsHtml(file: string, textHtml: string): string {
+  return tHtml('issues.rows', { file }).replace('{text}', textHtml);
+}
+
+/** `${file} rows ${text}`, the shape most labels take; `text` is HTML. */
 function rowsLabel(text: string): IssueKind['label'] {
-  return (group) => t('issues.rows', { file: group.file, text });
+  return (group) => rowsHtml(group.file, text);
 }
 
 /**
@@ -314,7 +323,7 @@ function duplicateKind(
             }),
           destructive: true,
           confirm: (entities) =>
-            t('issues.mergeConfirm', {
+            tHtml('issues.mergeConfirm', {
               count: entities.reduce(
                 (sum, entity) => sum + (entity.cleanup?.members?.length ?? 0),
                 0
@@ -329,16 +338,13 @@ function duplicateKind(
   };
 }
 
-/** `${file} rows ${text}`, naming the field when the group has one. */
+/** `${file} rows ${text}`, naming the field when the group has one; HTML. */
 function fieldLabel(
   withField: (field: string) => string,
   without: string
 ): IssueKind['label'] {
   return (group) =>
-    t('issues.rows', {
-      file: group.file,
-      text: group.field ? withField(group.field) : without,
-    });
+    rowsHtml(group.file, group.field ? withField(group.field) : without);
 }
 
 /** The unclean-value notices: one fix for all three. */
@@ -346,7 +352,8 @@ function fieldLabel(
 function deepKind(text: string, wholeRow = false): IssueKind {
   return {
     label: rowsLabel(text),
-    detail: (entity) => entity.detail ?? `${entity.field}: ${entity.value}`,
+    detail: (entity) =>
+      entity.detail ?? [{ name: entity.field }, `: ${entity.value}`],
     ...(wholeRow && { wholeRow }),
   };
 }
@@ -354,7 +361,7 @@ function deepKind(text: string, wholeRow = false): IssueKind {
 function uncleanKind(label: IssueKind['label']): IssueKind {
   return {
     label,
-    note: () => t('issues.hiddenWhitespaceNote'),
+    note: () => tHtml('issues.hiddenWhitespaceNote'),
     fix: {
       // From the value the validator read, so a worker-only table previews
       // too. A value the fix would empty in a required field stays unfixed.
@@ -378,7 +385,7 @@ function uncleanKind(label: IssueKind['label']): IssueKind {
           label: t('issues.fix'),
           apply: (selected) => t('issues.fixApply', { count: selected.length }),
           confirm: (entities) =>
-            t('issues.fixConfirm', {
+            tHtml('issues.fixConfirm', {
               values: t('issues.values', { count: entities.length }),
             }),
           run: async (entities, deps) =>
@@ -399,7 +406,7 @@ function uncleanLabel(
     | 'issues.nonPrintableField'
 ): IssueKind['label'] {
   return (group) =>
-    t(key, { file: group.file, field: group.field || t('issues.value') });
+    tHtml(key, { file: group.file, field: group.field || t('issues.value') });
 }
 
 /** The unused-row cleanups: one delete for every file. */
@@ -413,11 +420,11 @@ function unusedKind(label: IssueKind['label']): IssueKind {
         throw new Error(`[FeedIssues] unused rows on ${group.file}`);
       }
       const refs = usageRefs(target)
-        .map((ref) => `${ref.table}.${ref.field}`)
+        .map((ref) => gtfsName(`${ref.table}.${ref.field}`))
         .join(', ');
-      const note = t('issues.unusedNote', { refs });
+      const note = tHtml('issues.unusedNote').replace('{refs}', refs);
       return group.file === 'stops.txt'
-        ? `${note} ${t('issues.unusedStopsNote')}`
+        ? `${note} ${tHtml('issues.unusedStopsNote')}`
         : note;
     },
     detail: () => undefined,
@@ -438,7 +445,7 @@ function unusedKind(label: IssueKind['label']): IssueKind {
             t('issues.deleteRowsApply', { count: selected.length }),
           destructive: true,
           confirm: (entities) =>
-            t('issues.deleteUnusedConfirm', {
+            tHtml('issues.deleteUnusedConfirm', {
               count: entities.length,
               file: entities[0]?.file ?? '',
             }),
@@ -452,22 +459,22 @@ function unusedKind(label: IssueKind['label']): IssueKind {
 
 /** A prior-notice field the booking type forbids. */
 function bookingForbiddenKind(type: string): IssueKind {
-  return { label: rowsLabel(t('issues.bookingForbidden', { type })) };
+  return { label: rowsLabel(tHtml('issues.bookingForbidden', { type })) };
 }
 
 /** A field a pickup/drop-off window forbids. */
 function windowForbiddenKind(field: string): IssueKind {
-  return { label: rowsLabel(t('issues.flexForbidden', { field })) };
+  return { label: rowsLabel(tHtml('issues.flexForbidden', { field })) };
 }
 
 /** A missing prior-notice field. */
 function missingNamedKind(field: string): IssueKind {
-  return { label: rowsLabel(t('issues.missingNamed', { field })) };
+  return { label: rowsLabel(tHtml('issues.missingNamed', { field })) };
 }
 
 const invalidCodeKind: IssueKind = {
   label: (group) =>
-    t('issues.invalidCode', {
+    tHtml('issues.invalidCode', {
       file: group.file,
       field: group.field || t('issues.value'),
     }),
@@ -476,364 +483,372 @@ const invalidCodeKind: IssueKind = {
 const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   missing_required_field: {
     label: fieldLabel(
-      (field) => t('issues.missingNamed', { field }),
-      t('issues.missingRequiredField')
+      (field) => tHtml('issues.missingNamed', { field }),
+      tHtml('issues.missingRequiredField')
     ),
   },
-  missing_required_agency_id: { label: rowsLabel(t('issues.missingAgencyId')) },
+  missing_required_agency_id: {
+    label: rowsLabel(tHtml('issues.missingAgencyId')),
+  },
   inconsistent_agency_timezone: {
-    label: rowsLabel(t('issues.agencyTimezoneMismatch')),
+    label: rowsLabel(tHtml('issues.agencyTimezoneMismatch')),
   },
   inconsistent_agency_lang: {
-    label: rowsLabel(t('issues.agencyLangMismatch')),
+    label: rowsLabel(tHtml('issues.agencyLangMismatch')),
   },
   feed_info_lang_and_agency_lang_mismatch: {
-    label: rowsLabel(t('issues.feedLangMismatch')),
+    label: rowsLabel(tHtml('issues.feedLangMismatch')),
   },
   missing_feed_contact_email_and_url: {
-    label: rowsLabel(t('issues.feedContactMissing')),
+    label: rowsLabel(tHtml('issues.feedContactMissing')),
   },
   missing_feed_info_date: {
-    label: rowsLabel(t('issues.feedDateMissing')),
+    label: rowsLabel(tHtml('issues.feedDateMissing')),
   },
   attribution_without_role: {
-    label: rowsLabel(t('issues.attributionWithoutRole')),
+    label: rowsLabel(tHtml('issues.attributionWithoutRole')),
   },
   route_short_name_too_long: {
-    label: rowsLabel(t('issues.routeShortNameTooLong')),
+    label: rowsLabel(tHtml('issues.routeShortNameTooLong')),
   },
   route_long_name_contains_short_name: {
-    label: rowsLabel(t('issues.routeLongNameContainsShort')),
+    label: rowsLabel(tHtml('issues.routeLongNameContainsShort')),
   },
   same_name_and_description_for_route: {
-    label: rowsLabel(t('issues.routeDescIsName')),
+    label: rowsLabel(tHtml('issues.routeDescIsName')),
   },
-  route_color_contrast: { label: rowsLabel(t('issues.routeColorContrast')) },
-  duplicate_route_name: { label: rowsLabel(t('issues.duplicateRouteName')) },
+  route_color_contrast: {
+    label: rowsLabel(tHtml('issues.routeColorContrast')),
+  },
+  duplicate_route_name: {
+    label: rowsLabel(tHtml('issues.duplicateRouteName')),
+  },
   same_route_and_agency_url: {
-    label: rowsLabel(t('issues.routeUrlIsAgencyUrl')),
+    label: rowsLabel(tHtml('issues.routeUrlIsAgencyUrl')),
   },
   same_stop_and_agency_url: {
-    label: rowsLabel(t('issues.stopUrlIsAgencyUrl')),
+    label: rowsLabel(tHtml('issues.stopUrlIsAgencyUrl')),
   },
   same_stop_and_route_url: {
-    label: rowsLabel(t('issues.stopUrlIsRouteUrl')),
+    label: rowsLabel(tHtml('issues.stopUrlIsRouteUrl')),
   },
-  missing_bike_allowance: { label: rowsLabel(t('issues.bikeAllowance')) },
+  missing_bike_allowance: { label: rowsLabel(tHtml('issues.bikeAllowance')) },
   translation_unexpected_value: {
-    label: rowsLabel(t('issues.translationUnexpectedValue')),
+    label: rowsLabel(tHtml('issues.translationUnexpectedValue')),
   },
   route_both_short_and_long_name_missing: {
-    label: rowsLabel(t('issues.routeNameMissing')),
+    label: rowsLabel(tHtml('issues.routeNameMissing')),
   },
-  missing_stop_name: { label: rowsLabel(t('issues.missingStopName')) },
+  missing_stop_name: { label: rowsLabel(tHtml('issues.missingStopName')) },
   stop_without_location: {
-    label: rowsLabel(t('issues.stopWithoutLocation')),
+    label: rowsLabel(tHtml('issues.stopWithoutLocation')),
   },
   station_with_parent_station: {
-    label: rowsLabel(t('issues.stationWithParent')),
+    label: rowsLabel(tHtml('issues.stationWithParent')),
   },
   location_without_parent_station: {
-    label: rowsLabel(t('issues.parentRequired')),
+    label: rowsLabel(tHtml('issues.parentRequired')),
   },
   wrong_parent_location_type: {
-    label: rowsLabel(t('issues.wrongParentType')),
+    label: rowsLabel(tHtml('issues.wrongParentType')),
   },
   stop_access_specified_for_incorrect_location: {
-    label: rowsLabel(t('issues.accessIncorrectLocation')),
+    label: rowsLabel(tHtml('issues.accessIncorrectLocation')),
   },
   stop_access_specified_for_stop_with_no_parent_station: {
-    label: rowsLabel(t('issues.accessNoParent')),
+    label: rowsLabel(tHtml('issues.accessNoParent')),
   },
   location_with_unexpected_stop_time: {
-    label: rowsLabel(t('issues.unexpectedStopTime')),
+    label: rowsLabel(tHtml('issues.unexpectedStopTime')),
   },
-  missing_level_id: { label: rowsLabel(t('issues.missingLevel')) },
+  missing_level_id: { label: rowsLabel(tHtml('issues.missingLevel')) },
   bidirectional_exit_gate: {
-    label: rowsLabel(t('issues.bidirectionalExitGate')),
+    label: rowsLabel(tHtml('issues.bidirectionalExitGate')),
   },
   pathway_to_wrong_location_type: {
-    label: rowsLabel(t('issues.pathwayToStation')),
+    label: rowsLabel(tHtml('issues.pathwayToStation')),
   },
   pathway_to_platform_with_boarding_areas: {
-    label: rowsLabel(t('issues.pathwayToPlatformWithBoardingAreas')),
+    label: rowsLabel(tHtml('issues.pathwayToPlatformWithBoardingAreas')),
   },
   pathway_to_stop_with_access_outside_of_station_pathways: {
-    label: rowsLabel(t('issues.pathwayToStreetAccessStop')),
+    label: rowsLabel(tHtml('issues.pathwayToStreetAccessStop')),
   },
   pathway_unreachable_location: {
-    label: rowsLabel(t('issues.pathwayUnreachable')),
+    label: rowsLabel(tHtml('issues.pathwayUnreachable')),
   },
   transfer_with_invalid_stop_location_type: {
-    label: rowsLabel(t('issues.transferStopType')),
+    label: rowsLabel(tHtml('issues.transferStopType')),
   },
   transfer_with_invalid_trip_and_route: {
-    label: rowsLabel(t('issues.transferTripAndRoute')),
+    label: rowsLabel(tHtml('issues.transferTripAndRoute')),
   },
   transfer_with_invalid_trip_and_stop: {
-    label: rowsLabel(t('issues.transferTripAndStop')),
+    label: rowsLabel(tHtml('issues.transferTripAndStop')),
   },
   same_name_and_description_for_stop: {
-    label: rowsLabel(t('issues.sameNameAndDescription')),
+    label: rowsLabel(tHtml('issues.sameNameAndDescription')),
   },
   child_stop_too_far_from_parent_station: {
-    label: rowsLabel(t('issues.childStopTooFar')),
+    label: rowsLabel(tHtml('issues.childStopTooFar')),
   },
   irrelevant_max_slope_set_for_pathway_mode: {
-    label: rowsLabel(t('issues.irrelevantMaxSlope')),
+    label: rowsLabel(tHtml('issues.irrelevantMaxSlope')),
   },
-  pathway_loop: { label: rowsLabel(t('issues.pathwayLoop')) },
+  pathway_loop: { label: rowsLabel(tHtml('issues.pathwayLoop')) },
   pathway_dangling_generic_node: {
-    label: rowsLabel(t('issues.pathwayDanglingNode')),
+    label: rowsLabel(tHtml('issues.pathwayDanglingNode')),
   },
   transfer_distance_too_large: {
-    label: rowsLabel(t('issues.transferTooFar')),
+    label: rowsLabel(tHtml('issues.transferTooFar')),
   },
   transfer_with_suspicious_mid_trip_in_seat: {
-    label: rowsLabel(t('issues.transferMidTripInSeat')),
+    label: rowsLabel(tHtml('issues.transferMidTripInSeat')),
   },
   inconsistent_route_type_for_in_seat_transfer: {
-    label: rowsLabel(t('issues.transferInSeatRouteType')),
+    label: rowsLabel(tHtml('issues.transferInSeatRouteType')),
   },
   platform_without_parent_station: {
-    label: rowsLabel(t('issues.platformWithoutParent')),
+    label: rowsLabel(tHtml('issues.platformWithoutParent')),
   },
   parent_station_missing_timezone: {
-    label: rowsLabel(t('issues.parentMissingTimezone')),
+    label: rowsLabel(tHtml('issues.parentMissingTimezone')),
   },
   child_stop_far_from_parent_station: {
-    label: rowsLabel(t('issues.childStopFar')),
+    label: rowsLabel(tHtml('issues.childStopFar')),
   },
-  stop_without_zone_id: { label: rowsLabel(t('issues.stopWithoutZone')) },
+  stop_without_zone_id: { label: rowsLabel(tHtml('issues.stopWithoutZone')) },
   transfer_distance_above_2_km: {
-    label: rowsLabel(t('issues.transferAbove2Km')),
+    label: rowsLabel(tHtml('issues.transferAbove2Km')),
   },
   transfer_walking_speed_too_fast: {
-    label: rowsLabel(t('issues.transferWalkingSpeed')),
+    label: rowsLabel(tHtml('issues.transferWalkingSpeed')),
   },
   service_has_no_active_day_of_the_week: {
-    label: rowsLabel(t('issues.noActiveDay')),
+    label: rowsLabel(tHtml('issues.noActiveDay')),
     wholeRow: true,
   },
-  expired_calendar: { label: rowsLabel(t('issues.expiredCalendar')) },
+  expired_calendar: { label: rowsLabel(tHtml('issues.expiredCalendar')) },
   feed_expiration_date7_days: {
-    label: rowsLabel(t('issues.feedExpiration7')),
+    label: rowsLabel(tHtml('issues.feedExpiration7')),
   },
   feed_expiration_date30_days: {
-    label: rowsLabel(t('issues.feedExpiration30')),
+    label: rowsLabel(tHtml('issues.feedExpiration30')),
   },
-  future_feed: { label: rowsLabel(t('issues.futureFeed')) },
-  future_calendar: { label: rowsLabel(t('issues.futureCalendar')) },
+  future_feed: { label: rowsLabel(tHtml('issues.futureFeed')) },
+  future_calendar: { label: rowsLabel(tHtml('issues.futureCalendar')) },
   big_gap_in_service: {
-    label: rowsLabel(t('issues.bigGapInService')),
+    label: rowsLabel(tHtml('issues.bigGapInService')),
     wholeRow: true,
   },
   service_extends_far_in_the_future: {
-    label: rowsLabel(t('issues.serviceExtendsFar')),
+    label: rowsLabel(tHtml('issues.serviceExtendsFar')),
   },
   feed_valid_beyond_total_service_window: {
-    label: rowsLabel(t('issues.feedBeyondWindow')),
+    label: rowsLabel(tHtml('issues.feedBeyondWindow')),
   },
   missing_required_element: {
     label: fieldLabel(
-      (field) => t('issues.missingNamed', { field }),
-      t('issues.missingNamed', { field: 'id' })
+      (field) => tHtml('issues.missingNamed', { field }),
+      tHtml('issues.missingNamed', { field: 'id' })
     ),
   },
   // Deeper validation: the detail is the full message
-  stops_too_close: deepKind(t('issues.stopsTooClose'), true),
-  stations_too_close: deepKind(t('issues.stationsTooClose'), true),
+  stops_too_close: deepKind(tHtml('issues.stopsTooClose'), true),
+  stations_too_close: deepKind(tHtml('issues.stationsTooClose'), true),
   stop_too_close_to_non_parent_station: deepKind(
-    t('issues.stopTooCloseToStation')
+    tHtml('issues.stopTooCloseToStation')
   ),
-  duplicate_trips: deepKind(t('issues.duplicateTrips'), true),
-  block_trips_with_overlapping_stop_times: deepKind(t('issues.blockOverlap')),
-  fast_travel_between_consecutive_stops: deepKind(t('issues.fastTravel')),
-  fast_travel_between_far_stops: deepKind(t('issues.fastTravelFar')),
-  stop_too_far_from_shape: deepKind(t('issues.stopTooFarFromShape')),
+  duplicate_trips: deepKind(tHtml('issues.duplicateTrips'), true),
+  block_trips_with_overlapping_stop_times: deepKind(
+    tHtml('issues.blockOverlap')
+  ),
+  fast_travel_between_consecutive_stops: deepKind(tHtml('issues.fastTravel')),
+  fast_travel_between_far_stops: deepKind(tHtml('issues.fastTravelFar')),
+  stop_too_far_from_shape: deepKind(tHtml('issues.stopTooFarFromShape')),
   stop_too_far_from_shape_using_user_distance: deepKind(
-    t('issues.stopTooFarFromShapeUserDistance')
+    tHtml('issues.stopTooFarFromShapeUserDistance')
   ),
-  stop_has_too_many_matches_for_shape: deepKind(t('issues.stopTooManyMatches')),
-  stops_match_shape_out_of_order: deepKind(t('issues.stopsOutOfOrder')),
-  unusable_trip: { label: rowsLabel(t('issues.unusableTrip')) },
-  missing_trip_edge: { label: rowsLabel(t('issues.missingTripEdge')) },
+  stop_has_too_many_matches_for_shape: deepKind(
+    tHtml('issues.stopTooManyMatches')
+  ),
+  stops_match_shape_out_of_order: deepKind(tHtml('issues.stopsOutOfOrder')),
+  unusable_trip: { label: rowsLabel(tHtml('issues.unusableTrip')) },
+  missing_trip_edge: { label: rowsLabel(tHtml('issues.missingTripEdge')) },
   stop_time_with_only_arrival_or_departure_time: {
-    label: rowsLabel(t('issues.onlyArrivalOrDeparture')),
+    label: rowsLabel(tHtml('issues.onlyArrivalOrDeparture')),
   },
   stop_time_with_arrival_before_previous_departure_time: {
-    label: rowsLabel(t('issues.arrivalBeforePreviousDeparture')),
+    label: rowsLabel(tHtml('issues.arrivalBeforePreviousDeparture')),
   },
   stop_time_timepoint_without_times: {
-    label: rowsLabel(t('issues.timepointWithoutTimes')),
+    label: rowsLabel(tHtml('issues.timepointWithoutTimes')),
   },
   missing_timepoint_value: {
-    label: rowsLabel(t('issues.missingTimepointValue')),
+    label: rowsLabel(tHtml('issues.missingTimepointValue')),
   },
   too_many_consecutive_stop_times_with_same_time: {
-    label: rowsLabel(t('issues.sameTimeRun')),
+    label: rowsLabel(tHtml('issues.sameTimeRun')),
   },
   decreasing_or_equal_stop_time_distance: {
-    label: rowsLabel(t('issues.decreasingStopTimeDistance')),
+    label: rowsLabel(tHtml('issues.decreasingStopTimeDistance')),
   },
   forbidden_shape_dist_traveled: {
-    label: rowsLabel(t('issues.forbiddenShapeDistTraveled')),
+    label: rowsLabel(tHtml('issues.forbiddenShapeDistTraveled')),
   },
   trip_headsign_matches_intermediate_stop: {
-    label: rowsLabel(t('issues.headsignMatchesIntermediateStop')),
+    label: rowsLabel(tHtml('issues.headsignMatchesIntermediateStop')),
   },
   trip_with_shape_dist_traveled_but_no_shape_distances: {
-    label: rowsLabel(t('issues.shapeWithoutDistances')),
+    label: rowsLabel(tHtml('issues.shapeWithoutDistances')),
   },
   trip_distance_exceeds_shape_distance: {
-    label: rowsLabel(t('issues.tripDistanceExceedsShape')),
+    label: rowsLabel(tHtml('issues.tripDistanceExceedsShape')),
   },
   trip_distance_exceeds_shape_distance_below_threshold: {
-    label: rowsLabel(t('issues.tripDistanceExceedsShapeNear')),
+    label: rowsLabel(tHtml('issues.tripDistanceExceedsShapeNear')),
   },
   inconsistent_route_type_for_block_id: {
-    label: rowsLabel(t('issues.blockRouteTypes')),
+    label: rowsLabel(tHtml('issues.blockRouteTypes')),
   },
   decreasing_shape_distance: {
-    label: rowsLabel(t('issues.decreasingShapeDistance')),
+    label: rowsLabel(tHtml('issues.decreasingShapeDistance')),
   },
   equal_shape_distance_diff_coordinates: {
-    label: rowsLabel(t('issues.equalShapeDistance')),
+    label: rowsLabel(tHtml('issues.equalShapeDistance')),
   },
   equal_shape_distance_diff_coordinates_distance_below_threshold: {
-    label: rowsLabel(t('issues.equalShapeDistanceNear')),
+    label: rowsLabel(tHtml('issues.equalShapeDistanceNear')),
   },
   equal_shape_distance_same_coordinates: {
-    label: rowsLabel(t('issues.duplicateShapePoint')),
+    label: rowsLabel(tHtml('issues.duplicateShapePoint')),
   },
-  single_shape_point: { label: rowsLabel(t('issues.singleShapePoint')) },
+  single_shape_point: { label: rowsLabel(tHtml('issues.singleShapePoint')) },
   missing_required_file: {
-    label: () => t('issues.missingRequiredFile'),
+    label: () => tHtml('issues.missingRequiredFile'),
     oneRow: true,
   },
   missing_calendar_and_calendar_date_files: {
-    label: rowsLabel(t('issues.missingCalendar')),
+    label: rowsLabel(tHtml('issues.missingCalendar')),
   },
   foreign_key_violation: {
     label: (group) => {
       if (group.file === 'routes.txt' && group.field === 'agency_id') {
-        return t('issues.routesBadAgency');
+        return tHtml('issues.routesBadAgency');
       }
       return group.field
-        ? t('issues.badRefField', { file: group.file, field: group.field })
-        : t('issues.badRef', { file: group.file });
+        ? tHtml('issues.badRefField', { file: group.file, field: group.field })
+        : tHtml('issues.badRef', { file: group.file });
     },
     note: (group) =>
       group.file === 'routes.txt' && group.field === 'agency_id'
-        ? t('issues.routesBadAgencyNote')
+        ? tHtml('issues.routesBadAgencyNote')
         : undefined,
   },
   empty_required_file: {
-    label: () => t('issues.emptyRequiredFile'),
+    label: () => tHtml('issues.emptyRequiredFile'),
     oneRow: true,
   },
-  duplicate_key: { label: rowsLabel(t('issues.duplicateKey')) },
+  duplicate_key: { label: rowsLabel(tHtml('issues.duplicateKey')) },
   duplicate_geography_id: {
-    label: rowsLabel(t('issues.duplicateGeographyId')),
+    label: rowsLabel(tHtml('issues.duplicateGeographyId')),
   },
   number_out_of_range: {
     label: fieldLabel(
-      (field) => t('issues.outOfRangeField', { field }),
-      t('issues.outOfRange')
+      (field) => tHtml('issues.outOfRangeField', { field }),
+      tHtml('issues.outOfRange')
     ),
   },
-  invalid_date: { label: rowsLabel(t('issues.invalidDate')) },
-  invalid_time: { label: rowsLabel(t('issues.invalidTime')) },
-  invalid_integer: { label: rowsLabel(t('issues.invalidNumber')) },
-  invalid_url: { label: rowsLabel(t('issues.invalidUrl')) },
+  invalid_date: { label: rowsLabel(tHtml('issues.invalidDate')) },
+  invalid_time: { label: rowsLabel(tHtml('issues.invalidTime')) },
+  invalid_integer: { label: rowsLabel(tHtml('issues.invalidNumber')) },
+  invalid_url: { label: rowsLabel(tHtml('issues.invalidUrl')) },
   invalid_language_code: invalidCodeKind,
   invalid_timezone: invalidCodeKind,
   invalid_currency: invalidCodeKind,
   unexpected_enum_value: {
     label: (group) =>
-      t('issues.unexpectedEnum', {
+      tHtml('issues.unexpectedEnum', {
         file: group.file,
         field: group.field || t('issues.value'),
       }),
   },
-  start_and_end_range_equal: { label: rowsLabel(t('issues.rangeEqual')) },
+  start_and_end_range_equal: { label: rowsLabel(tHtml('issues.rangeEqual')) },
   start_and_end_range_out_of_order: {
-    label: rowsLabel(t('issues.rangeOrder')),
+    label: rowsLabel(tHtml('issues.rangeOrder')),
   },
   empty_file: {
-    label: () => t('issues.emptyFile'),
+    label: () => tHtml('issues.emptyFile'),
     oneRow: true,
   },
   missing_required_column: {
-    label: () => t('issues.missingColumn'),
+    label: () => tHtml('issues.missingColumn'),
     oneRow: true,
   },
   invalid_character: {
     label: (group) =>
-      t('issues.rows', {
-        file: group.file,
-        text: t('issues.invalidCharacter', {
+      rowsHtml(
+        group.file,
+        tHtml('issues.invalidCharacter', {
           field: group.field || t('issues.value'),
-        }),
-      }),
+        })
+      ),
   },
-  invalid_color: { label: rowsLabel(t('issues.invalidColor')) },
+  invalid_color: { label: rowsLabel(tHtml('issues.invalidColor')) },
   invalid_currency_amount: {
-    label: rowsLabel(t('issues.invalidCurrencyAmount')),
+    label: rowsLabel(tHtml('issues.invalidCurrencyAmount')),
   },
-  invalid_email: { label: rowsLabel(t('issues.invalidEmail')) },
-  invalid_float: { label: rowsLabel(t('issues.invalidNumber')) },
-  point_near_origin: { label: rowsLabel(t('issues.nearOrigin')) },
-  point_near_pole: { label: rowsLabel(t('issues.nearPole')) },
+  invalid_email: { label: rowsLabel(tHtml('issues.invalidEmail')) },
+  invalid_float: { label: rowsLabel(tHtml('issues.invalidNumber')) },
+  point_near_origin: { label: rowsLabel(tHtml('issues.nearOrigin')) },
+  point_near_pole: { label: rowsLabel(tHtml('issues.nearPole')) },
   missing_recommended_field: {
     label: fieldLabel(
-      (field) => t('issues.missingNamed', { field }),
-      t('issues.missingRecommendedField')
+      (field) => tHtml('issues.missingNamed', { field }),
+      tHtml('issues.missingRecommendedField')
     ),
   },
   missing_recommended_file: {
-    label: () => t('issues.missingRecommendedFile'),
+    label: () => tHtml('issues.missingRecommendedFile'),
     oneRow: true,
   },
   more_than_one_entity: {
-    label: rowsLabel(t('issues.moreThanOne')),
+    label: rowsLabel(tHtml('issues.moreThanOne')),
     wholeRow: true,
   },
   unknown_column: {
-    label: () => t('issues.unknownColumn'),
-    note: () => t('issues.unknownColumnNote'),
+    label: () => tHtml('issues.unknownColumn'),
+    note: () => tHtml('issues.unknownColumnNote'),
     oneRow: true,
   },
   mixed_case_recommended_field: {
     label: (group) =>
-      t('issues.rows', {
-        file: group.file,
-        text: t('issues.mixedCase', {
-          field: group.field || t('issues.value'),
-        }),
-      }),
+      rowsHtml(
+        group.file,
+        tHtml('issues.mixedCase', { field: group.field || t('issues.value') })
+      ),
   },
   malformed_json: {
-    label: (group) => t('issues.malformedJson', { file: group.file }),
+    label: (group) => tHtml('issues.malformedJson', { file: group.file }),
   },
   unsupported_geometry_type: {
-    label: (group) => t('issues.unsupportedGeometry', { file: group.file }),
+    label: (group) => tHtml('issues.unsupportedGeometry', { file: group.file }),
   },
   invalid_geometry: {
-    label: (group) => t('issues.invalidGeometry', { file: group.file }),
+    label: (group) => tHtml('issues.invalidGeometry', { file: group.file }),
   },
   conditional_presence: {
-    label: rowsLabel(t('issues.conditional')),
+    label: rowsLabel(tHtml('issues.conditional')),
   },
-  forbidden_geography_id: { label: rowsLabel(t('issues.flexIdConflict')) },
+  forbidden_geography_id: { label: rowsLabel(tHtml('issues.flexIdConflict')) },
   missing_pickup_or_drop_off_window: {
-    label: rowsLabel(t('issues.flexWindowMissing')),
+    label: rowsLabel(tHtml('issues.flexWindowMissing')),
   },
   forbidden_arrival_or_departure_time: {
-    label: rowsLabel(t('issues.flexTimesWithWindow')),
+    label: rowsLabel(tHtml('issues.flexTimesWithWindow')),
   },
   invalid_pickup_drop_off_window: {
-    label: rowsLabel(t('issues.flexWindowOrder')),
+    label: rowsLabel(tHtml('issues.flexWindowOrder')),
   },
   forbidden_pickup_type: windowForbiddenKind('pickup_type'),
   forbidden_drop_off_type: windowForbiddenKind('drop_off_type'),
@@ -844,11 +859,11 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   forbidden_same_day_booking_field_value: bookingForbiddenKind('1'),
   forbidden_prior_day_booking_field_value: bookingForbiddenKind('2'),
   forbidden_prior_notice_start_day: {
-    label: rowsLabel(t('issues.startDayWithMax')),
+    label: rowsLabel(tHtml('issues.startDayWithMax')),
   },
   forbidden_prior_notice_start_time: {
     label: rowsLabel(
-      t('issues.withoutField', {
+      tHtml('issues.withoutField', {
         field: 'prior_notice_start_time',
         other: 'prior_notice_start_day',
       })
@@ -860,50 +875,57 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   missing_prior_notice_last_day: missingNamedKind('prior_notice_last_day'),
   missing_prior_notice_last_time: missingNamedKind('prior_notice_last_time'),
   missing_prior_notice_start_time: missingNamedKind('prior_notice_start_time'),
-  duplicate_fare_media: { label: rowsLabel(t('issues.duplicateFareMedia')) },
+  duplicate_fare_media: {
+    label: rowsLabel(tHtml('issues.duplicateFareMedia')),
+  },
   fare_transfer_rule_invalid_transfer_count: {
-    label: rowsLabel(t('issues.transferCountInvalid')),
+    label: rowsLabel(tHtml('issues.transferCountInvalid')),
   },
   fare_transfer_rule_with_forbidden_transfer_count: {
-    label: rowsLabel(t('issues.transferCountForbidden')),
+    label: rowsLabel(tHtml('issues.transferCountForbidden')),
   },
   fare_transfer_rule_without_transfer_count: {
-    label: rowsLabel(t('issues.transferCountMissing')),
+    label: rowsLabel(tHtml('issues.transferCountMissing')),
   },
-  timeframe_overlap: { label: rowsLabel(t('issues.timeframeOverlap')) },
+  timeframe_overlap: { label: rowsLabel(tHtml('issues.timeframeOverlap')) },
   geo_json_unknown_element: {
-    label: (group) => t('issues.geoJsonUnknownElement', { file: group.file }),
+    label: (group) =>
+      tHtml('issues.geoJsonUnknownElement', { file: group.file }),
   },
   unsupported_feature_type: {
-    label: (group) => t('issues.unsupportedFeatureType', { file: group.file }),
+    label: (group) =>
+      tHtml('issues.unsupportedFeatureType', { file: group.file }),
   },
   unsupported_geo_json_type: {
-    label: (group) => t('issues.unsupportedGeoJsonType', { file: group.file }),
+    label: (group) =>
+      tHtml('issues.unsupportedGeoJsonType', { file: group.file }),
   },
   overlapping_zone_and_pickup_drop_off_window: {
-    label: rowsLabel(t('issues.zoneWindowOverlap')),
+    label: rowsLabel(tHtml('issues.zoneWindowOverlap')),
   },
   missing_stop_times_record: {
-    label: rowsLabel(t('issues.missingStopTimesRecord')),
+    label: rowsLabel(tHtml('issues.missingStopTimesRecord')),
   },
   missing_pickup_drop_off_booking_rule_id: {
-    label: rowsLabel(t('issues.bookingRuleMissing')),
+    label: rowsLabel(tHtml('issues.bookingRuleMissing')),
   },
   invalid_prior_notice_duration_min: {
-    label: rowsLabel(t('issues.priorNoticeDurationOrder')),
+    label: rowsLabel(tHtml('issues.priorNoticeDurationOrder')),
   },
   prior_notice_last_day_after_start_day: {
-    label: rowsLabel(t('issues.priorNoticeLastDayAfterStart')),
+    label: rowsLabel(tHtml('issues.priorNoticeLastDayAfterStart')),
   },
   timeframe_only_start_or_end_time_specified: {
-    label: rowsLabel(t('issues.onlyOneOf', { a: 'start_time', b: 'end_time' })),
+    label: rowsLabel(
+      tHtml('issues.onlyOneOf', { a: 'start_time', b: 'end_time' })
+    ),
   },
   timeframe_start_or_end_time_greater_than_twenty_four_hours: {
-    label: rowsLabel(t('issues.timeAfter24')),
+    label: rowsLabel(tHtml('issues.timeAfter24')),
   },
   fare_transfer_rule_duration_limit_without_type: {
     label: rowsLabel(
-      t('issues.withoutField', {
+      tHtml('issues.withoutField', {
         field: 'duration_limit',
         other: 'duration_limit_type',
       })
@@ -911,27 +933,27 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   },
   fare_transfer_rule_duration_limit_type_without_duration_limit: {
     label: rowsLabel(
-      t('issues.withoutField', {
+      tHtml('issues.withoutField', {
         field: 'duration_limit_type',
         other: 'duration_limit',
       })
     ),
   },
-  invalid_area_assignment: { label: rowsLabel(t('issues.invalidArea')) },
+  invalid_area_assignment: { label: rowsLabel(tHtml('issues.invalidArea')) },
   translation_unknown_table_name: {
-    label: () => t('issues.translationUnknownTable'),
+    label: () => tHtml('issues.translationUnknownTable'),
   },
   translation_unknown_field_name: {
-    label: () => t('issues.translationUnknownField'),
+    label: () => tHtml('issues.translationUnknownField'),
   },
   translation_foreign_key_violation: {
-    label: () => t('issues.translationOrphanedRecord'),
+    label: () => tHtml('issues.translationOrphanedRecord'),
   },
   translation_unknown_field_value: {
-    label: () => t('issues.translationOrphanedValue'),
+    label: () => tHtml('issues.translationOrphanedValue'),
   },
   unused_trip: {
-    label: rowsLabel(t('issues.noStopTimes')),
+    label: rowsLabel(tHtml('issues.noStopTimes')),
     fix: {
       preview: (entities, source) => {
         const frequencies = source ? frequenciesPerTrip(source) : new Map();
@@ -953,7 +975,7 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
             t('issues.deleteRowsApply', { count: selected.length }),
           destructive: true,
           confirm: (entities) =>
-            t('issues.deleteTripsConfirm', {
+            tHtml('issues.deleteTripsConfirm', {
               trips: t('count.trips', { count: entities.length }),
             }),
           run: async (entities, deps) =>
@@ -968,22 +990,22 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     },
   },
   orphaned_stop: {
-    label: rowsLabel(t('issues.orphaned')),
-    note: () => t('issues.orphanedNote'),
+    label: rowsLabel(tHtml('issues.orphaned')),
+    note: () => tHtml('issues.orphanedNote'),
   },
   unpaired_flex_row: {
-    label: rowsLabel(t('issues.unpairedFlex')),
-    note: () => t('issues.unpairedFlexNote'),
+    label: rowsLabel(tHtml('issues.unpairedFlex')),
+    note: () => tHtml('issues.unpairedFlexNote'),
   },
   fare_product_with_multiple_default_rider_categories: {
-    label: () => t('issues.riderDefaultMany'),
+    label: () => tHtml('issues.riderDefaultMany'),
   },
   fare_product_without_default_rider_category: {
-    label: () => t('issues.riderDefaultNone'),
+    label: () => tHtml('issues.riderDefaultNone'),
   },
   route_networks_specified_in_more_than_one_file: {
-    label: rowsLabel(t('issues.networkConflict')),
-    note: () => t('issues.networkConflictNote'),
+    label: rowsLabel(tHtml('issues.networkConflict')),
+    note: () => tHtml('issues.networkConflictNote'),
     fix: {
       preview: (entities, source) =>
         entities.map((entity) => {
@@ -1004,7 +1026,7 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
           apply: (selected) =>
             t('issues.networkMoveApply', { count: selected.length }),
           confirm: (entities) =>
-            t('issues.networkMoveConfirm', { count: entities.length }),
+            tHtml('issues.networkMoveConfirm', { count: entities.length }),
           run: async (entities, deps) =>
             describeRouteNetworkFix(
               await fixRouteNetworkIds(entities, deps.feed, true)
@@ -1017,7 +1039,7 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
             t('issues.networkClearApply', { count: selected.length }),
           destructive: true,
           confirm: (entities) =>
-            t('issues.networkClearConfirm', { count: entities.length }),
+            tHtml('issues.networkClearConfirm', { count: entities.length }),
           run: async (entities, deps) =>
             describeRouteNetworkFix(
               await fixRouteNetworkIds(entities, deps.feed, false)
@@ -1027,7 +1049,7 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     },
   },
   missing_coords_inherited: {
-    label: rowsLabel(t('issues.inheritedCoords')),
+    label: rowsLabel(tHtml('issues.inheritedCoords')),
   },
   leading_or_trailing_whitespaces: uncleanKind(
     uncleanLabel('issues.hiddenWhitespaceField')
@@ -1036,19 +1058,19 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   non_ascii_or_non_printable_char: uncleanKind(
     uncleanLabel('issues.nonPrintableField')
   ),
-  overlapping_frequency: { label: rowsLabel(t('issues.frequencyOverlap')) },
+  overlapping_frequency: { label: rowsLabel(tHtml('issues.frequencyOverlap')) },
   frequency_end_ambiguous: {
-    label: rowsLabel(t('issues.frequencyEnd')),
+    label: rowsLabel(tHtml('issues.frequencyEnd')),
   },
   unknown_file: {
-    label: () => t('issues.unknownFiles'),
-    note: () => t('issues.unknownFileNote'),
+    label: () => tHtml('issues.unknownFiles'),
+    note: () => tHtml('issues.unknownFileNote'),
     oneRow: true,
   },
   shape_simplifiable: {
-    label: () => t('issues.shapesSimplify'),
+    label: () => tHtml('issues.shapesSimplify'),
     note: () =>
-      t('issues.shapesSimplifyNote', {
+      tHtml('issues.shapesSimplifyNote', {
         distance: formatDistance(getShapeTolerance()),
       }),
     detail: () => undefined,
@@ -1077,7 +1099,7 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
           apply: (selected) =>
             t('issues.simplifyApply', { count: selected.length }),
           confirm: (entities) =>
-            t('issues.simplifyConfirm', {
+            tHtml('issues.simplifyConfirm', {
               shapes: t('shapes.count', { count: entities.length }),
               distance: formatDistance(getShapeTolerance()),
             }),
@@ -1094,8 +1116,8 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     },
   },
   route_text_contrast: {
-    label: () => t('issues.routeTextContrast'),
-    note: () => t('issues.routeTextContrastNote'),
+    label: () => tHtml('issues.routeTextContrast'),
+    note: () => tHtml('issues.routeTextContrastNote'),
     fix: {
       preview: (entities) =>
         entities.map((entity) => ({
@@ -1109,7 +1131,7 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
           apply: (selected) =>
             t('issues.setTextColorApply', { count: selected.length }),
           confirm: (entities) =>
-            t('issues.setTextColorConfirm', {
+            tHtml('issues.setTextColorConfirm', {
               routes: t('count.routes', { count: entities.length }),
             }),
           run: async (entities, deps) =>
@@ -1124,15 +1146,19 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
       ],
     },
   },
-  unused_row: unusedKind((group) => t('issues.unused', { file: group.file })),
-  unused_shape: unusedKind((group) => t('issues.unused', { file: group.file })),
-  unused_station: unusedKind(() => t('issues.unusedStations')),
+  unused_row: unusedKind((group) =>
+    tHtml('issues.unused', { file: group.file })
+  ),
+  unused_shape: unusedKind((group) =>
+    tHtml('issues.unused', { file: group.file })
+  ),
+  unused_station: unusedKind(() => tHtml('issues.unusedStations')),
   stop_without_stop_time: unusedKind((group) =>
-    t('issues.unused', { file: group.file })
+    tHtml('issues.unused', { file: group.file })
   ),
   redundant_exception: {
-    label: () => t('issues.redundantExceptions'),
-    note: () => t('issues.redundantExceptionsNote'),
+    label: () => tHtml('issues.redundantExceptions'),
+    note: () => tHtml('issues.redundantExceptionsNote'),
     detail: (entity) => {
       return collapsedList(
         entity.value.split(' ').map(formatGtfsDate),
@@ -1163,7 +1189,7 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
             t('issues.deleteRedundantApply', { count: selected.length }),
           destructive: true,
           confirm: (entities) =>
-            t('issues.deleteRedundantConfirm', {
+            tHtml('issues.deleteRedundantConfirm', {
               exceptions: t('count.exceptions', {
                 count: entities.reduce(
                   (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
@@ -1181,31 +1207,31 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     },
   },
   duplicate_shape: duplicateKind(
-    () => t('issues.duplicateShapes'),
-    () => t('issues.duplicateShapesNote'),
+    () => tHtml('issues.duplicateShapes'),
+    () => tHtml('issues.duplicateShapesNote'),
     'shapes.txt'
   ),
   duplicate_service: duplicateKind(
-    () => t('issues.duplicateServices'),
-    () => t('issues.duplicateServicesNote'),
+    () => tHtml('issues.duplicateServices'),
+    () => tHtml('issues.duplicateServicesNote'),
     'calendar_dates.txt'
   ),
   duplicate_stop: duplicateKind(
-    () => t('issues.duplicateStops'),
+    () => tHtml('issues.duplicateStops'),
     () =>
-      t('issues.duplicateStopsNote', {
+      tHtml('issues.duplicateStopsNote', {
         radius: CONFIG.DUPLICATE_STOP_RADIUS_M,
       }),
     'stops.txt'
   ),
   service_window_outside_feed_period: {
     label: (group) =>
-      t(
+      tHtml(
         group.field === 'feed_start_date'
           ? 'issues.feedStartsLate'
           : 'issues.feedEndsEarly'
       ),
-    note: () => t('issues.feedInfoWindowNote'),
+    note: () => tHtml('issues.feedInfoWindowNote'),
     detail: () => undefined,
     fix: {
       preview: (entities) =>
@@ -1220,7 +1246,9 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
           apply: (selected) =>
             t('issues.widenFeedDatesApply', { count: selected.length }),
           confirm: (entities) =>
-            t('issues.widenFeedDatesConfirm', { field: entities[0]?.field }),
+            tHtml('issues.widenFeedDatesConfirm', {
+              field: entities[0]?.field,
+            }),
           run: async (entities, deps) =>
             describeCleanupValues(
               await applyCleanupValues(
@@ -1410,7 +1438,7 @@ export function deriveFeedIssueGroups(
   return [...groups.values()].sort((a, b) => b.count - a.count);
 }
 
-/** A group's label and note, from its kind. */
+/** A group's label and note, from its kind, as HTML. */
 export function feedIssueGroupLabel(group: IssueGroup): {
   label: string;
   note?: string;
@@ -1445,13 +1473,11 @@ export function feedIssueListRow(group: IssueGroup): IssueListRow {
   return {
     key: groupKey(group),
     severity: group.severity,
-    labelHtml: escapeHtml(label),
+    labelHtml: label,
     count: group.count,
-    whyHtml: escapeHtml(
-      group.deep
-        ? [note, t('check.deep.marker')].filter(Boolean).join(' ')
-        : (note ?? '')
-    ),
+    whyHtml: group.deep
+      ? [note, tHtml('check.deep.marker')].filter(Boolean).join(' ')
+      : (note ?? ''),
     ...(rule && { rule }),
     quickFix: issueKind(group.code).fix !== undefined,
   };
@@ -1495,9 +1521,12 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
     } else if (kind.detail) {
       instance.detail = kind.detail(entity);
     } else if (kind.oneRow) {
-      instance.detail = entity.field || undefined;
+      instance.detail = entity.field ? [{ name: entity.field }] : undefined;
     } else {
-      instance.detail = `${entity.field}: ${formatIssueValue(entity.value)}`;
+      instance.detail = [
+        { name: entity.field },
+        `: ${formatIssueValue(entity.value)}`,
+      ];
     }
     const change = changes[i];
     if (change) {
@@ -2039,7 +2068,7 @@ function rowIssueDetail(issue: RowIssue): string {
 
 function rowIssueLabel(issue: RowIssue): string {
   const group = getFeedIssueGroup(issue.key);
-  return group ? feedIssueGroupLabel(group).label : issue.code;
+  return group ? htmlText(feedIssueGroupLabel(group).label) : issue.code;
 }
 
 /**
@@ -2068,7 +2097,8 @@ export interface IssueMarking {
  */
 function issueDescription(issue: RowIssue): string {
   const group = getFeedIssueGroup(issue.key);
-  const note = group ? issueKind(issue.code).note?.(group) : undefined;
+  const noteHtml = group ? issueKind(issue.code).note?.(group) : undefined;
+  const note = noteHtml === undefined ? undefined : htmlText(noteHtml);
   const severity = validatorSeverity(issue.code);
   const rule = severity
     ? t('issues.validatorRuleTip', {

@@ -47,7 +47,8 @@ import { openCheck } from './check-modal';
 import { openModal } from './navigation-actions';
 import type { PageState } from '../types/page-state';
 import { renderModalLoading } from '../utils/modal-loading';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
+import { htmlParts, htmlText } from '../utils/html-text';
 import { getPageStateManager, pageStateHref } from './page-state-manager';
 
 const STORAGE_KEYS = {
@@ -118,6 +119,7 @@ function zippedTotal(files: ExportFileSize[]): number {
 /** A cleanup group's saving: its deleted rows at the file's bytes per row. */
 interface Saving {
   key: string;
+  /** HTML, as the group's label. */
   label: string;
   file: string;
   rows: number;
@@ -299,12 +301,14 @@ function exportSizeList(
   const savings = cleanupSavings(summary.files);
   const saving: IssueInstance[] = savings.map((s) => ({
     id: `saves:${s.key}`,
-    label: s.label,
-    detail: t('storage.saves', {
-      size: formatBytes(s.bytes),
-      rows: formatNumber(s.rows),
-      file: s.file,
-    }),
+    label: htmlText(s.label),
+    detail: htmlParts(
+      tHtml('storage.saves', {
+        size: formatBytes(s.bytes),
+        rows: formatNumber(s.rows),
+        file: s.file,
+      })
+    ),
     href: pageStateHref({
       ...getPageStateManager().getPageState(),
       modal: { type: 'check', table: s.key },
