@@ -205,8 +205,11 @@ export interface IssueKind {
   detail?(entity: ValidationEntity): InstanceText | undefined;
   /** The rows an instance groups, listed under it in place of its detail. */
   members?(entity: ValidationEntity): IssueInstanceMember[];
-  /** Each instance is a file: its label is the entity's file name. */
-  fileInstances?: boolean;
+  /**
+   * One level 1 row for the code across every file and column: each instance
+   * is a file, labelled by its name, with the column as its detail.
+   */
+  oneRow?: boolean;
   /**
    * The issue is about the whole row: an entity page marks it on the row's key
    * field, or beside the page title when the file has no single key field.
@@ -704,7 +707,10 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     label: rowsLabel(t('issues.duplicateShapePoint')),
   },
   single_shape_point: { label: rowsLabel(t('issues.singleShapePoint')) },
-  missing_required_file: { label: rowsLabel(t('issues.missingRequiredFile')) },
+  missing_required_file: {
+    label: () => t('issues.missingRequiredFile'),
+    oneRow: true,
+  },
   missing_calendar_and_calendar_date_files: {
     label: rowsLabel(t('issues.missingCalendar')),
   },
@@ -722,7 +728,10 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         ? t('issues.routesBadAgencyNote')
         : undefined,
   },
-  empty_required_file: { label: rowsLabel(t('issues.empty')) },
+  empty_required_file: {
+    label: () => t('issues.emptyRequiredFile'),
+    oneRow: true,
+  },
   duplicate_key: { label: rowsLabel(t('issues.duplicateKey')) },
   duplicate_geography_id: {
     label: rowsLabel(t('issues.duplicateGeographyId')),
@@ -753,14 +762,11 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   },
   empty_file: {
     label: () => t('issues.emptyFile'),
-    detail: () => undefined,
-    fileInstances: true,
+    oneRow: true,
   },
   missing_required_column: {
-    label: (group) =>
-      t('issues.missingColumn', { file: group.file, field: group.field }),
-    detail: (entity) => entity.field,
-    fileInstances: true,
+    label: () => t('issues.missingColumn'),
+    oneRow: true,
   },
   invalid_character: {
     label: (group) =>
@@ -787,19 +793,16 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   },
   missing_recommended_file: {
     label: () => t('issues.missingRecommendedFile'),
-    detail: () => undefined,
-    fileInstances: true,
+    oneRow: true,
   },
   more_than_one_entity: {
     label: rowsLabel(t('issues.moreThanOne')),
     wholeRow: true,
   },
   unknown_column: {
-    label: (group) =>
-      t('issues.unknownColumn', { file: group.file, field: group.field }),
+    label: () => t('issues.unknownColumn'),
     note: () => t('issues.unknownColumnNote'),
-    detail: (entity) => entity.field,
-    fileInstances: true,
+    oneRow: true,
   },
   mixed_case_recommended_field: {
     label: (group) =>
@@ -1040,8 +1043,7 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   unknown_file: {
     label: () => t('issues.unknownFiles'),
     note: () => t('issues.unknownFileNote'),
-    detail: () => undefined,
-    fileInstances: true,
+    oneRow: true,
   },
   shape_simplifiable: {
     label: () => t('issues.shapesSimplify'),
@@ -1365,7 +1367,8 @@ export function groupKey(group: IssueGroup): string {
  * Groups messages by file, code and field. Field is part of the key because a
  * single file raises foreign_key_violation for several different columns, and
  * "stop_times rows with a stop_id that does not exist" is actionable where
- * "stop_times rows referencing a record that does not exist" is not.
+ * "stop_times rows referencing a record that does not exist" is not. A
+ * `oneRow` kind groups by code only, under file `feed` and no field.
  */
 export function deriveFeedIssueGroups(
   results: ValidationResults
@@ -1378,10 +1381,12 @@ export function deriveFeedIssueGroups(
   ] as const;
   for (const [severity, messages] of levels) {
     for (const message of messages) {
+      const code = asIssueCode(message.code);
+      const oneRow = issueKind(code).oneRow === true;
       const candidate: IssueGroup = {
-        file: message.file ?? 'feed',
-        code: asIssueCode(message.code),
-        field: message.field ?? '',
+        file: oneRow ? 'feed' : (message.file ?? 'feed'),
+        code,
+        field: oneRow ? '' : (message.field ?? ''),
         severity,
         count: 0,
         entities: [],
@@ -1473,22 +1478,24 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
     const base = `${entity.file}|${entity.id}|${entity.field}`;
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
-    const { label, href } = kind.fileInstances
+    const { label, href } = kind.oneRow
       ? { label: entity.file, href: undefined }
       : describeEntity(entity, index);
     const members = kind.members?.(entity);
     const instance: IssueInstance = {
       id: n === 0 ? base : `${base}#${n}`,
       label,
-      ...(kind.fileInstances && { file: true }),
+      ...(kind.oneRow && { file: true }),
       ...(href !== undefined && { href }),
     };
     if (members) {
       instance.members = members;
+    } else if (kind.detail) {
+      instance.detail = kind.detail(entity);
+    } else if (kind.oneRow) {
+      instance.detail = entity.field || undefined;
     } else {
-      instance.detail = kind.detail
-        ? kind.detail(entity)
-        : `${entity.field}: ${formatIssueValue(entity.value)}`;
+      instance.detail = `${entity.field}: ${formatIssueValue(entity.value)}`;
     }
     const change = changes[i];
     if (change) {

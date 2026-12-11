@@ -156,10 +156,15 @@ Every issue the Check pass raises names its row as a `ValidationEntity`
 field and a fix knows what to write. In `src/feed/feed-validate.ts`,
 `Sweep.error` and `Sweep.warning` take the entity; `Sweep.feedError` is
 the only way to raise without one, and takes only a `FEED_LEVEL_CODES` code
-(`src/utils/issue-codes.ts`): a missing, empty or unreadable file, or
-neither calendar file. A problem spanning rows (a route_networks conflict, a
+(`src/utils/issue-codes.ts`): an unreadable file, or neither calendar file.
+A missing or empty required file goes through `Sweep.fileError`, whose entity
+names the file alone. A problem spanning rows (a route_networks conflict, a
 fare product's rider categories) is raised once per row.
 `tests/issue-entities.test.ts` holds this over a broken feed.
+
+A file-level kind (`IssueKind.oneRow`: unknown, missing or empty files,
+unknown or missing columns) groups by code only, so Check lists it as one
+row with each file as an instance and the column as its detail.
 
 An issue about the whole row (`IssueKind.wholeRow`: unused rows, duplicates;
 or raised on no field) is marked on the row's key field (`service_id`,

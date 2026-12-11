@@ -2,13 +2,13 @@
 export const issues = {
   'issues.rows': '{file} rows {text}',
   'issues.missingRequiredField': 'missing a required field',
-  'issues.missingRequiredFile': 'missing a required file',
+  'issues.missingRequiredFile': 'Missing required files',
+  'issues.emptyRequiredFile': 'Empty required files',
   'issues.routesBadAgency': 'routes with an agency_id not in agency.txt',
   'issues.badRefField': '{file} rows with a {field} that does not exist',
   'issues.badRef': '{file} rows referencing a record that does not exist',
   'issues.routesBadAgencyNote':
     "These routes won't appear under any agency until agency_id is fixed.",
-  'issues.empty': 'empty',
   'issues.invalidDate': 'invalid date',
   'issues.invalidTime': 'invalid time',
   'issues.invalidNumber': 'invalid number',
@@ -439,7 +439,7 @@ export const issues = {
   'storage.deleted': 'Deleted {feeds}',
   'storage.deleteFailed': 'Could not delete {name}, see the console',
   'issues.emptyFile': 'Files with no header row',
-  'issues.missingColumn': '{file} without its required {field} column',
+  'issues.missingColumn': 'Missing required columns',
   'issues.invalidCharacter': 'whose {field} contains U+FFFD',
   'issues.invalidColor': 'invalid color',
   'issues.invalidCurrencyAmount': 'with an amount of the wrong precision',
@@ -450,7 +450,7 @@ export const issues = {
   'issues.missingRecommendedFile': 'Recommended files missing',
   'issues.moreThanOne': 'beyond the one row the file allows',
   'issues.mixedCase': 'whose {field} is not in mixed case',
-  'issues.unknownColumn': '{file} with the extra column {field}',
+  'issues.unknownColumn': 'Unknown columns',
   'issues.unknownColumnNote':
     'Kept and exported as an extension column; GTFS consumers ignore it.',
 } as const;

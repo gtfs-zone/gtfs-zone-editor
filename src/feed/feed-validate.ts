@@ -432,6 +432,16 @@ class Sweep {
     });
   }
 
+  /** A problem of a whole file, its entity naming the file alone. */
+  fileError(message: string, code: FeedLevelCode, file: string): void {
+    this.error(message, code, file, null, {
+      file,
+      id: '',
+      field: '',
+      value: '',
+    });
+  }
+
   /** Distinct non-empty values of one column of any table, memoized. */
   values(table: string, field: string): Set<string> {
     const key = `${table}:${field}`;
@@ -586,13 +596,13 @@ function requiredFiles(c: Sweep): void {
   ];
   for (const table of required) {
     if (!c.s.hasTable(table)) {
-      c.feedError(
+      c.fileError(
         `Required file ${table}.txt is missing`,
         'missing_required_file',
         `${table}.txt`
       );
     } else if (!c.has(table)) {
-      c.feedError(
+      c.fileError(
         `Required file ${table}.txt has no rows`,
         'empty_required_file',
         `${table}.txt`
@@ -607,7 +617,7 @@ function requiredFiles(c: Sweep): void {
   }
   // feed_info.txt is required once translations.txt exists.
   if (!c.has('feed_info') && c.s.hasTable('translations')) {
-    c.feedError(
+    c.fileError(
       'Required file feed_info.txt is missing: translations.txt needs it',
       'missing_required_file',
       GTFS_TABLES.FEED_INFO

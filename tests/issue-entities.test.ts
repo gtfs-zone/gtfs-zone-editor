@@ -1,7 +1,8 @@
 /**
  * Every issue the Check pass raises names its row (file, key, field, value);
  * only the codes in FEED_LEVEL_CODES, which have no row, are raised without
- * one. The sweep runs over a feed that breaks a rule in every file.
+ * one. The sweep runs over a feed that breaks a rule in every file. A file-level
+ * kind (`oneRow`) lists in one Check row, each file an instance.
  * docs/architecture.md#check-issues
  */
 
@@ -13,6 +14,10 @@ import {
   FeedValidator,
   type ValidationResults,
 } from '../src/feed/feed-validate';
+import {
+  deriveFeedIssueGroups,
+  feedIssueInstances,
+} from '../src/modules/feed-issues';
 import { FEED_LEVEL_CODES } from '../src/utils/issue-codes';
 
 const BROKEN_FEED: Record<string, string> = {
@@ -157,5 +162,37 @@ describe('Check issue entities', () => {
     expect(conflicts.map((m) => m.entity)).toEqual([
       { file: 'routes.txt', id: 'R1', field: 'network_id', value: 'N1' },
     ]);
+  });
+
+  it('lists a file-level kind in one row, each file an instance', async () => {
+    const results = await sweep({
+      'routes.txt': 'route_id,route_short_name,route_type,my_col\nR1,1,3,x',
+      'stops.txt':
+        'stop_id,stop_name,stop_lat,stop_lon,other_col\nS1,One,1,1,y',
+      'stop_times.txt':
+        'trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT1,08:00:00,08:00:00,S1,1',
+      'calendar.txt':
+        'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nSV1,1,1,1,1,1,0,0,20260101,20261231',
+    });
+    const groups = deriveFeedIssueGroups(results);
+
+    const columns = groups.filter((g) => g.code === 'unknown_column');
+    expect(columns).toHaveLength(1);
+    expect(
+      feedIssueInstances(columns[0]).map(({ instance }) => [
+        instance.label,
+        instance.detail,
+        instance.file,
+      ])
+    ).toEqual([
+      ['stops.txt', 'other_col', true],
+      ['routes.txt', 'my_col', true],
+    ]);
+
+    const files = groups.filter((g) => g.code === 'missing_required_file');
+    expect(files).toHaveLength(1);
+    expect(
+      feedIssueInstances(files[0]).map(({ instance }) => instance.label)
+    ).toEqual(['agency.txt', 'trips.txt']);
   });
 });

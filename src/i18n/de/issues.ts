@@ -5,7 +5,8 @@ import type { issues as en } from '../en/issues';
 export const issues: Translation<typeof en> = {
   'issues.rows': '{file}: Zeilen {text}',
   'issues.missingRequiredField': 'denen ein Pflichtfeld fehlt',
-  'issues.missingRequiredFile': 'ohne Pflichtdatei',
+  'issues.missingRequiredFile': 'Fehlende Pflichtdateien',
+  'issues.emptyRequiredFile': 'Leere Pflichtdateien',
   'issues.routesBadAgency':
     'Linien mit einer agency_id, die nicht in agency.txt steht',
   'issues.badRefField': '{file}: Zeilen mit einem nicht vorhandenen {field}',
@@ -13,7 +14,6 @@ export const issues: Translation<typeof en> = {
     '{file}: Zeilen, die auf einen nicht vorhandenen Datensatz verweisen',
   'issues.routesBadAgencyNote':
     'Diese Linien erscheinen unter keinem Verkehrsunternehmen, bis agency_id korrigiert ist.',
-  'issues.empty': 'ohne Inhalt',
   'issues.invalidDate': 'mit ungültigem Datum',
   'issues.invalidTime': 'mit ungültiger Uhrzeit',
   'issues.invalidNumber': 'mit ungültiger Zahl',
@@ -462,7 +462,7 @@ export const issues: Translation<typeof en> = {
   'storage.deleted': '{feeds} gelöscht',
   'storage.deleteFailed': '{name} konnte nicht gelöscht werden, siehe Konsole',
   'issues.emptyFile': 'Dateien ohne Kopfzeile',
-  'issues.missingColumn': '{file} ohne die erforderliche Spalte {field}',
+  'issues.missingColumn': 'Fehlende Pflichtspalten',
   'issues.invalidCharacter': 'deren {field} U+FFFD enthält',
   'issues.invalidColor': 'ungültige Farbe',
   'issues.invalidCurrencyAmount': 'mit einem Betrag falscher Genauigkeit',
@@ -473,7 +473,7 @@ export const issues: Translation<typeof en> = {
   'issues.missingRecommendedFile': 'Fehlende empfohlene Dateien',
   'issues.moreThanOne': 'über die eine Zeile hinaus, die die Datei erlaubt',
   'issues.mixedCase': 'deren {field} nicht in Groß- und Kleinschreibung steht',
-  'issues.unknownColumn': '{file} mit der zusätzlichen Spalte {field}',
+  'issues.unknownColumn': 'Unbekannte Spalten',
   'issues.unknownColumnNote':
     'Als Erweiterungsspalte behalten und exportiert; GTFS-Verbraucher ignorieren sie.',
 };

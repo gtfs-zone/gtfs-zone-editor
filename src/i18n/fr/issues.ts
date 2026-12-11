@@ -5,14 +5,14 @@ import type { issues as en } from '../en/issues';
 export const issues: Translation<typeof en> = {
   'issues.rows': '{file} : lignes {text}',
   'issues.missingRequiredField': 'auxquelles il manque un champ obligatoire',
-  'issues.missingRequiredFile': 'auxquelles il manque un fichier obligatoire',
+  'issues.missingRequiredFile': 'Fichiers obligatoires absents',
+  'issues.emptyRequiredFile': 'Fichiers obligatoires vides',
   'issues.routesBadAgency': 'lignes avec un agency_id absent de agency.txt',
   'issues.badRefField': '{file} : lignes avec un {field} inexistant',
   'issues.badRef':
     '{file} : lignes qui font référence à un enregistrement inexistant',
   'issues.routesBadAgencyNote':
     "Ces lignes n'apparaîtront sous aucune agence tant que agency_id ne sera pas corrigé.",
-  'issues.empty': 'vides',
   'issues.invalidDate': 'avec une date invalide',
   'issues.invalidTime': 'avec une heure invalide',
   'issues.invalidNumber': 'avec un nombre invalide',
@@ -460,7 +460,7 @@ export const issues: Translation<typeof en> = {
   'storage.deleted': '{feeds} supprimé(s)',
   'storage.deleteFailed': 'Impossible de supprimer {name}, voir la console',
   'issues.emptyFile': "Fichiers sans ligne d'en-tête",
-  'issues.missingColumn': '{file} sans sa colonne obligatoire {field}',
+  'issues.missingColumn': 'Colonnes obligatoires absentes',
   'issues.invalidCharacter': 'dont {field} contient U+FFFD',
   'issues.invalidColor': 'couleur invalide',
   'issues.invalidCurrencyAmount': "avec un montant d'une mauvaise précision",
@@ -471,7 +471,7 @@ export const issues: Translation<typeof en> = {
   'issues.missingRecommendedFile': 'Fichiers recommandés absents',
   'issues.moreThanOne': 'au-delà de la seule ligne que le fichier admet',
   'issues.mixedCase': 'dont {field} ne mêle pas majuscules et minuscules',
-  'issues.unknownColumn': '{file} avec la colonne supplémentaire {field}',
+  'issues.unknownColumn': 'Colonnes inconnues',
   'issues.unknownColumnNote':
     "Conservée et exportée comme colonne d'extension ; les consommateurs GTFS l'ignorent.",
 };
