@@ -154,26 +154,31 @@ function storageListRows(summary: StorageSummary): IssueListRow[] {
     {
       key: STORAGE_KEYS.export,
       severity: 'storage',
-      label: t('storage.export', {
-        size: formatBytes(zippedTotal(summary.files)),
-      }),
+      labelHtml: escapeHtml(
+        t('storage.export', {
+          size: formatBytes(zippedTotal(summary.files)),
+        })
+      ),
       count: summary.files.length,
-      why:
+      whyHtml: escapeHtml(
         saved > 0
           ? t('storage.exportNoteSaves', { size: formatBytes(saved) })
-          : t('storage.exportNote'),
+          : t('storage.exportNote')
+      ),
     },
     {
       key: STORAGE_KEYS.feeds,
       severity: 'storage',
-      label: summary.estimate
-        ? t('storage.feedsUsage', {
-            usage: formatBytes(summary.estimate.usage),
-            quota: formatBytes(summary.estimate.quota),
-          })
-        : t('storage.feeds'),
+      labelHtml: escapeHtml(
+        summary.estimate
+          ? t('storage.feedsUsage', {
+              usage: formatBytes(summary.estimate.usage),
+              quota: formatBytes(summary.estimate.quota),
+            })
+          : t('storage.feeds')
+      ),
       count: summary.feeds.length,
-      why: t('storage.feedsNote'),
+      whyHtml: escapeHtml(t('storage.feedsNote')),
     },
   ];
 }
@@ -306,12 +311,14 @@ function exportSizeList(
     }),
   }));
   return {
-    title: t('storage.export', { size: formatBytes(total) }),
+    titleHtml: escapeHtml(t('storage.export', { size: formatBytes(total) })),
     severity: 'storage',
-    why: t('storage.exportWhy', {
-      zipped: formatBytes(total),
-      bytes: formatBytes(uncompressed),
-    }),
+    whyHtml: escapeHtml(
+      t('storage.exportWhy', {
+        zipped: formatBytes(total),
+        bytes: formatBytes(uncompressed),
+      })
+    ),
     ...(total > 0 && { controls: exportSizeChart(sorted, colors, total) }),
     instances: [...saving, ...files],
     onOpen: (instance) => {
@@ -349,14 +356,16 @@ function savedFeedsList(
 ): InstanceListOptions {
   const feeds = [...summary.feeds].sort((a, b) => b.baseBytes - a.baseBytes);
   return {
-    title: t('storage.feeds'),
+    titleHtml: escapeHtml(t('storage.feeds')),
     severity: 'storage',
-    why: summary.estimate
-      ? t('storage.feedsWhy', {
-          usage: formatBytes(summary.estimate.usage),
-          quota: formatBytes(summary.estimate.quota),
-        })
-      : t('storage.feedsNote'),
+    whyHtml: escapeHtml(
+      summary.estimate
+        ? t('storage.feedsWhy', {
+            usage: formatBytes(summary.estimate.usage),
+            quota: formatBytes(summary.estimate.quota),
+          })
+        : t('storage.feedsNote')
+    ),
     instances: feeds.map((state) => ({
       id: state.id,
       label: state.label,

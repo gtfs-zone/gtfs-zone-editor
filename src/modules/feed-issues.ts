@@ -1445,11 +1445,13 @@ export function feedIssueListRow(group: IssueGroup): IssueListRow {
   return {
     key: groupKey(group),
     severity: group.severity,
-    label,
+    labelHtml: escapeHtml(label),
     count: group.count,
-    why: group.deep
-      ? [note, t('check.deep.marker')].filter(Boolean).join(' ')
-      : note,
+    whyHtml: escapeHtml(
+      group.deep
+        ? [note, t('check.deep.marker')].filter(Boolean).join(' ')
+        : (note ?? '')
+    ),
     ...(rule && { rule }),
     quickFix: issueKind(group.code).fix !== undefined,
   };

@@ -437,11 +437,11 @@ export async function showCheckModal(
     instanceList = mountInstanceList(
       root.querySelector<HTMLElement>('[data-check-instances]')!,
       {
-        title: label,
+        titleHtml: escapeHtml(label),
         severity: group.severity,
         ...(group.code === 'shape_simplifiable'
           ? { controls: shapeToleranceControls() }
-          : { why: note }),
+          : { whyHtml: note && escapeHtml(note) }),
         ...(rule && { rule }),
         instances: items.map((item) => item.instance),
         ...(restore && {
