@@ -140,7 +140,22 @@ const ENTITY_PAGES: Record<
     idField: 'pathway_id',
     page: (pathway_id) => ({ type: 'pathway', pathway_id }),
   },
+  'shapes.txt': {
+    idField: 'shape_id',
+    page: (shape_id) => ({ type: 'shape', shape_id }),
+  },
 };
+
+/**
+ * shapes.txt codes raised once per shape, keyed by shape_id. The other
+ * shapes.txt codes key one point (`shape_id:shape_pt_sequence`) and stay
+ * unlinked, as shapes.txt rows are not mirrored.
+ */
+const WHOLE_SHAPE_CODES: ReadonlySet<IssueCode> = new Set<IssueCode>([
+  'shape_simplifiable',
+  'duplicate_shape',
+  'unused_shape',
+]);
 
 /** The href of an id's page, or undefined when its file has no page. */
 function idHref(file: string, id: string): string | undefined {
@@ -1508,7 +1523,7 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
     seen.set(base, n + 1);
     const { label, href } = kind.oneRow
       ? { label: entity.file, href: undefined }
-      : describeEntity(entity, index);
+      : describeEntity(group.code, entity, index);
     const members = kind.members?.(entity);
     const instance: IssueInstance = {
       id: n === 0 ? base : `${base}#${n}`,
@@ -1542,6 +1557,7 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
 
 /** The offending row's display label and where its link goes. */
 function describeEntity(
+  code: IssueCode,
   entity: ValidationEntity,
   index: RowIndex
 ): { label: string; href?: string } {
@@ -1557,6 +1573,9 @@ function describeEntity(
   }
   if (entity.file === 'calendar.txt' && !row && entity.id !== '') {
     // A service defined only in calendar_dates.txt still has its page.
+    return { label, href: idHref(entity.file, entity.id) };
+  }
+  if (WHOLE_SHAPE_CODES.has(code)) {
     return { label, href: idHref(entity.file, entity.id) };
   }
   if (entity.file === 'trips.txt' && row) {
