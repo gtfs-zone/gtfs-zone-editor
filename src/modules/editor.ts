@@ -42,8 +42,6 @@ export class Editor {
   private headers: string[] = [];
   private pendingUpdates: Map<string, PendingUpdate> = new Map();
   private pendingBeforeRows: Map<number, CSVRow> = new Map();
-  private debounceTimeout: NodeJS.Timeout | null = null;
-  private readonly DEBOUNCE_DELAY = CONFIG.DEBOUNCE_DELAY;
   private overlayTable: EditableTableConfig | null = null;
 
   initialize(feed: EditorFeed): void {
@@ -294,10 +292,6 @@ export class Editor {
 
   async closeEditor(): Promise<void> {
     // Flush any pending database updates
-    if (this.debounceTimeout) {
-      clearTimeout(this.debounceTimeout);
-      this.debounceTimeout = null;
-    }
     await this.flushPendingUpdates();
 
     // Clean up Clusterize instance
@@ -444,7 +438,7 @@ export class Editor {
             }
           });
 
-          // Add input event for real-time updates
+          // Track and mark the value while typing; saved on change
           scrollArea.addEventListener('input', (e) => {
             const target = e.target as HTMLInputElement;
             if (target && target.tagName === 'INPUT' && target.dataset.row) {
@@ -530,9 +524,9 @@ export class Editor {
   }
 
   /**
-   * Record a cell edit. An invalid value is never recorded: while typing the
-   * cell is marked, and on commit it reverts to its last accepted value and
-   * the message is shown.
+   * Track a cell edit while typing and save it as one patch on commit. An
+   * invalid value is never recorded: while typing the cell is marked, and on
+   * commit it reverts to its value at focus and the message is shown.
    */
   updateTableCell(input: HTMLInputElement, commit: boolean): void {
     const rowStr = input.dataset.row;
@@ -553,7 +547,7 @@ export class Editor {
       input.classList.add('text-error', 'underline', 'decoration-error');
       input.title = error;
       if (commit) {
-        input.value = String(this.tableData[rowIndex][col] || '');
+        this.revertTableCell(input, rowIndex, col);
         console.warn(
           `[Editor] rejected ${this.currentFile} row ${rowIndex} ${col}: ${error}`
         );
@@ -583,8 +577,33 @@ export class Editor {
       originalInput: input,
     });
 
-    // Debounce the database write
-    this.debounceDatabaseUpdate();
+    if (commit) {
+      void this.flushPendingUpdates();
+    }
+  }
+
+  /** Drop the unsaved edit of a cell and restore its value at focus. */
+  private revertTableCell(
+    input: HTMLInputElement,
+    rowIndex: number,
+    col: string
+  ): void {
+    if (!this.tableData) {
+      return;
+    }
+    const before = this.pendingBeforeRows.get(rowIndex);
+    if (before) {
+      this.tableData[rowIndex][col] = before[col];
+      this.pendingUpdates.delete(`${rowIndex}-${col}`);
+      const rowPending = [...this.pendingUpdates.values()].some(
+        (u) => u.rowIndex === rowIndex
+      );
+      if (!rowPending) {
+        this.pendingBeforeRows.delete(rowIndex);
+      }
+    }
+    input.value = String(this.tableData[rowIndex][col] || '');
+    input.classList.remove('pending-save');
   }
 
   async saveCurrentFileChanges() {
@@ -593,18 +612,6 @@ export class Editor {
     }
 
     await this.flushPendingUpdates();
-  }
-
-  private debounceDatabaseUpdate(): void {
-    // Clear existing timeout
-    if (this.debounceTimeout) {
-      clearTimeout(this.debounceTimeout);
-    }
-
-    // Set new timeout
-    this.debounceTimeout = setTimeout(async () => {
-      await this.flushPendingUpdates();
-    }, this.DEBOUNCE_DELAY);
   }
 
   private async flushPendingUpdates(): Promise<void> {
