@@ -29,6 +29,12 @@ export interface FeedState {
   baseName: string;
   /** Size of the base file in bytes; 0 in session mode. */
   baseBytes: number;
+  /**
+   * OPFS file holding the feed as first imported, the diff reference; ''
+   * in session mode. Equals `baseName` until the first compaction, and is
+   * never deleted while the feed is stored.
+   */
+  referenceName: string;
   label: string;
   /** The version the base plus the bridge represents. */
   anchorVersion: number;
@@ -54,6 +60,11 @@ export interface FeedState {
 /** True when the feed has edits, including ones since undone. */
 export function hasEdits(state: FeedState): boolean {
   return state.headVersion > 0 || state.bridgeLength > 0;
+}
+
+/** OPFS files the feed keeps: its base and its reference. */
+export function feedFiles(state: FeedState): string[] {
+  return [...new Set([state.baseName, state.referenceName])].filter(Boolean);
 }
 
 /** One feed's log. */
@@ -82,7 +93,7 @@ export interface FeedLog {
   /**
    * Make this feed the active one, stamping `lastOpened`, and delete every
    * other unedited feed. Returns the new state and the deleted feeds'
-   * base names, for the caller to remove.
+   * files (`feedFiles`), for the caller to remove.
    */
   activate(state: FeedState): Promise<{ state: FeedState; evicted: string[] }>;
 }
@@ -283,19 +294,19 @@ export class FeedDb {
   }
 
   /**
-   * Delete one feed's state, patches and bridge (not its base file), and
-   * clear the active pointer when it named the feed. Returns its base name.
+   * Delete one feed's state, patches and bridge (not its files), and clear
+   * the active pointer when it named the feed. Returns the deleted state,
+   * or null when it was not stored.
    */
-  async delete(id: string): Promise<string | null> {
+  async delete(id: string): Promise<FeedState | null> {
     const db = await this.open();
     const tx = db.transaction(
       ['feeds', 'meta', 'patches', 'bridge'],
       'readwrite'
     );
-    let baseName: string | null = null;
+    let deleted: FeedState | null = null;
     const work = (async () => {
-      const rec = await tx.objectStore('feeds').get(id);
-      baseName = rec?.baseName || null;
+      deleted = (await tx.objectStore('feeds').get(id)) ?? null;
       await tx.objectStore('feeds').delete(id);
       await tx.objectStore('patches').delete(feedRange(id));
       await tx.objectStore('bridge').delete(feedRange(id));
@@ -307,12 +318,12 @@ export class FeedDb {
     })();
     await runTx(tx, work, `deleting feed ${id}`);
     console.log(`[FeedLog] deleted feed ${id}`);
-    return baseName;
+    return deleted;
   }
 
-  /** Base names any stored feed points at. */
-  async baseNames(): Promise<string[]> {
-    return (await this.list()).map((f) => f.baseName).filter(Boolean);
+  /** OPFS files any stored feed keeps (bases and references). */
+  async fileNames(): Promise<string[]> {
+    return (await this.list()).flatMap(feedFiles);
   }
 }
 
@@ -449,9 +460,7 @@ export class IdbFeedLog implements FeedLog {
         await feeds.delete(other.id);
         await tx.objectStore('patches').delete(feedRange(other.id));
         await tx.objectStore('bridge').delete(feedRange(other.id));
-        if (other.baseName) {
-          evicted.push(other.baseName);
-        }
+        evicted.push(...feedFiles(other));
         console.log(
           `[FeedLog] evicted unedited feed ${other.id} (${other.label})`
         );

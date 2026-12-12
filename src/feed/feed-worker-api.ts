@@ -41,6 +41,7 @@ import {
   FeedDb,
   IdbFeedLog,
   MemoryFeedLog,
+  feedFiles,
   newFeedId,
   type FeedLog,
   type FeedState,
@@ -724,10 +725,10 @@ export function feedWorkerApi(ctx: StoreContext) {
     }
   };
 
-  /** Remove base files no stored feed points at. */
+  /** Remove OPFS files no stored feed keeps as base or reference. */
   const sweep = async (): Promise<void> => {
     try {
-      const gone = await sweepBaseFiles(await db.baseNames());
+      const gone = await sweepBaseFiles(await db.fileNames());
       if (gone.length) {
         console.log(`[FeedWorker] swept ${gone.length} unused base file(s)`);
       }
@@ -797,13 +798,16 @@ export function feedWorkerApi(ctx: StoreContext) {
         ctx.replaceStore(ctx.store().fold());
       }
       const log = await bindLog(newFeedId());
+      // The first base is also the diff reference.
+      const baseName = log.persistent ? newBaseName() : '';
       const feedVersion = ctx.store().hasTable('feed_info')
         ? (ctx.store().rows('feed_info', 0, 1)[0]?.row.feed_version ?? null)
         : null;
       const next: FeedState = counted({
         id: log.feedId,
-        baseName: log.persistent ? newBaseName() : '',
+        baseName,
         baseBytes: 0,
+        referenceName: baseName,
         label,
         anchorVersion: 0,
         currentVersion: 0,
@@ -829,7 +833,7 @@ export function feedWorkerApi(ctx: StoreContext) {
       state = next;
       await activate();
       console.log(
-        `[FeedWorker] imported ${label} as ${next.id} (${next.baseName || 'session'})`
+        `[FeedWorker] imported ${label} as ${next.id} (${next.baseName || 'session'}, reference ${next.referenceName || 'none'})`
       );
       return {
         state: { ...requireState() },
@@ -917,9 +921,15 @@ export function feedWorkerApi(ctx: StoreContext) {
       if (folded !== store) {
         ctx.replaceStore(folded);
       }
-      await deleteBaseFile(s.baseName).catch((e: unknown) =>
-        console.warn('[FeedWorker] could not delete the old base', e)
-      );
+      if (feedFiles(next).includes(s.baseName)) {
+        console.log(
+          `[FeedWorker] kept old base ${s.baseName} as the reference`
+        );
+      } else {
+        await deleteBaseFile(s.baseName).catch((e: unknown) =>
+          console.warn('[FeedWorker] could not delete the old base', e)
+        );
+      }
       console.log(
         `[FeedWorker] compacted into ${next.baseName} at version ${next.currentVersion} in ${Math.round(performance.now() - t0)}ms`
       );
