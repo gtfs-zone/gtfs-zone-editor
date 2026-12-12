@@ -69,9 +69,10 @@ it into `route_networks`, or on its own), since import left it in place.
 
 A feed imported and exported with no edits comes back with the same tables,
 columns and rows (row order aside) and its other entries byte for byte. Import
-trims values; export leaves out tables with no rows and writes the networks
-form described above. `tests/round-trip.test.ts` holds this over every feed in
-`fixtures/`.
+trims values; export leaves out tables with no rows, writes the networks
+form described above, and adds an empty `routes.route_short_name` column when
+the feed has none (Google requires it). `tests/round-trip.test.ts` holds this
+over every feed in `fixtures/`.
 
 ## Spec overlays
 
