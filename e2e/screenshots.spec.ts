@@ -81,7 +81,6 @@ test.describe('demo feed', () => {
     ['15-pathway', `pathway=${STAIRS_PATHWAY}`],
     ['26-service-page', `service=${RED_WEEKDAY}`],
     ['27-fares', 'modal=fares'],
-    ['31-feed-issues', 'modal=feed_issues'],
   ];
 
   for (const [slug, hash] of HASH_SHOTS) {
@@ -90,6 +89,12 @@ test.describe('demo feed', () => {
       await screenshot(page, slug);
     });
   }
+
+  test('31 feed-issues', async ({ page }) => {
+    await go(page, 'modal=check');
+    await modal(page).locator('[data-issue-open]').first().waitFor();
+    await screenshot(page, '31-feed-issues');
+  });
 
   test('12 stop-inline-edit', async ({ page }) => {
     await go(page, `stop=${BUS_STOP.id}`);
