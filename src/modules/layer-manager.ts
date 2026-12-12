@@ -3,8 +3,7 @@ import type { FilterSpecification, ExpressionSpecification } from 'maplibre-gl';
 import { Stops, Pathways } from '../types/gtfs-entities';
 import type { EditorFeed, FeedRow } from '../feed/editor-feed';
 import { CONFIG } from '../config';
-import { buildStopCoordResolver } from '../utils/stop-coords';
-import { bufferedHull } from '../utils/station-hull';
+import { buildStopCoordResolver } from 'gtfs-zone-web-common/gtfs/stop-coords';
 import {
   STOPS_SOURCE_LAYER,
   mapTileUrl,
@@ -14,14 +13,16 @@ import {
   clearThemeColorCache,
   resolveThemeColor,
 } from 'gtfs-zone-web-common/util/theme-color';
-import {
-  PATHWAY_CATEGORIES,
-  PATHWAY_CATEGORY_ORDER,
-  PATHWAY_MODES,
-  modesInCategory,
-  type PathwayCategory,
-} from '../utils/pathway-modes';
 import { ensureMapIcons } from 'gtfs-zone-web-common/map/icons';
+import {
+  PATHWAYS_CLICKAREA_LAYER,
+  StationInternalsLayers,
+  buildStationInternals,
+} from 'gtfs-zone-web-common/map/station-internals';
+import {
+  STATION_INTERNALS_ZOOM_MAX,
+  STATION_INTERNALS_ZOOM_MIN,
+} from 'gtfs-zone-web-common/map/layer-manager';
 import { listZones, zoneName } from './zone-store';
 import {
   STOP_FOCUS_HALO_LAYER,
@@ -44,7 +45,6 @@ import {
   STOPS_CLICKAREA_LAYER,
   STOPS_SOURCE,
   STOPS_STATION_DOT_LAYER,
-  TOP_LEVEL_STOPS_FILTER,
   specialStop,
   stationDotFilter,
   stationFadeOpacity,
@@ -104,51 +104,16 @@ const TRANSFER_WIDTH_HOVERED = 4.5;
 const TRANSFER_OPACITY = 0.9;
 const TRANSFER_OPACITY_HOVERED = 1;
 
-/** Perpendicular spacing between parallel pathways sharing an endpoint pair. */
-const PATHWAY_PARALLEL_OFFSET_M = 2;
-/** Below this length a pathway is a blob rather than a line. */
-const PATHWAY_STUB_LENGTH_M = 4;
-/** How far the station ground plane extends past its outermost node. */
-const STATION_GROUND_BUFFER_M = 16;
-
-/** Pathway line weights. The casing dash scale is derived from the ratio. */
-const PATHWAY_CORE_WIDTH_PX = 3;
-const PATHWAY_CASING_EXTRA_PX = 3.5;
-const PATHWAY_CASING_WIDTH_PX = PATHWAY_CORE_WIDTH_PX + PATHWAY_CASING_EXTRA_PX;
-
 const METERS_PER_DEG_LAT = 110540;
 const METERS_PER_DEG_LNG_EQUATOR = 111320;
 
-type Segment = [[number, number], [number, number]];
-
-const metersPerDegLng = (lat: number): number =>
-  METERS_PER_DEG_LNG_EQUATOR * Math.cos((lat * Math.PI) / 180);
-
-function segmentLengthM([a, b]: Segment): number {
-  const dx = (b[0] - a[0]) * metersPerDegLng(a[1]);
+function segmentLengthM([a, b]: [[number, number], [number, number]]): number {
+  const mPerDegLng =
+    METERS_PER_DEG_LNG_EQUATOR * Math.cos((a[1] * Math.PI) / 180);
+  const dx = (b[0] - a[0]) * mPerDegLng;
   const dy = (b[1] - a[1]) * METERS_PER_DEG_LAT;
   return Math.hypot(dx, dy);
 }
-
-/** Shift a segment sideways by `meters` (signed) along its own normal. */
-function offsetSegment([a, b]: Segment, meters: number): Segment {
-  const mPerDegLng = metersPerDegLng(a[1]);
-  const dx = (b[0] - a[0]) * mPerDegLng;
-  const dy = (b[1] - a[1]) * METERS_PER_DEG_LAT;
-  const len = Math.hypot(dx, dy);
-  if (len < 1e-6) {
-    return [a, b];
-  }
-  const ox = ((-dy / len) * meters) / mPerDegLng;
-  const oy = ((dx / len) * meters) / METERS_PER_DEG_LAT;
-  return [
-    [a[0] + ox, a[1] + oy],
-    [b[0] + ox, b[1] + oy],
-  ];
-}
-
-// Default filter: show all top-level stops (empty parent_station) and stations (location_type=1), hide child stops.
-export const DEFAULT_STOPS_FILTER = TOP_LEVEL_STOPS_FILTER;
 
 /** Every layer drawn from the stops source. */
 const STOP_LAYER_IDS = [
@@ -166,6 +131,8 @@ const STOP_FADE_BANDS: StopFadeBands = {
   stationMax: CONFIG.STATION_FADE_ZOOM_MAX,
   stopMin: CONFIG.STOP_FADE_ZOOM_MIN,
   stopMax: CONFIG.STOP_FADE_ZOOM_MAX,
+  childMin: STATION_INTERNALS_ZOOM_MIN,
+  childMax: STATION_INTERNALS_ZOOM_MAX,
 };
 
 /**
@@ -174,6 +141,11 @@ const STOP_FADE_BANDS: StopFadeBands = {
  * stay drawn whatever the spotlight says.
  */
 const SPECIAL_STOP = specialStop(['focused', 'onRoute', 'kept']);
+/**
+ * Which states exempt a station's child from the child band. Not `onRoute`,
+ * so a route spotlight does not scatter platforms over a zoomed-out map.
+ */
+const CHILD_SPECIAL_STOP = specialStop(['focused', 'kept']);
 
 export class LayerManager {
   private map: MapLibreMap;
@@ -181,13 +153,14 @@ export class LayerManager {
   /** Bumped per stops re-index, so an older one that lands late is dropped. */
   private stopsBuildSeq = 0;
 
-  private activeStopsFilter: FilterSpecification = DEFAULT_STOPS_FILTER;
+  private activeStopsFilter: FilterSpecification | null = null;
   // True while the feed is small enough that both zoom fade bands are skipped.
   private stopFadeDisabled = false;
   private focusedStopId: string | null = null;
   // Several at once: a location group hover lights all of its member stops.
   private hoveredStopIds: string[] = [];
-  private focusedPathwayId: string | null = null;
+  private stationInternals: StationInternalsLayers;
+  private pathwayHoverBound = false;
   private focusedZoneId: string | null = null;
   private hoveredZoneId: string | null = null;
   // Stops of the currently spotlighted route (onRoute feature-state holders)
@@ -203,19 +176,6 @@ export class LayerManager {
   private _resolverDirty = true;
   private _cachedResolver:
     ((stop_id: string) => [number, number] | null) | null = null;
-
-  /**
-   * line-dasharray is not data-driven in MapLibre, so each dash pattern needs
-   * its own layer. One casing + one core per pathway category.
-   */
-  private static readonly PATHWAY_LAYER_IDS: string[] = [
-    'station-ground-fill',
-    'station-ground-line',
-    ...PATHWAY_CATEGORY_ORDER.map((c) => `pathways-casing-${c}`),
-    ...PATHWAY_CATEGORY_ORDER.map((c) => `pathways-core-${c}`),
-    'pathways-icons',
-    'pathways-clickarea',
-  ];
 
   private readonly onPathwayMouseEnter = () => {
     this.map.getCanvas().style.cursor = 'pointer';
@@ -239,6 +199,16 @@ export class LayerManager {
   constructor(map: MapLibreMap, feed: EditorFeed) {
     this.map = map;
     this.feed = feed;
+    this.stationInternals = new StationInternalsLayers(map, {
+      fadeMin: STATION_INTERNALS_ZOOM_MIN,
+      fadeMax: STATION_INTERNALS_ZOOM_MAX,
+      groundBefore: () =>
+        this.map.getLayer(ROUTES_CASING_LAYER)
+          ? ROUTES_CASING_LAYER
+          : this.belowStops(),
+      pathwaysBefore: () => this.belowStops(),
+      clickable: true,
+    });
   }
 
   /** The open feed's rows of a mirrored table; empty with no feed open. */
@@ -287,7 +257,6 @@ export class LayerManager {
    */
   public clearAllLayers(): void {
     const layersToRemove = [
-      ...LayerManager.PATHWAY_LAYER_IDS,
       STOPS_STATION_DOT_LAYER,
       STOPS_BACKGROUND_LAYER,
       STOP_FOCUS_HALO_LAYER,
@@ -304,9 +273,8 @@ export class LayerManager {
       'shapes',
     ];
 
+    this.stationInternals.remove();
     const sourcesToRemove = [
-      'pathways',
-      'station-ground',
       STOPS_SOURCE,
       TRANSFER_SOURCE,
       SHAPE_SOURCE,
@@ -607,7 +575,6 @@ export class LayerManager {
       // would never come back after a basemap switch.
       this.focusedStopId = null;
       this.hoveredStopIds = [];
-      this.focusedPathwayId = null;
       this.routeStopIds = [];
       this.keptStopIds = [];
     }
@@ -634,6 +601,8 @@ export class LayerManager {
       this.addStopsHoverBehavior();
     }
 
+    this.refreshStationInternals();
+
     console.log(`[LayerManager] stop layers added for ${stops.length} stops`);
   }
 
@@ -644,6 +613,7 @@ export class LayerManager {
   private stopFadeOpacity(dim: number | null): ExpressionSpecification {
     return stopFadeOpacity(
       SPECIAL_STOP,
+      CHILD_SPECIAL_STOP,
       STOP_FADE_BANDS,
       !this.stopFadeDisabled,
       dim
@@ -690,7 +660,7 @@ export class LayerManager {
       source: STOPS_SOURCE,
       'source-layer': STOPS_SOURCE_LAYER,
       minzoom: this.stopsMinZoom(),
-      filter: this.activeStopsFilter,
+      ...this.stopsFilterSpec(),
       paint: focusHaloPaint(accent),
     });
 
@@ -700,7 +670,7 @@ export class LayerManager {
       source: STOPS_SOURCE,
       'source-layer': STOPS_SOURCE_LAYER,
       minzoom: this.stopsMinZoom(),
-      filter: this.activeStopsFilter,
+      ...this.stopsFilterSpec(),
       paint: focusRingPaint(accent),
     });
   }
@@ -726,7 +696,7 @@ export class LayerManager {
       source: STOPS_SOURCE,
       'source-layer': STOPS_SOURCE_LAYER,
       minzoom: this.stopsMinZoom(),
-      filter: this.activeStopsFilter,
+      ...this.stopsFilterSpec(),
       paint: stopsBackgroundPaint(
         this.stopStyle(options),
         this.stopFadeOpacity(null)
@@ -751,7 +721,7 @@ export class LayerManager {
       source: STOPS_SOURCE,
       'source-layer': STOPS_SOURCE_LAYER,
       minzoom: this.stopsMinZoom(),
-      filter: this.activeStopsFilter,
+      ...this.stopsFilterSpec(),
       paint: focusTopPaint(this.stopStyle(options)),
     });
   }
@@ -797,7 +767,7 @@ export class LayerManager {
       source: STOPS_SOURCE,
       'source-layer': STOPS_SOURCE_LAYER,
       minzoom: this.stopsMinZoom(),
-      filter: this.activeStopsFilter,
+      ...this.stopsFilterSpec(),
       paint: {
         'circle-radius': this.clickAreaRadius(options.clickAreaRadius),
         'circle-color': 'transparent',
@@ -810,19 +780,25 @@ export class LayerManager {
   private clickAreaRadius(r: number): ExpressionSpecification {
     return stopClickAreaRadius(
       SPECIAL_STOP,
+      CHILD_SPECIAL_STOP,
       STOP_FADE_BANDS,
       !this.stopFadeDisabled,
       r
     );
   }
 
+  /** The stop layers' `filter`, spread into a layer spec when one is set. */
+  private stopsFilterSpec(): { filter?: FilterSpecification } {
+    return this.activeStopsFilter ? { filter: this.activeStopsFilter } : {};
+  }
+
   /**
    * Set or reset the filter on the stops layers.
-   * Pass null to restore the default filter (hide child stops).
+   * Pass null to clear it (every stop, children faded in by zoom).
    * Pass an array filter expression to apply a custom filter (e.g., station-expanded view).
    */
   public setStopsFilter(filter: FilterSpecification | null): void {
-    this.activeStopsFilter = filter ?? DEFAULT_STOPS_FILTER;
+    this.activeStopsFilter = filter;
     for (const layerId of [
       STOPS_BACKGROUND_LAYER,
       STOP_FOCUS_TOP_LAYER,
@@ -834,7 +810,7 @@ export class LayerManager {
         this.map.setFilter(layerId, this.activeStopsFilter);
       }
     }
-    // Station-dot layer always filters to location_type=1; compose with activeStopsFilter when non-default
+    // Station-dot layer always filters to location_type=1; compose with activeStopsFilter when set
     if (this.map.getLayer(STOPS_STATION_DOT_LAYER)) {
       this.map.setFilter(STOPS_STATION_DOT_LAYER, stationDotFilter(filter));
     }
@@ -1417,34 +1393,7 @@ export class LayerManager {
   }
 
   public setFocusedPathway(pathway_id: string | null): void {
-    if (this.focusedPathwayId === pathway_id) {
-      return;
-    }
-    console.log('[LayerManager] setFocusedPathway', {
-      prev: this.focusedPathwayId,
-      next: pathway_id,
-    });
-    try {
-      if (this.focusedPathwayId !== null && this.map.getSource('pathways')) {
-        this.map.setFeatureState(
-          { source: 'pathways', id: this.focusedPathwayId },
-          { focused: false }
-        );
-      }
-      this.focusedPathwayId = pathway_id;
-      if (pathway_id !== null && this.map.getSource('pathways')) {
-        this.map.setFeatureState(
-          { source: 'pathways', id: pathway_id },
-          { focused: true }
-        );
-      }
-    } catch (error) {
-      console.warn(
-        '[LayerManager] Could not set focused pathway:',
-        pathway_id,
-        error
-      );
-    }
+    this.stationInternals.setFocusedPathway(pathway_id);
   }
 
   /**
@@ -1523,168 +1472,42 @@ export class LayerManager {
   }
 
   /**
-   * Build GeoJSON FeatureCollection of pathway LineStrings for the given station.
-   * Only includes pathways where both endpoints are children of the station (or the station itself).
+   * Rebuild every station's ground blob and pathways from the feed and make
+   * sure their layers are on the map. Call after stops or pathways change and
+   * after the stop layers are (re-)added.
    */
-  private buildPathwaysGeoJSON(stationId: string): GeoJSON.FeatureCollection {
-    const stops = this.rows('stops');
-    const pathways = this.rows('pathways');
-
-    // Shared coord resolver: own coords if available, otherwise a Tutte-layout
-    // position over the pathway graph (matches how stops are drawn so pathway
-    // endpoints align with the rendered child dots).
-    const resolveCoord = this.getCachedResolver(stops, pathways);
-
-    // Identify stop IDs that belong to this station
-    const stationStopIds = new Set(
-      stops
-        .filter(
-          (s) => s.stop_id === stationId || s.parent_station === stationId
-        )
-        .map((s) => s.stop_id)
+  public refreshStationInternals(): void {
+    const stops = this.rows('stops') as readonly Stops[];
+    const pathways = this.rows('pathways') as readonly Pathways[];
+    this.stationInternals.setData(
+      buildStationInternals(
+        stops,
+        pathways,
+        this.getCachedResolver(stops, pathways)
+      )
     );
-
-    // Group by unordered endpoint pair first: parallel edges (a walkway, some
-    // stairs and a lift between the same two nodes) would otherwise be drawn
-    // exactly on top of each other, leaving only the last one visible.
-    const groups = new Map<string, Pathways[]>();
-    pathways.forEach((pw) => {
-      if (
-        !stationStopIds.has(pw.from_stop_id) ||
-        !stationStopIds.has(pw.to_stop_id)
-      ) {
-        return;
-      }
-      const key = [String(pw.from_stop_id), String(pw.to_stop_id)]
-        .sort()
-        .join('\u0000');
-      const existing = groups.get(key);
-      if (existing) {
-        existing.push(pw);
-      } else {
-        groups.set(key, [pw]);
-      }
-    });
-
-    const features: GeoJSON.Feature[] = [];
-    for (const members of groups.values()) {
-      members.forEach((pw, index) => {
-        const from = resolveCoord(String(pw.from_stop_id));
-        const to = resolveCoord(String(pw.to_stop_id));
-        if (!from || !to) {
-          return;
-        }
-
-        let coords: [number, number][] = [from, to];
-        const offsetFromGroup =
-          (index - (members.length - 1) / 2) * PATHWAY_PARALLEL_OFFSET_M;
-        // Groups use an unordered endpoint pair. Keep offsets relative to that
-        // canonical direction, otherwise a reverse-direction pathway flips its
-        // normal and can land on the same geographic side as its sibling.
-        const offset =
-          String(pw.from_stop_id) < String(pw.to_stop_id)
-            ? offsetFromGroup
-            : -offsetFromGroup;
-        if (offset !== 0) {
-          const [offsetFrom, offsetTo] = offsetSegment([from, to], offset);
-          // Keep endpoints at their nodes while separating only the middle run.
-          coords = [from, offsetFrom, offsetTo, to];
-        }
-
-        features.push({
-          type: 'Feature',
-          id: pw.pathway_id,
-          geometry: {
-            type: 'LineString',
-            coordinates: coords,
-          },
-          properties: {
-            pathway_id: pw.pathway_id,
-            from_stop_id: pw.from_stop_id,
-            to_stop_id: pw.to_stop_id,
-            pathway_mode: Number(pw.pathway_mode) || 1,
-            is_bidirectional: pw.is_bidirectional,
-            // Elevators between two nodes at nearly the same coordinates
-            // collapse to a blob; too small to carry an icon.
-            is_stub: segmentLengthM([from, to]) < PATHWAY_STUB_LENGTH_M,
-          },
-        });
-      });
+    this.stationInternals.addLayers();
+    if (!this.pathwayHoverBound) {
+      this.map.on(
+        'mouseenter',
+        PATHWAYS_CLICKAREA_LAYER,
+        this.onPathwayMouseEnter
+      );
+      this.map.on(
+        'mouseleave',
+        PATHWAYS_CLICKAREA_LAYER,
+        this.onPathwayMouseLeave
+      );
+      this.pathwayHoverBound = true;
     }
-
-    return { type: 'FeatureCollection', features };
   }
 
   /**
-   * Convex hull of the expanded station's nodes, used as a ground plane so the
-   * pathway graph reads as sitting on a surface instead of floating on the
-   * basemap. Returns null when the station has too few placeable nodes.
+   * Narrow the station internals to the expanded station, shown at any zoom,
+   * or pass null to fade every station's in by zoom.
    */
-  private buildStationGroundGeoJSON(
-    stationId: string
-  ): GeoJSON.FeatureCollection | null {
-    const stops = this.rows('stops');
-    const pathways = this.rows('pathways');
-    const resolveCoord = this.getCachedResolver(stops, pathways);
-
-    const coords: [number, number][] = [];
-    for (const stop of stops) {
-      if (stop.stop_id !== stationId && stop.parent_station !== stationId) {
-        continue;
-      }
-      const coord = resolveCoord(String(stop.stop_id));
-      if (coord) {
-        coords.push(coord);
-      }
-    }
-
-    const ring = bufferedHull(coords, STATION_GROUND_BUFFER_M);
-    if (!ring) {
-      return null;
-    }
-    return {
-      type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          geometry: { type: 'Polygon', coordinates: [ring] },
-          properties: {},
-        },
-      ],
-    };
-  }
-
-  /**
-   * Add (or update) pathway source and layers for the given station.
-   * Call when a station is expanded.
-   */
-  public updatePathwaysLayer(stationId: string): void {
-    // setStyle (basemap switch) drops every registered image, and this method
-    // is re-run on that path, so re-register before the icon layer is added.
-    ensureMapIcons(this.map);
-
-    const geojson = this.buildPathwaysGeoJSON(stationId);
-
-    const pathwaySource = this.map.getSource('pathways') as
-      GeoJSONSource | undefined;
-    if (pathwaySource) {
-      pathwaySource.setData(geojson);
-    } else {
-      this.map.addSource('pathways', {
-        type: 'geojson',
-        data: geojson,
-        promoteId: 'pathway_id',
-      });
-    }
-
-    this.updateStationGroundLayer(stationId);
-    this.addPathwayLineLayers();
-    this.addPathwayIconLayer();
-    this.addPathwayClickAreaLayer();
-
-    console.log(
-      `[LayerManager] Updated pathways layer for station: ${stationId} (${geojson.features.length} pathways)`
-    );
+  public setExpandedStation(station_id: string | null): void {
+    this.stationInternals.setExpandedStation(station_id);
   }
 
   /**
@@ -1697,261 +1520,5 @@ export class LayerManager {
     return this.map.getLayer(STOPS_BACKGROUND_LAYER)
       ? STOPS_BACKGROUND_LAYER
       : undefined;
-  }
-
-  /** Ground plane under the expanded station's pathway graph. */
-  private updateStationGroundLayer(stationId: string): void {
-    const geojson = this.buildStationGroundGeoJSON(stationId);
-    if (!geojson) {
-      // Too few placeable nodes to form a polygon. Drop any plane left over
-      // from a previously expanded station rather than showing a stale hull.
-      this.removeStationGroundLayer();
-      return;
-    }
-
-    const source = this.map.getSource('station-ground') as
-      GeoJSONSource | undefined;
-    if (source) {
-      source.setData(geojson);
-      return;
-    }
-
-    this.map.addSource('station-ground', { type: 'geojson', data: geojson });
-
-    // Below the halo, which is itself below the pathways and the stops.
-    const before = this.map.getLayer(STOP_FOCUS_HALO_LAYER)
-      ? STOP_FOCUS_HALO_LAYER
-      : this.belowStops();
-
-    this.map.addLayer(
-      {
-        id: 'station-ground-fill',
-        type: 'fill',
-        source: 'station-ground',
-        paint: { 'fill-color': '#8ea3bd', 'fill-opacity': 0.2 },
-      },
-      before
-    );
-    this.map.addLayer(
-      {
-        id: 'station-ground-line',
-        type: 'line',
-        source: 'station-ground',
-        paint: {
-          'line-color': '#8ea3bd',
-          'line-width': 1.2,
-          'line-opacity': 0.5,
-          'line-dasharray': [3, 2],
-        },
-      },
-      before
-    );
-  }
-
-  private removeStationGroundLayer(): void {
-    for (const layerId of ['station-ground-fill', 'station-ground-line']) {
-      if (this.map.getLayer(layerId)) {
-        this.map.removeLayer(layerId);
-      }
-    }
-    if (this.map.getSource('station-ground')) {
-      this.map.removeSource('station-ground');
-    }
-  }
-
-  /**
-   * One casing + one core layer per pathway category. All casings go in first
-   * so a neighbour's casing can never paint over an already-drawn core.
-   */
-  private addPathwayLineLayers(): void {
-    const coreWidth: ExpressionSpecification = [
-      'case',
-      ['boolean', ['feature-state', 'focused'], false],
-      6,
-      PATHWAY_CORE_WIDTH_PX,
-    ] as unknown as ExpressionSpecification;
-
-    const categoryFilter = (category: PathwayCategory): FilterSpecification =>
-      [
-        'in',
-        ['get', 'pathway_mode'],
-        ['literal', modesInCategory(category)],
-      ] as unknown as FilterSpecification;
-
-    for (const category of PATHWAY_CATEGORY_ORDER) {
-      const id = `pathways-casing-${category}`;
-      if (this.map.getLayer(id)) {
-        continue;
-      }
-      const { dash } = PATHWAY_CATEGORIES[category];
-      const casingPaint: Record<string, unknown> = {
-        'line-color': '#0f172a',
-        'line-width': ['+', coreWidth, PATHWAY_CASING_EXTRA_PX],
-        'line-opacity': 0.8,
-      };
-      if (dash) {
-        // dasharray is measured in line widths, so the casing needs the
-        // pattern scaled by the width ratio to line up with the core. A solid
-        // casing under a dashed core would fill the gaps back in and the line
-        // would read as solid-dark-with-colored-dashes.
-        casingPaint['line-dasharray'] = dash.map(
-          (d) => (d * PATHWAY_CORE_WIDTH_PX) / PATHWAY_CASING_WIDTH_PX
-        );
-      }
-      this.map.addLayer(
-        {
-          id,
-          type: 'line',
-          source: 'pathways',
-          filter: categoryFilter(category),
-          paint: casingPaint,
-          layout: {
-            'line-cap': 'round',
-            'line-join': 'round',
-          },
-        } as unknown as Parameters<MapLibreMap['addLayer']>[0],
-        this.belowStops()
-      );
-    }
-
-    for (const category of PATHWAY_CATEGORY_ORDER) {
-      const id = `pathways-core-${category}`;
-      if (this.map.getLayer(id)) {
-        continue;
-      }
-      const { color, dash } = PATHWAY_CATEGORIES[category];
-      const paint: Record<string, unknown> = {
-        'line-color': color,
-        'line-width': coreWidth,
-      };
-      if (dash) {
-        paint['line-dasharray'] = dash;
-      }
-      this.map.addLayer(
-        {
-          id,
-          type: 'line',
-          source: 'pathways',
-          filter: categoryFilter(category),
-          paint,
-          layout: {
-            'line-cap': 'round',
-            'line-join': 'round',
-          },
-        } as unknown as Parameters<MapLibreMap['addLayer']>[0],
-        this.belowStops()
-      );
-    }
-  }
-
-  /**
-   * Mode glyph at the center of each pathway. This is what actually names the
-   * mode: the line color only says which category it belongs to.
-   */
-  private addPathwayIconLayer(): void {
-    if (this.map.getLayer('pathways-icons')) {
-      return;
-    }
-
-    const cases: unknown[] = ['case'];
-    for (const [mode, info] of Object.entries(PATHWAY_MODES)) {
-      cases.push(['==', ['get', 'pathway_mode'], Number(mode)], info.icon);
-    }
-    cases.push('');
-    const iconImage = cases as unknown as ExpressionSpecification;
-
-    this.map.addLayer(
-      {
-        id: 'pathways-icons',
-        type: 'symbol',
-        source: 'pathways',
-        filter: [
-          '!=',
-          ['get', 'is_stub'],
-          true,
-        ] as unknown as FilterSpecification,
-        layout: {
-          'icon-image': iconImage,
-          'symbol-placement': 'line-center',
-          'icon-allow-overlap': true,
-          'icon-ignore-placement': true,
-          'icon-rotation-alignment': 'viewport',
-          'icon-size': [
-            'interpolate',
-            ['linear'],
-            ['zoom'],
-            16,
-            0.55,
-            19,
-            1,
-          ] as unknown as ExpressionSpecification,
-        },
-      },
-      this.belowStops()
-    );
-  }
-
-  private addPathwayClickAreaLayer(): void {
-    if (this.map.getLayer('pathways-clickarea')) {
-      return;
-    }
-    this.map.addLayer(
-      {
-        id: 'pathways-clickarea',
-        type: 'line',
-        source: 'pathways',
-        paint: {
-          'line-width': 16,
-          'line-opacity': 0,
-        },
-      },
-      this.belowStops()
-    );
-
-    this.map.on('mouseenter', 'pathways-clickarea', this.onPathwayMouseEnter);
-    this.map.on('mouseleave', 'pathways-clickarea', this.onPathwayMouseLeave);
-  }
-
-  /**
-   * Remove pathway source and layers from the map.
-   * Call when a station is collapsed.
-   */
-  public clearPathwaysLayer(): void {
-    this.setFocusedPathway(null);
-    this.map.off('mouseenter', 'pathways-clickarea', this.onPathwayMouseEnter);
-    this.map.off('mouseleave', 'pathways-clickarea', this.onPathwayMouseLeave);
-
-    LayerManager.PATHWAY_LAYER_IDS.forEach((layerId) => {
-      if (this.map.getLayer(layerId)) {
-        this.map.removeLayer(layerId);
-      }
-    });
-    for (const sourceId of ['pathways', 'station-ground']) {
-      if (this.map.getSource(sourceId)) {
-        this.map.removeSource(sourceId);
-      }
-    }
-    console.log('[LayerManager] Cleared pathways layer');
-  }
-
-  /**
-   * Rebuild the pathways source in-place after stops are moved.
-   * Only has an effect if the pathway layers are currently visible.
-   */
-  public rebuildPathwaysSource(stationId: string): void {
-    if (!this.map.getSource('pathways')) {
-      return;
-    }
-    const geojson = this.buildPathwaysGeoJSON(stationId);
-    (this.map.getSource('pathways') as GeoJSONSource).setData(geojson);
-
-    const ground = this.map.getSource('station-ground') as
-      GeoJSONSource | undefined;
-    if (ground) {
-      const groundGeoJSON = this.buildStationGroundGeoJSON(stationId);
-      if (groundGeoJSON) {
-        ground.setData(groundGeoJSON);
-      }
-    }
   }
 }

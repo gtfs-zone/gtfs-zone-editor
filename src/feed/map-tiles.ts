@@ -16,7 +16,10 @@ import {
 } from 'gtfs-zone-web-common/gtfs/route-colors';
 import { CONFIG } from '../config';
 import type { Pathways, Stops } from '../types/gtfs-entities';
-import { buildStopCoordResolver, hasValidCoords } from '../utils/stop-coords';
+import {
+  buildStopCoordResolver,
+  hasValidCoords,
+} from 'gtfs-zone-web-common/gtfs/stop-coords';
 import { routeLines } from './route-lines';
 
 export type MapTileLayer = 'routes' | 'stops';
