@@ -1,4 +1,4 @@
-## v0.50.0-beta.2 (2026-12-12)
+## v0.50.0 (2026-12-12)
 
 ### Feat
 
@@ -38,36 +38,6 @@
 - Move Storage out of Check into its own modal opened from the feed page
 - Show Check's issues as one flat list with rule links and quick fix marks
 - Move or clear routes.network_id from the network conflict issue
-
-### Fix
-
-- **export**: always write a route_short_name column in routes.txt
-- **deps**: update gtfs-zone-web-common to v11.1.1
-- **deps**: update gtfs-zone-web-common to v11.1.0
-- **deps**: update gtfs-zone-web-common to v11.0.0
-- Border key and read-only fields in their issue's colour
-- **deps**: update gtfs-zone-web-common to v10.1.0
-- **deps**: update gtfs-zone-web-common to v10.0.0
-- Clear routes.network_id once import expands it into route_networks
-
-### Refactor
-
-- Pass Check and Storage list copy as HTML to web-common's lists
-
-### Perf
-
-- Hold the first Check pass after a load until the map has drawn
-
-## v0.50.0-beta.1 (2026-12-10)
-
-### Fix
-
-- **map**: open the route of a clicked label, not the line under it
-
-## v0.50.0-beta.0 (2026-12-09)
-
-### Feat
-
 - Raise every row-scoped Check issue with its row
 - Port the validator's stop hierarchy errors to the Check pass
 - Link validator-backed issues to the MobilityData rule page
@@ -108,6 +78,15 @@
 
 ### Fix
 
+- **export**: always write a route_short_name column in routes.txt
+- **deps**: update gtfs-zone-web-common to v11.1.1
+- **deps**: update gtfs-zone-web-common to v11.1.0
+- **deps**: update gtfs-zone-web-common to v11.0.0
+- Border key and read-only fields in their issue's colour
+- **deps**: update gtfs-zone-web-common to v10.1.0
+- **deps**: update gtfs-zone-web-common to v10.0.0
+- Clear routes.network_id once import expands it into route_networks
+- **map**: open the route of a clicked label, not the line under it
 - **deps**: update gtfs-zone-web-common to v9.0.0
 - **deps**: update gtfs-zone-web-common to v8.0.0
 - **deps**: bump gtfs-zone-web-common to v7.32.0
@@ -117,8 +96,13 @@
 
 ### Refactor
 
+- Pass Check and Storage list copy as HTML to web-common's lists
 - Stop passing spec links to the Check lists
 - Drop the service trim and extend cleanups from Check
+
+### Perf
+
+- Hold the first Check pass after a load until the map has drawn
 
 ## v0.49.1 (2026-12-01)
 
