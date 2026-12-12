@@ -85,6 +85,18 @@ in `src/feed/feed-log.ts`). Deleting the feed, evicting it as unedited, or
 Settings -> Reset deletes the reference with the base.
 `tests/reference-file.test.ts` holds this.
 
+## Diff reference store
+
+While diff mode is on, the feed worker holds the reference file as a second
+store next to the live one: `openReference()` loads it and `closeReference()`
+drops it (`FeedReference` in `src/feed/feed-reference.ts`). The store is
+read-only: its writes and property sets throw, so nothing but the reference
+file decides its rows. A failed load keeps nothing: a full disk throws
+`QUOTA_MESSAGE` and session mode, which has no reference file, throws too.
+Opening an open reference or closing a closed one does nothing. The worker
+lives as long as its feed, so replacing the feed drops the reference with it.
+`tests/reference-store.test.ts` holds this.
+
 ## Spec overlays
 
 `baseGtfsSpec` in web-common's `gtfs/spec/gtfs-spec.ts` is the MobilityData spec, verbatim.
