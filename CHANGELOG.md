@@ -1,3 +1,63 @@
+## v0.50.0-beta.2 (2026-12-12)
+
+### Feat
+
+- **map**: Initialize the theme before the map so the Auto basemap starts in the page theme
+- **home**: Remove the feed issues section from the home page
+- **check**: Label fare_leg_rules instances by leg_group_id and link fares rows to their Fares pane
+- **check**: Link shape_simplifiable, duplicate_shape and unused_shape instances to the shape pages
+- **timetable**: Label the empty frequencies band with a linked frequencies.txt name
+- **check**: Style GTFS names in the issue marker tooltip
+- Render GTFS names in pages, modals, tooltips and notes with tHtml and gtfsName
+- **check**: Render Check labels, notes, details and confirms with GTFS name styling
+- **i18n**: Backtick every GTFS file and column name in the catalogs
+- List each file-level Check kind in one row, each file an instance
+- Show the Check pass's progress until the feed's first result
+- Pass the validator code and severity to Check rule lines
+- Carry the validator's severity on validator issue codes
+- Port the validator's trip, stop_times and shape notices to the Check pass
+- Run the validator's heavy notices on demand in Check
+- Port the validator's fares and flex notices to the Check pass
+- Port the validator's stop, pathway, transfer and calendar warnings and infos to the Check pass
+- Port the validator's unknown_column info to the Check pass
+- Port the validator's spec-driven field warnings to the Check pass
+- Port the validator's spec-driven field errors to the Check pass
+- Port the validator's route warnings to the Check pass
+- Port the validator's feed_info and attribution warnings to the Check pass
+- Port the validator's agency and translation errors to the Check pass
+- Check guide page on severities, selecting rows and undoing fixes
+- Click a route label to select its route
+- Check fix buttons say how many rows each runs on
+- Keep the chosen Check fix when returning to Check
+- Calmer Check issue rows, MobilityData Validator links
+- Compact, subtler navbar count badges
+- Port the validator's transfer errors to the Check pass
+- Port the validator's pathway errors to the Check pass
+- Draw map tool and undo / redo tips through the portal tooltip
+- Mark whole-row issues on the row's key field
+- Move Storage out of Check into its own modal opened from the feed page
+- Show Check's issues as one flat list with rule links and quick fix marks
+- Move or clear routes.network_id from the network conflict issue
+
+### Fix
+
+- **export**: always write a route_short_name column in routes.txt
+- **deps**: update gtfs-zone-web-common to v11.1.1
+- **deps**: update gtfs-zone-web-common to v11.1.0
+- **deps**: update gtfs-zone-web-common to v11.0.0
+- Border key and read-only fields in their issue's colour
+- **deps**: update gtfs-zone-web-common to v10.1.0
+- **deps**: update gtfs-zone-web-common to v10.0.0
+- Clear routes.network_id once import expands it into route_networks
+
+### Refactor
+
+- Pass Check and Storage list copy as HTML to web-common's lists
+
+### Perf
+
+- Hold the first Check pass after a load until the map has drawn
+
 ## v0.50.0-beta.1 (2026-12-10)
 
 ### Fix
