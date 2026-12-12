@@ -12,7 +12,7 @@ import {
   type EditableTableConfig,
   type EditableTableDeps,
 } from './editable-table';
-import { specStoreName } from '../utils/spec-field-edit';
+import { rawCellError, specStoreName } from '../utils/spec-field-edit';
 import Clusterize from 'clusterize.js';
 import {
   fieldHeader,
@@ -440,7 +440,7 @@ export class Editor {
           scrollArea.addEventListener('change', (e) => {
             const target = e.target as HTMLInputElement;
             if (target && target.tagName === 'INPUT' && target.dataset.row) {
-              this.updateTableCell(target);
+              this.updateTableCell(target, true);
             }
           });
 
@@ -448,7 +448,7 @@ export class Editor {
           scrollArea.addEventListener('input', (e) => {
             const target = e.target as HTMLInputElement;
             if (target && target.tagName === 'INPUT' && target.dataset.row) {
-              this.updateTableCell(target);
+              this.updateTableCell(target, false);
             }
           });
 
@@ -529,7 +529,12 @@ export class Editor {
     });
   }
 
-  updateTableCell(input: HTMLInputElement): void {
+  /**
+   * Record a cell edit. An invalid value is never recorded: while typing the
+   * cell is marked, and on commit it reverts to its last accepted value and
+   * the message is shown.
+   */
+  updateTableCell(input: HTMLInputElement, commit: boolean): void {
     const rowStr = input.dataset.row;
     const col = input.dataset.col;
     const value = input.value;
@@ -542,6 +547,22 @@ export class Editor {
     if (!this.tableData[rowIndex]) {
       return;
     }
+
+    const error = rawCellError(this.currentFile, col, value);
+    if (error) {
+      input.classList.add('text-error', 'underline', 'decoration-error');
+      input.title = error;
+      if (commit) {
+        input.value = String(this.tableData[rowIndex][col] || '');
+        console.warn(
+          `[Editor] rejected ${this.currentFile} row ${rowIndex} ${col}: ${error}`
+        );
+        notify.error(error, { duration: 4000 });
+      }
+      return;
+    }
+    input.classList.remove('text-error', 'underline', 'decoration-error');
+    input.removeAttribute('title');
 
     // Capture before state for this row before any mutation
     if (!this.pendingBeforeRows.has(rowIndex)) {
