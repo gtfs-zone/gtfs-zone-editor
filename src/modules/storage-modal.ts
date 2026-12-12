@@ -5,7 +5,8 @@
  * rows, bytes and share of the zip, then what each cleanup group would save
  * (its deleted rows at that file's zipped bytes per row). "Saved feeds" lists
  * the feeds this browser stores with their sizes, the origin's usage against
- * its quota, and deletes the selected ones; Back returns to "Export size".
+ * its quota, and deletes the selected ones; a link under "Export size"
+ * opens it, and Back returns to "Export size".
  * `modal_table` names the view, so Back/Forward moves between the two.
  *
  * The sizes come from a full export in the worker whose zip is dropped, run
@@ -300,6 +301,40 @@ function exportSizeList(
   };
 }
 
+/** Adds a link to "Saved feeds" under the list's own controls. */
+function withBrowserStorageLink(
+  options: InstanceListOptions
+): InstanceListOptions {
+  const link = document.createElement('a');
+  link.className = 'link link-hover text-xs self-start';
+  link.textContent = t('storage.seeBrowserStorage');
+  link.href = pageStateHref({
+    ...getPageStateManager().getPageState(),
+    modal: { type: 'storage', table: STORAGE_KEYS.feeds },
+  });
+  link.addEventListener('click', (event) => {
+    // A plain click navigates in place; modified clicks keep the browser's.
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    openStorage(STORAGE_KEYS.feeds);
+  });
+  const controls = document.createElement('div');
+  controls.className = 'flex flex-col gap-2';
+  if (options.controls) {
+    controls.append(options.controls);
+  }
+  controls.append(link);
+  return { ...options, controls };
+}
+
 /** One saved feed's size, edits and last opened date, as one line. */
 function feedDetail(state: FeedState, open: boolean): string {
   return [
@@ -461,7 +496,9 @@ export async function showStorageModal(
     }
     const options =
       key === STORAGE_KEYS.export
-        ? exportSizeList(storage, (issue) => openCheck(issue))
+        ? withBrowserStorageLink(
+            exportSizeList(storage, (issue) => openCheck(issue))
+          )
         : {
             ...savedFeedsList(storage, deps.feed.feedId, () => {
               // A read already in flight may predate the delete.

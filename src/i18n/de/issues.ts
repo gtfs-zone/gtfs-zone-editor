@@ -433,6 +433,7 @@ export const issues: Translation<typeof en> = {
     'Jede Datei des exportierten Zips und ihr Anteil; Bereinigungen sparen etwa {size}',
   'storage.exportWhy':
     '{zipped} als Zip, {bytes} unkomprimiert. Einsparungen der Bereinigungen sind aus den komprimierten Bytes pro Zeile jeder Datei geschätzt.',
+  'storage.seeBrowserStorage': 'Gesamten Browserspeicher anzeigen',
   'storage.chartSegment': '`{file}`: {size} ({share})',
   'storage.chartOther_one': 'Sonstige ({count} Datei): {size} ({share})',
   'storage.chartOther_other': 'Sonstige ({count} Dateien): {size} ({share})',

@@ -408,6 +408,7 @@ export const issues = {
     'Each file of the exported zip and its share; cleanups save about {size}',
   'storage.exportWhy':
     "{zipped} as a zip, {bytes} uncompressed. Cleanup savings are estimated from each file's zipped bytes per row.",
+  'storage.seeBrowserStorage': 'See total browser storage',
   'storage.chartSegment': '`{file}`: {size} ({share})',
   'storage.chartOther_one': 'Other ({count} file): {size} ({share})',
   'storage.chartOther_other': 'Other ({count} files): {size} ({share})',
