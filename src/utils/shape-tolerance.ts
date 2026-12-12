@@ -6,11 +6,13 @@
 
 import { CONFIG } from '../config';
 
+const FT = 0.3048;
+
 /**
- * Slider stops in metres of allowed deviation. No dropped point ends up
- * further than this from the simplified line.
+ * Slider stops in metres of allowed deviation, defined in feet. No dropped
+ * point ends up further than this from the simplified line.
  */
-export const SIMPLIFY_LEVELS = [1, 2, 2.44, 5, 10, 25];
+export const SIMPLIFY_LEVELS = [1, 3, 5, 10, 25, 80].map((ft) => ft * FT);
 
 const STORAGE_KEY = 'shape-simplify-tolerance-m';
 

@@ -13,7 +13,7 @@ import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
 
 /**
  * A distance in feet in English and in metres elsewhere. Metres keep one
- * decimal under 10 m, so 2.44 m does not read as the 2 m stop.
+ * decimal under 10 m, so the 5 ft stop reads 1.5 m, not 2 m.
  */
 export function formatDistance(metres: number): string {
   return getLocale() === 'en'
