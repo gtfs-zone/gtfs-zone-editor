@@ -35,6 +35,8 @@ export interface FeedState {
    * never deleted while the feed is stored.
    */
   referenceName: string;
+  /** Size of the reference file in bytes; 0 in session mode. */
+  referenceBytes: number;
   label: string;
   /** The version the base plus the bridge represents. */
   anchorVersion: number;
@@ -60,6 +62,15 @@ export interface FeedState {
 /** True when the feed has edits, including ones since undone. */
 export function hasEdits(state: FeedState): boolean {
   return state.headVersion > 0 || state.bridgeLength > 0;
+}
+
+/** Bytes of the feed's OPFS files, counting the reference once. */
+export function storedBytes(state: FeedState): number {
+  const ref =
+    state.referenceName && state.referenceName !== state.baseName
+      ? state.referenceBytes
+      : 0;
+  return state.baseBytes + ref;
 }
 
 /** OPFS files the feed keeps: its base and its reference. */

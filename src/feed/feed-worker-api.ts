@@ -808,6 +808,7 @@ export function feedWorkerApi(ctx: StoreContext) {
         baseName,
         baseBytes: 0,
         referenceName: baseName,
+        referenceBytes: 0,
         label,
         anchorVersion: 0,
         currentVersion: 0,
@@ -824,6 +825,7 @@ export function feedWorkerApi(ctx: StoreContext) {
       });
       if (next.baseName) {
         next.baseBytes = await saveBase(ctx.store(), ctx, next.baseName);
+        next.referenceBytes = next.baseBytes;
       }
       try {
         await commitBase(log, next, true);

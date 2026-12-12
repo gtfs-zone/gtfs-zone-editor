@@ -32,7 +32,7 @@ import { storageEstimate } from 'gtfs-zone-web-common/util/storage';
 import type { EditorFeed } from '../feed/editor-feed';
 import type { ExportFileSize } from '../feed/feed-export';
 import { deleteStoredFeed, listStoredFeeds } from '../feed/feed-boot';
-import type { FeedState } from '../feed/feed-log';
+import { storedBytes, type FeedState } from '../feed/feed-log';
 import {
   feedIssueGroupLabel,
   feedIssueRemoves,
@@ -339,7 +339,9 @@ function withBrowserStorageLink(
 function feedDetail(state: FeedState, open: boolean): string {
   return [
     open ? t('storage.feedOpen') : '',
-    state.baseBytes > 0 ? formatBytes(state.baseBytes) : t('storage.notSaved'),
+    state.baseBytes > 0
+      ? formatBytes(storedBytes(state))
+      : t('storage.notSaved'),
     t('storage.edits', { count: state.currentVersion }),
     t('storage.lastOpened', {
       date: formatDate(state.lastOpened, { dateStyle: 'medium' }),
@@ -359,7 +361,9 @@ function savedFeedsList(
   openId: string | null,
   onDeleted: () => void
 ): InstanceListOptions {
-  const feeds = [...summary.feeds].sort((a, b) => b.baseBytes - a.baseBytes);
+  const feeds = [...summary.feeds].sort(
+    (a, b) => storedBytes(b) - storedBytes(a)
+  );
   return {
     titleHtml: escapeHtml(t('storage.feeds')),
     severity: 'storage',

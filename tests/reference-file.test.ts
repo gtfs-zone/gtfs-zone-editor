@@ -12,7 +12,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FeedStore } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import type { StoreContext } from 'gtfs-zone-web-common/gtfs/store/store-worker-core';
-import { FeedDb } from '../src/feed/feed-log';
+import { FeedDb, storedBytes } from '../src/feed/feed-log';
 import { importZip, zipCsvs } from './feed-io';
 
 const { files } = vi.hoisted(() => ({
@@ -103,6 +103,8 @@ describe('reference file', () => {
     const [rec] = await storedFeeds();
     expect(rec.referenceName).toBe(ref);
     expect(rec.baseName).toBe(third);
+    // Each stand-in file is 1 byte: the base plus the reference.
+    expect(storedBytes(rec)).toBe(2);
 
     // Opening the feed again sweeps files no feed keeps.
     files.add('base-stray.bin');
