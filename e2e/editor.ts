@@ -56,6 +56,7 @@ export async function openFeed(
   await expect(page.locator('#export-btn')).toBeEnabled({ timeout: 60_000 });
   await mapReady;
   await waitForLoadingDone(page);
+  await waitForCheckBadge(page);
   await settle(page);
   await clearToasts(page);
 }
@@ -65,6 +66,22 @@ async function waitForLoadingDone(page: Page): Promise<void> {
     const el = document.getElementById('global-loading-indicator');
     return !el || el.classList.contains('-translate-y-full');
   });
+}
+
+/**
+ * Wait for the navbar Check badge to swap its spinner for the first result.
+ * The spinner animates through SMIL in a mask image, which Playwright's
+ * `animations: 'disabled'` does not freeze.
+ */
+async function waitForCheckBadge(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const badge = document.getElementById('check-count-badge');
+      return !!badge && !badge.querySelector('.loading');
+    },
+    undefined,
+    { timeout: 60_000 }
+  );
 }
 
 /** Wait for the map to come to rest, then a pause for CSS transitions. */
