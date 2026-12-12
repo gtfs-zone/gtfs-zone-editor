@@ -419,9 +419,6 @@ export const issues: Translation<typeof en> = {
   'check.actionFailed': '{label} a échoué, voir la console',
   'check.back': 'Retour à la vérification',
   'storage.title': 'Stockage',
-  'storage.intro':
-    'Le poids du zip exporté, fichier par fichier, et les flux conservés dans ce navigateur',
-  'storage.open': 'Ouvrir le stockage',
   'storage.export': "Taille de l'export : {size}",
   'storage.exportNote': 'Chaque fichier du zip exporté et sa part',
   'storage.exportNoteSaves':

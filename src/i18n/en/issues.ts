@@ -399,9 +399,6 @@ export const issues = {
   'check.actionFailed': '{label} failed, see the console',
   'check.back': 'Back to Check',
   'storage.title': 'Storage',
-  'storage.intro':
-    'What the exported zip weighs, file by file, and the feeds this browser keeps',
-  'storage.open': 'Open Storage',
   'storage.export': 'Export size: {size}',
   'storage.exportNote': 'Each file of the exported zip and its share',
   'storage.exportNoteSaves':

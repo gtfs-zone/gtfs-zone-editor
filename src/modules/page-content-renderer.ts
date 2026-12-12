@@ -39,7 +39,6 @@ import {
 import { installStopAreasField } from '../utils/stop-areas-field';
 import { installGuideButtons } from 'gtfs-zone-web-common/ui/help-modal';
 import { rowTitleIssueMarker } from './feed-issues';
-import { openStorage } from './storage-modal';
 import { ListBoxSlots } from './list-box-slots';
 import { GTFS_TABLES } from '../types/gtfs';
 import { nextEntityId } from '../utils/inline-entity-creator';
@@ -608,16 +607,6 @@ export class PageContentRenderer {
                 </div>
               </div>`
         }
-
-        <div class="space-y-4">
-          <h2 class="text-lg font-semibold">${escapeHtml(t('storage.title'))}</h2>
-          <div class="card bg-base-100 shadow-lg">
-            <div class="card-body p-4 flex-row items-center justify-between gap-3">
-              <p class="text-sm opacity-70">${escapeHtml(t('storage.intro'))}</p>
-              <button type="button" class="btn btn-sm shrink-0" data-storage-open>${escapeHtml(t('storage.open'))}</button>
-            </div>
-          </div>
-        </div>
 
       </div>
     `;
@@ -1278,9 +1267,6 @@ export class PageContentRenderer {
       });
     });
 
-    container
-      .querySelector('[data-storage-open]')
-      ?.addEventListener('click', () => openStorage());
     this.attachHomeServicesListeners(container);
 
     // Route header timetable button
