@@ -151,7 +151,7 @@ export function validateTranslationRow(
         return t('translations.forbiddenFeedInfo', { field });
       }
     }
-    return null;
+    return translationTypeError(row);
   }
 
   if (recordId !== '' && fieldValue !== '') {
@@ -166,7 +166,20 @@ export function validateTranslationRow(
   if (tableName === 'stop_times' && recordId !== '' && recordSubId === '') {
     return t('translations.stopTimesSubId');
   }
-  return null;
+  return translationTypeError(row);
+}
+
+/** The translation checked against the type of the field it translates. */
+function translationTypeError(row: Record<string, unknown>): string | null {
+  const tableName = str(row.table_name).trim();
+  const field = str(row.field_name).trim();
+  const value = str(row.translation).trim();
+  if (tableName === '' || field === '' || value === '') {
+    return null;
+  }
+  const file = `${tableName}.txt`;
+  const error = validateFieldValue(file, field, fieldSpec(file, field), value);
+  return error ? t('value.fieldError', { field, message: error }) : null;
 }
 
 // ─── Source index ─────────────────────────────────────────────────────────────

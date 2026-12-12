@@ -425,8 +425,8 @@ export async function showTranslationsModal(
     input.focus();
 
     let done = false;
-    // The value last toasted, so a blur after an Enter does not repeat it.
-    let notifiedValue: string | null = null;
+    // The toast of the last rejection, replaced by the next one.
+    let errorToast: number | null = null;
     const commit = async (
       move: 'stay' | 'next' | 'prev',
       fromBlur = false
@@ -438,18 +438,26 @@ export async function showTranslationsModal(
       committing = true;
       const next =
         move === 'stay' ? null : neighbourCell(paneEl, td, move === 'prev');
-      const result = await writeCell(deps, view, key, lang, input.value);
-      committing = false;
+      let result: string | 'unchanged' | null;
+      try {
+        result = await writeCell(deps, view, key, lang, input.value);
+      } catch (error) {
+        // A failed write is shown like a rejection, so the cell stays open.
+        console.error(`[Translations] write failed ${key} ${lang}`, error);
+        result = error instanceof Error ? error.message : String(error);
+      } finally {
+        committing = false;
+      }
       if (result !== null && result !== 'unchanged') {
         done = false;
         pendingFocus = null;
         input.classList.add('input-error');
         input.title = result;
         console.warn(`[Translations] rejected ${key} ${lang}: ${result}`);
-        if (notifiedValue !== input.value) {
-          notifiedValue = input.value;
-          notify.error(result, { duration: 4000 });
+        if (errorToast !== null) {
+          notify.removeNotification(errorToast);
         }
+        errorToast = notify.error(result, { duration: 4000 });
         // Refocusing on blur fights the element that took focus, in a loop.
         if (!fromBlur) {
           input.focus();
@@ -529,8 +537,12 @@ export async function showTranslationsModal(
         'td[data-tr-lang] input'
       );
       if (open) {
-        // The blur commits, then opens pendingFocus.
+        // The blur commits, then opens pendingFocus. A rejected input left
+        // unfocused gets focus first, so the blur fires and says why again.
         pendingFocus = cell;
+        if (document.activeElement !== open) {
+          open.focus();
+        }
         open.blur();
         return;
       }
