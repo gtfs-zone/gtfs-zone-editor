@@ -11,7 +11,7 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 
 import { registerMapTileProtocol } from './map-tile-protocol';
 import { RouteRenderer } from './route-renderer';
-import { DEFAULT_STOPS_FILTER, LayerManager } from './layer-manager';
+import { LayerManager } from './layer-manager';
 import {
   InteractionHandler,
   InteractionCallbacks,
@@ -20,7 +20,7 @@ import { PageStateManager } from './page-state-manager';
 import type { EditorFeed, FeedEditEvent } from '../feed/editor-feed';
 import type { RouteRefsIndex } from '../feed/route-refs';
 import { updateOp } from '../feed/patch-build';
-import { hasValidCoords } from '../utils/stop-coords';
+import { hasValidCoords } from 'gtfs-zone-web-common/gtfs/stop-coords';
 import { CONFIG } from '../config';
 import { agencyRouteFilter, normalizeAgencyId } from '../utils/agency-helpers';
 import {
@@ -290,17 +290,10 @@ export class MapController {
     if (touched.has('stops')) {
       this.layerManager.invalidateCoordResolver();
       this.layerManager.updateStopsData();
-      const station = this.deriveExpandedStation();
-      if (station) {
-        this.layerManager.rebuildPathwaysSource(station);
-      }
-    }
-    if (touched.has('pathways')) {
-      const station = this.deriveExpandedStation();
-      if (station) {
-        this.layerManager.invalidateCoordResolver();
-        this.layerManager.rebuildPathwaysSource(station);
-      }
+      this.layerManager.refreshStationInternals();
+    } else if (touched.has('pathways')) {
+      this.layerManager.invalidateCoordResolver();
+      this.layerManager.refreshStationInternals();
     }
     if (
       ['routes', 'trips', 'shapes', 'stop_times', 'stops'].some((t) =>
@@ -862,21 +855,16 @@ export class MapController {
     }
     this.appliedStopsFilterKey = key;
 
-    if (station_id === null && keepVisible.length === 0) {
+    // With no station expanded every stop is in, children faded in by zoom
+    // and the kept ones exempt.
+    if (station_id === null) {
       this.layerManager?.setStopsFilter(null);
       return;
     }
-    const base: unknown =
-      station_id === null
-        ? DEFAULT_STOPS_FILTER
-        : [
-            'any',
-            ['==', ['get', 'stop_id'], station_id],
-            ['==', ['get', 'station_id'], station_id],
-          ];
     this.layerManager?.setStopsFilter([
       'any',
-      base,
+      ['==', ['get', 'stop_id'], station_id],
+      ['==', ['get', 'station_id'], station_id],
       ['in', ['get', 'stop_id'], ['literal', keepVisible]],
     ] as unknown as import('maplibre-gl').FilterSpecification);
   }
@@ -903,22 +891,15 @@ export class MapController {
     // have to be admitted, so it is recomputed on every call.
     this.applyStopsFilter(newStation, keepVisible);
 
+    this.layerManager?.setExpandedStation(newStation);
+    this.layerManager?.setFocusedPathway(
+      obj.type === 'pathway' ? obj.id : null
+    );
     if (oldStation !== newStation) {
       if (newStation) {
-        this.layerManager?.updatePathwaysLayer(newStation);
-        this.layerManager?.setFocusedPathway(
-          obj.type === 'pathway' ? obj.id : null
-        );
         this.flyToStation(newStation);
-      } else {
-        this.layerManager?.clearPathwaysLayer();
       }
       this.callbacks.onStationExpandChange?.();
-    } else if (newStation) {
-      // Station unchanged but focused object may have changed, update pathway highlight
-      this.layerManager?.setFocusedPathway(
-        obj.type === 'pathway' ? obj.id : null
-      );
     }
   }
 
@@ -945,14 +926,13 @@ export class MapController {
    * The given stops plus every parent_station above them.
    *
    * `getStopIdsForRoute` returns what stop_times references, which in a feed
-   * that models platforms is the children. Those features are not drawn while
-   * their station is collapsed (DEFAULT_STOPS_FILTER keeps only top-level stops
-   * and stations), so marking only them leaves the spotlight invisible: the
-   * station that is drawn never gets the onRoute state, so it is not a
-   * SPECIAL_STOP and gets faded out with everything else.
+   * that models platforms is the children. Those only show zoomed into their
+   * station (the child band of the stop fade), so marking only them leaves the
+   * spotlight invisible zoomed out: the station never gets the onRoute state,
+   * so it is not a SPECIAL_STOP and gets faded out with everything else.
    *
-   * Both ends are kept rather than replacing the child with its station, so an
-   * expanded station's platforms stay lit too.
+   * Both ends are kept rather than replacing the child with its station, so
+   * the platforms stay lit once zoomed in.
    */
   private withAncestors(stop_ids: Set<string>): Set<string> {
     const stops = this.feed?.isOpen ? this.feed.table('stops') : [];
@@ -1764,11 +1744,8 @@ export class MapController {
    */
   private async handlePathwayCreated(pathway_id: string): Promise<void> {
     console.log(`Pathway ${pathway_id} created`);
-    const expandedStation = this.deriveExpandedStation();
-    if (expandedStation) {
-      this.layerManager?.invalidateCoordResolver();
-      this.layerManager?.rebuildPathwaysSource(expandedStation);
-    }
+    this.layerManager?.invalidateCoordResolver();
+    this.layerManager?.refreshStationInternals();
     if (this.pageStateManager) {
       await this.pageStateManager.setPageState({ type: 'pathway', pathway_id });
     }

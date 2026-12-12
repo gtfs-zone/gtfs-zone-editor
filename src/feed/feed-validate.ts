@@ -162,7 +162,10 @@ import {
   totalServiceWindow,
 } from '../utils/calendar-rules';
 import { todayGtfsDate } from '../utils/gtfs-date';
-import { buildStopCoordResolver, hasValidCoords } from '../utils/stop-coords';
+import {
+  buildStopCoordResolver,
+  hasValidCoords,
+} from 'gtfs-zone-web-common/gtfs/stop-coords';
 import { TimeFormatter } from '../utils/time-formatter';
 import {
   translatableTables,

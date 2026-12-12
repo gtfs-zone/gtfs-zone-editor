@@ -273,7 +273,7 @@ export class InteractionHandler {
       return; // Exit early to prevent route clicks
     }
 
-    // Check for pathway features (only present when a station is expanded)
+    // Check for pathway features (drawn zoomed into a station, or expanded)
     // The clickarea is 16px wide and fully covers the drawn lines, so it is
     // the sole hit-test layer for pathways.
     const pathwayFeatures = this.queryFeaturesOnLayers(e.point, [
