@@ -12,7 +12,8 @@
  *   resolves and before `onEdit` listeners run.
  *
  * One feed at a time. `adopt` installs a loaded client (see `feed-loader.ts`)
- * and bumps `feedGeneration`; `release` terminates the worker.
+ * and bumps `feedGeneration`; `release` terminates the worker, and with it
+ * the diff reference store when one is open.
  */
 
 import type {
@@ -117,6 +118,8 @@ export class EditorFeed {
   private feedState: FeedState | null = null;
   private feedPersistence: Persistence | null = null;
   private currentVersions: Versions = NO_VERSIONS;
+  /** True while the worker holds the diff reference store. */
+  private referenceLoaded = false;
 
   /** Row arrays per mirrored table, rebuilt after a change to it. */
   private rowsCache = new Map<string, readonly FeedRow[]>();
@@ -263,6 +266,7 @@ export class EditorFeed {
     this.feedState = null;
     this.feedPersistence = null;
     this.currentVersions = NO_VERSIONS;
+    this.referenceLoaded = false;
     this.files = new Map();
     this.dropCaches();
     console.log('[EditorFeed] released');
@@ -537,6 +541,48 @@ export class EditorFeed {
   /** A non-table entry parsed as CSV, its first `limit` rows, or null. */
   fileTable(name: string, limit: number): Promise<FileTable | null> {
     return this.requireClient().call('fileTable', name, limit);
+  }
+
+  // ===== Diff reference =====
+
+  /** True while the diff reference store is loaded in the worker. */
+  get referenceOpen(): boolean {
+    return this.referenceLoaded;
+  }
+
+  /**
+   * Load the feed's reference file as a read-only store in the worker (see
+   * `openReference`). Returns its row counts per table. Throws in session
+   * mode and on a full disk, which also shows the storage-full error.
+   */
+  async openReference(): Promise<Record<string, number>> {
+    const client = this.requireClient();
+    const counts = await client.call('openReference').catch((err: unknown) => {
+      reportIfQuota(err);
+      throw err;
+    });
+    if (this.client === client) {
+      this.referenceLoaded = true;
+      console.log('[EditorFeed] reference open');
+    }
+    return counts;
+  }
+
+  /**
+   * Drop the reference store. Does nothing when none is open, or when no
+   * feed is (releasing the feed dropped it).
+   */
+  async closeReference(): Promise<void> {
+    const client = this.client;
+    if (!client) {
+      console.log('[EditorFeed] no feed open; no reference to close');
+      return;
+    }
+    await client.call('closeReference');
+    if (this.client === client) {
+      this.referenceLoaded = false;
+      console.log('[EditorFeed] reference closed');
+    }
   }
 
   history(): Promise<(FeedPatchRecord & { applied: boolean })[]> {

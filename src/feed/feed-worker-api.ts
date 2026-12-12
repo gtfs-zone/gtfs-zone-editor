@@ -13,6 +13,9 @@
  *   folds the log into a new base when `open` says it is due.
  *
  * Making a feed active deletes every other unedited stored feed.
+ *
+ * Diff mode: `openReference()` loads the reference file as a second,
+ * read-only store and `closeReference()` drops it.
  */
 
 import type {
@@ -36,6 +39,7 @@ import { FeedValidator, type ValidateStep } from './feed-validate';
 import { DeepValidator, type DeepStep } from './feed-validate-deep';
 import { FeedExporter, type ExportStep } from './feed-export';
 import { normalizeNetworks } from './feed-networks';
+import { FeedReference } from './feed-reference';
 import { MapTiles, type MapRoutesBuilt, type MapTileLayer } from './map-tiles';
 import {
   FeedDb,
@@ -588,7 +592,11 @@ function renameOf(
   return dir === 'forward' ? { ...r } : { ...r, from: r.to, to: r.from };
 }
 
-export function feedWorkerApi(ctx: StoreContext) {
+/** `reference` holds the diff reference; tests pass their own to inspect it. */
+export function feedWorkerApi(
+  ctx: StoreContext,
+  reference = new FeedReference()
+) {
   const opfs = hasOpfs();
   const db = new FeedDb();
   /** The log of the feed this worker holds, once bound. */
@@ -984,6 +992,33 @@ export function feedWorkerApi(ctx: StoreContext) {
       console.log(`[FeedWorker] recovered all ${applied} patch(es)`);
       return { applied, total };
     },
+
+    /**
+     * Load the feed's reference file as a read-only store, for diff mode.
+     * Returns its row counts per table. Throws in session mode (no reference
+     * file) and on a full disk (`QUOTA_MESSAGE`), with nothing loaded. Does
+     * nothing when the reference is already open.
+     */
+    openReference: async (): Promise<Record<string, number>> => {
+      const s = requireState();
+      if (!s.referenceName) {
+        throw new Error(
+          '[FeedWorker] no reference file: this session saves nothing, so there is no import to compare with'
+        );
+      }
+      try {
+        return (await reference.open(s.referenceName)).counts();
+      } catch (err) {
+        console.error(
+          `[FeedWorker] could not open the reference ${s.referenceName}`,
+          err
+        );
+        throw quotaAware(err);
+      }
+    },
+
+    /** Drop the reference store. Does nothing when none is open. */
+    closeReference: (): void => reference.close(),
 
     state: (): FeedState => ({ ...requireState() }),
     versions,
