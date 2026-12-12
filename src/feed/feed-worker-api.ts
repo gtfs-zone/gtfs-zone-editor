@@ -135,7 +135,7 @@ function stopTimesWhere(s: ReferenceStore, conds: Cond[]): Row[] {
 }
 
 /** Rows of `table` matching `conds`, in table order. */
-function where(s: ReferenceStore, table: string, conds: Cond[]): Row[] {
+export function where(s: ReferenceStore, table: string, conds: Cond[]): Row[] {
   if (!s.hasTable(table)) {
     return [];
   }

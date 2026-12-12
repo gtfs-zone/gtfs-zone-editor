@@ -1,7 +1,9 @@
 /**
  * Reference store: `openReference()` loads the reference file as a
  * read-only store holding the rows as imported, `closeReference()` drops it,
- * and a failed load (full disk, session mode) leaves none.
+ * a failed load (full disk, session mode) leaves none, and on an unedited
+ * feed key lookups and `where` read the same rows from it as from the live
+ * store.
  * The feed database runs on fake-indexeddb, a fresh one per test. Node has no
  * OPFS, so base files are bytes in memory, written and read by the real
  * base file format.
@@ -20,6 +22,7 @@ import {
   FeedReference,
   type ReferenceStore,
 } from '../src/feed/feed-reference';
+import type { Cond } from '../src/feed/feed-worker-api';
 import { QUOTA_MESSAGE } from '../src/feed/quota';
 import { importZip, zipCsvs } from './feed-io';
 
@@ -75,7 +78,8 @@ vi.mock('gtfs-zone-web-common/gtfs/store/opfs-base', async () => {
   };
 });
 
-const { feedWorkerApi } = await import('../src/feed/feed-worker-api');
+const { feedWorkerApi, where } = await import('../src/feed/feed-worker-api');
+const { keyOf, rowByKey } = await import('../src/feed/patch-apply');
 
 const FEED = zipCsvs({
   agency:
@@ -224,5 +228,37 @@ describe('reference store', () => {
     const { api, reference } = await imported();
     await expect(api.openReference()).rejects.toThrow(/no reference file/);
     expect(reference.isOpen).toBe(false);
+  });
+
+  it('reads the same rows as the live store on an unedited feed', async () => {
+    const { api, ctx, reference } = await imported();
+    await api.openReference();
+    const ref = reference.store();
+    const live = ctx.store();
+    expect(ref.tableNames().sort()).toEqual(live.tableNames().sort());
+    for (const table of ref.tableNames()) {
+      const rows = allRows(ref, table);
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) {
+        const key = keyOf(table, row);
+        const hit = rowByKey(ref, table, key);
+        expect(hit).toEqual(row);
+        expect(hit).toEqual(rowByKey(live, table, key));
+      }
+    }
+    const queries: [string, Cond[]][] = [
+      ['stops', [{ col: 'stop_id', eq: 'S2' }]],
+      ['stops', [{ col: 'stop_name', in: ['One', 'Two'] }]],
+      ['trips', [{ col: 'route_id', eq: 'R1' }]],
+      ['stop_times', [{ col: 'trip_id', eq: 'T1' }]],
+      ['stop_times', [{ col: 'stop_id', in: ['S2'] }]],
+      ['shapes', [{ col: 'shape_id', eq: 'SH1' }]],
+      ['calendar', [{ col: 'start_date', gt: '20251231' }]],
+    ];
+    for (const [table, conds] of queries) {
+      const got = where(ref, table, conds);
+      expect(got.length).toBeGreaterThan(0);
+      expect(got).toEqual(where(live, table, conds));
+    }
   });
 });
