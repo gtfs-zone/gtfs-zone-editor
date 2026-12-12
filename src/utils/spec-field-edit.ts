@@ -210,6 +210,24 @@ export function fieldInputError(
   return validateFieldValue(tableName, field, spec, coerced.value);
 }
 
+/**
+ * The message a raw file table edit to `file.field` is rejected with, or null.
+ *
+ * Only the edited column is checked, so a bad value elsewhere in the row does
+ * not block it. Columns the spec does not define have no rules and pass.
+ */
+export function rawCellError(
+  file: string,
+  field: string,
+  raw: string
+): string | null {
+  if (!GTFS_FIELD_SPECS[file]?.[field]) {
+    return null;
+  }
+  const error = fieldInputError(file, field, raw);
+  return error ? t('value.fieldError', { field, message: error }) : null;
+}
+
 /** Plain-text display for a value, before escaping. */
 export function formatSpecValue(
   spec: GTFSFieldSpec,
