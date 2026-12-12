@@ -3,7 +3,7 @@
  * only the codes in FEED_LEVEL_CODES, which have no row, are raised without
  * one. The sweep runs over a feed that breaks a rule in every file. A file-level
  * kind (`oneRow`) lists in one Check row, each file an instance.
- * docs/architecture.md#check-issues
+ * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#check-issues
  */
 
 import { strToU8, zipSync } from 'fflate';
