@@ -302,6 +302,8 @@ export class GTFSEditor {
         renderNavbarActions(navbarActions, NAVBAR_ACTIONS);
       }
       renderDockIcons(DOCK_ICONS);
+      // The theme is set before the map, whose Auto basemap follows it.
+      this.themeController.initialize();
       document.getElementById('auto-zoom-mount')!.innerHTML =
         renderAutoZoomControl();
 
@@ -508,8 +510,6 @@ export class GTFSEditor {
         .getElementById('help-btn')
         ?.addEventListener('click', () => void showHelpModal());
 
-      // Initialize theme controller
-      this.themeController.initialize();
       this.themeController.onThemeChange(() =>
         this.mapController.refreshAccentColor()
       );
