@@ -7,9 +7,9 @@ export const calendar = {
   'svc.dateRange': 'Date Range',
   'svc.exceptions': 'Service Exceptions',
   'svc.renameNeedsRow':
-    'Only a service with a calendar.txt row can be renamed. Toggle a weekday to create one.',
+    'Only a service with a `calendar.txt` row can be renamed. Toggle a weekday to create one.',
   'svc.noCalendarRow':
-    'This service has no calendar.txt row, so it has no date range. Its dates come from the exceptions below. Toggle a weekday to create one.',
+    'This service has no `calendar.txt` row, so it has no date range. Its dates come from the exceptions below. Toggle a weekday to create one.',
   'svc.exceptionsUnavailable':
     'Exceptions cannot be edited until the edit history is ready.',
   'svc.added': 'Added service',
@@ -45,7 +45,7 @@ export const calendar = {
   'cal.timeline': 'Timeline',
   'newSvc.title': 'New service',
   'newSvc.idHasExceptions':
-    'calendar_dates already has exceptions for service "{id}"',
+    '`calendar_dates` already has exceptions for service "{id}"',
   'newSvc.needsDates': 'A service needs both a start and an end date.',
   'newSvc.endBeforeStart': 'The end date is before the start date.',
   'newSvc.created': 'Created service {id}',

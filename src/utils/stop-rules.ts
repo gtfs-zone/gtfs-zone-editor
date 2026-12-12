@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2020-2021 Google LLC
+// SPDX-FileCopyrightText: 2021 MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+// Ported to TypeScript from the MobilityData GTFS validator, with changes.
+
 /**
  * The rules stops.txt puts on a location's place in its station: which
  * location types need or forbid a parent_station, which type that parent must
@@ -146,4 +151,209 @@ export function missingLevelProblem(
     field: 'level_id',
     message: t('stopRule.missingLevel'),
   };
+}
+
+// Ported from StopNameValidator, LocationTypeSingleEntityValidator,
+// ParentStationValidator, ParentStationDistanceValidator and
+// StopZoneIdValidator.
+
+const EARTH_RADIUS_M = 6_371_010;
+const RAD = Math.PI / 180;
+
+/** Great-circle metres between two points (haversine). */
+export function greatCircleM(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const a =
+    Math.sin(((lat2 - lat1) * RAD) / 2) ** 2 +
+    Math.cos(lat1 * RAD) *
+      Math.cos(lat2 * RAD) *
+      Math.sin(((lon2 - lon1) * RAD) / 2) ** 2;
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+/** A row's own stop_lat / stop_lon, or null when either is not a coordinate. */
+export function ownLatLon(row: StopRow): [number, number] | null {
+  const latText = cell(row, 'stop_lat');
+  const lonText = cell(row, 'stop_lon');
+  if (latText === '' || lonText === '') {
+    return null;
+  }
+  const lat = Number(latText);
+  const lon = Number(lonText);
+  if (
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lon) ||
+    Math.abs(lat) > 90 ||
+    Math.abs(lon) > 180
+  ) {
+    return null;
+  }
+  return [lat, lon];
+}
+
+/** Coordinates within 1 degree of (0, 0) or 1 degree of a pole. */
+function nearOriginOrPole([lat, lon]: [number, number]): boolean {
+  return (Math.abs(lat) <= 1 && Math.abs(lon) <= 1) || Math.abs(lat) >= 89;
+}
+
+/** A child stop further than this from its station is far (info). */
+export const CHILD_FAR_M = 1_000;
+/** A child stop further than this from its station is too far (warning). */
+export const CHILD_TOO_FAR_M = 10_000;
+
+/**
+ * Warnings on one location: a stop_desc that repeats stop_name, and a stop
+ * more than `CHILD_TOO_FAR_M` from its parent station.
+ *
+ * @param row - The stops.txt row
+ * @param parent - The row its parent_station names, if that row exists
+ */
+export function stopWarnings(
+  row: StopRow,
+  parent: StopRow | undefined
+): RuleProblem[] {
+  const out: RuleProblem[] = [];
+  const name = cell(row, 'stop_name');
+  const desc = cell(row, 'stop_desc');
+  if (name !== '' && desc !== '' && name.toLowerCase() === desc.toLowerCase()) {
+    out.push({
+      code: 'same_name_and_description_for_stop',
+      field: 'stop_desc',
+      message: t('stopRule.sameNameAndDescription', { desc }),
+    });
+  }
+  const distance = parentDistanceM(row, parent);
+  if (distance !== null && distance > CHILD_TOO_FAR_M) {
+    out.push({
+      code: 'child_stop_too_far_from_parent_station',
+      field: 'parent_station',
+      message: t('stopRule.childTooFar', {
+        distance: Math.round(distance),
+        parent: cell(row, 'parent_station'),
+        limit: CHILD_TOO_FAR_M,
+      }),
+    });
+  }
+  return out;
+}
+
+/**
+ * Metres from a stop (location_type 0) to its parent station, or null when
+ * either has no usable coordinates or sits near (0, 0) or a pole.
+ */
+function parentDistanceM(
+  row: StopRow,
+  parent: StopRow | undefined
+): number | null {
+  if (
+    !parent ||
+    locationTypeOf(row) !== '0' ||
+    locationTypeOf(parent) !== '1'
+  ) {
+    return null;
+  }
+  const own = ownLatLon(row);
+  const station = ownLatLon(parent);
+  if (!own || !station || nearOriginOrPole(own) || nearOriginOrPole(station)) {
+    return null;
+  }
+  return greatCircleM(own[0], own[1], station[0], station[1]);
+}
+
+/**
+ * Infos on one location: a platform (platform_code set) with no parent
+ * station, a stop_timezone its parent does not carry, a stop between
+ * `CHILD_FAR_M` and `CHILD_TOO_FAR_M` from its station, and a stop with no
+ * zone_id that a zone-fared route serves.
+ *
+ * @param row - The stops.txt row
+ * @param parent - The row its parent_station names, if that row exists
+ * @param zoneFaredStops - stop_ids served by a route `zoneFaredRoutes` lists
+ */
+export function stopInfos(
+  row: StopRow,
+  parent: StopRow | undefined,
+  zoneFaredStops: ReadonlySet<string>
+): RuleProblem[] {
+  const out: RuleProblem[] = [];
+  const type = locationTypeOf(row);
+  const parentId = cell(row, 'parent_station');
+  const platformCode = cell(row, 'platform_code');
+  if (type === '0' && parentId === '' && platformCode !== '') {
+    out.push({
+      code: 'platform_without_parent_station',
+      field: 'parent_station',
+      message: t('stopRule.platformWithoutParent', { code: platformCode }),
+    });
+  }
+  const timezone = cell(row, 'stop_timezone');
+  if (
+    type !== '1' &&
+    parent &&
+    timezone !== '' &&
+    cell(parent, 'stop_timezone') === ''
+  ) {
+    out.push({
+      code: 'parent_station_missing_timezone',
+      field: 'stop_timezone',
+      message: t('stopRule.parentMissingTimezone', {
+        timezone,
+        parent: parentId,
+      }),
+    });
+  }
+  const distance = parentDistanceM(row, parent);
+  if (
+    distance !== null &&
+    distance > CHILD_FAR_M &&
+    distance <= CHILD_TOO_FAR_M
+  ) {
+    out.push({
+      code: 'child_stop_far_from_parent_station',
+      field: 'parent_station',
+      message: t('stopRule.childFar', {
+        distance: Math.round(distance),
+        parent: parentId,
+        limit: CHILD_FAR_M,
+      }),
+    });
+  }
+  if (
+    type === '0' &&
+    cell(row, 'zone_id') === '' &&
+    zoneFaredStops.has(cell(row, 'stop_id'))
+  ) {
+    out.push({
+      code: 'stop_without_zone_id',
+      field: 'zone_id',
+      message: t('stopRule.withoutZone'),
+    });
+  }
+  return out;
+}
+
+/**
+ * Routes fare_rules.txt prices by zone: a route_id on a row that also sets
+ * origin_id, destination_id or contains_id.
+ *
+ * @param fareRules - fare_rules.txt rows
+ */
+export function zoneFaredRoutes(fareRules: StopRow[]): Set<string> {
+  const out = new Set<string>();
+  for (const rule of fareRules) {
+    const route = cell(rule, 'route_id');
+    if (
+      route !== '' &&
+      (cell(rule, 'origin_id') !== '' ||
+        cell(rule, 'destination_id') !== '' ||
+        cell(rule, 'contains_id') !== '')
+    ) {
+      out.add(route);
+    }
+  }
+  return out;
 }

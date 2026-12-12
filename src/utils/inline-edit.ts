@@ -445,7 +445,7 @@ export interface InlineMenuOption {
 }
 
 export interface InlineMenuOptions {
-  /** Modal title, used when the option count opens the picker modal. */
+  /** Modal title as HTML, used when the option count opens the picker modal. */
   title: string;
   options: InlineMenuOption[];
   currentValue: string;

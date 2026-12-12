@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: MobilityData IO and gtfs-validator contributors
+// SPDX-License-Identifier: Apache-2.0
+// The transfer_count, fare media and timeframe overlap rules are ported to
+// TypeScript from the MobilityData GTFS validator, with changes.
+
 import { t } from '../i18n/messages';
 import type { RuleProblem } from './issue-codes';
 
@@ -108,6 +113,107 @@ export function fareTransferRuleProblem(
     };
   }
   return null;
+}
+
+/**
+ * transfer_count is required when from_leg_group_id equals to_leg_group_id,
+ * forbidden otherwise, and must be -1 or at least 1. Ported from the
+ * validator's FareTransferRuleTransferCountValidator. A non-integer value is
+ * left to the field checks.
+ */
+export function fareTransferCountProblem(
+  row: Record<string, unknown>
+): RuleProblem | null {
+  const from = cell(row, 'from_leg_group_id');
+  const to = cell(row, 'to_leg_group_id');
+  const count = cell(row, 'transfer_count');
+  const field = 'transfer_count';
+  if (from !== '' && from === to) {
+    if (count === '') {
+      return {
+        code: 'fare_transfer_rule_without_transfer_count',
+        field,
+        message: t('fareRule.transferCountRequired'),
+      };
+    }
+    const value = Number(count);
+    if (Number.isInteger(value) && (value < -1 || value === 0)) {
+      return {
+        code: 'fare_transfer_rule_invalid_transfer_count',
+        field,
+        message: t('fareRule.transferCountInvalid', { value: count }),
+      };
+    }
+    return null;
+  }
+  if (count !== '') {
+    return {
+      code: 'fare_transfer_rule_with_forbidden_transfer_count',
+      field,
+      message: t('fareRule.transferCountForbidden'),
+    };
+  }
+  return null;
+}
+
+/**
+ * fare_media rows with the same fare_media_name and fare_media_type as an
+ * earlier row, each paired with the index of that first row. Ported from the
+ * validator's DuplicateFareMediaValidator.
+ */
+export function duplicateFareMedia(
+  rows: Record<string, unknown>[]
+): { index: number; first: number }[] {
+  const firstByKey = new Map<string, number>();
+  const out: { index: number; first: number }[] = [];
+  rows.forEach((row, index) => {
+    const key = `${cell(row, 'fare_media_name')}\u0000${cell(row, 'fare_media_type')}`;
+    const first = firstByKey.get(key);
+    if (first === undefined) {
+      firstByKey.set(key, index);
+    } else {
+      out.push({ index, first });
+    }
+  });
+  return out;
+}
+
+/**
+ * timeframes rows whose interval starts before the end of the previous one
+ * with the same timeframe_group_id and service_id, each paired with the index
+ * of that previous row. Empty times count as 00:00:00, as in the validator's
+ * TimeframeOverlapValidator; rows with an unreadable time are skipped.
+ */
+export function timeframeOverlaps(
+  rows: Record<string, unknown>[]
+): { index: number; previous: number }[] {
+  const groups = new Map<
+    string,
+    { index: number; start: number; end: number }[]
+  >();
+  rows.forEach((row, index) => {
+    const start = cell(row, 'start_time');
+    const end = cell(row, 'end_time');
+    const startSecs = start === '' ? 0 : localTimeSeconds(start);
+    const endSecs = end === '' ? 0 : localTimeSeconds(end);
+    if (startSecs === null || endSecs === null) {
+      return;
+    }
+    const key = `${cell(row, 'timeframe_group_id')}\u0000${cell(row, 'service_id')}`;
+    const group = groups.get(key) ?? [];
+    group.push({ index, start: startSecs, end: endSecs });
+    groups.set(key, group);
+  });
+  const out: { index: number; previous: number }[] = [];
+  for (const group of groups.values()) {
+    group.sort((a, b) => a.start - b.start || a.end - b.end);
+    for (let i = 1; i < group.length; i++) {
+      if (group[i].start < group[i - 1].end) {
+        out.push({ index: group[i].index, previous: group[i - 1].index });
+      }
+    }
+  }
+  return out;
 }
 
 export function validateFareTransferRuleRow(

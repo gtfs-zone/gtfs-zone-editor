@@ -41,7 +41,7 @@ Invariants (details in [docs/architecture.md](docs/architecture.md)):
 
 - [Every user edit goes through the patch system](docs/architecture.md#patch-system).
 - [Mirror rows are frozen](docs/architecture.md#frozen-rows); copy before mutating.
-- [Networks are canonical as `networks` + `route_networks`](docs/architecture.md#networks); never write `routes.network_id` outside export.
+- [Networks are canonical as `networks` + `route_networks`](docs/architecture.md#networks); never write `routes.network_id` outside export (Check's network-conflict fix only clears it).
 - [Spec additions go in an overlay](docs/architecture.md#spec-overlays), never in web-common's `gtfs/spec/files/*.ts`.
 - [Extension fields are derived from row data](docs/architecture.md#extension-fields), never hardcoded or added to the Zod schemas.
 - [No IndexedDB request is awaited without a timeout](docs/architecture.md#indexeddb-requests), and no connection blocks another tab's upgrade.
@@ -55,7 +55,7 @@ Invariants (details in [docs/architecture.md](docs/architecture.md)):
 - **TypeScript**: strict mode, with `noUnusedLocals` and `noUnusedParameters`. Remove unused code rather than suppressing.
 - **CSS**: Tailwind CSS v4 + DaisyUI v5, configured in `src/styles/main.css` (no `tailwind.config.js`). The `@source` pointing into `node_modules/gtfs-zone-web-common/src` is what styles the shared modules. Write styles with Tailwind utility classes.
 - **UI**: conventions live in gtfs-zone-web-common's `AGENTS.md`.
-- **Copy**: UI strings live in `src/i18n/en/*.ts` (the source of the keys) and the matching `src/i18n/fr/*.ts` and `src/i18n/de/*.ts`, read through `t()` from `src/i18n/messages.ts`. A new string goes in all three. GTFS field names, file names and enum values stay literal inside messages.
+- **Copy**: UI strings live in `src/i18n/en/*.ts` (the source of the keys) and the matching `src/i18n/fr/*.ts` and `src/i18n/de/*.ts`, read through `t()` from `src/i18n/messages.ts`. A new string goes in all three. GTFS field names, file names and enum values stay literal inside messages; file and column names go in backticks (`` `stops.txt` ``, `` `{field}` ``), held by `tests/catalog-gtfs-names.test.ts`.
 
 <!-- shared:start -->
 ## Shared conventions

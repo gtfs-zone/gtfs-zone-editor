@@ -7,11 +7,8 @@ export const pages: Translation<typeof en> = {
     'Dieser Feed ist schreibgeschützt geöffnet und kann daher nicht korrigiert werden',
   'page.loadFailed':
     'Der Inhalt konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
-  'page.cleanFeed':
-    'Alles in Ordnung? Exportieren und veröffentlichen Sie Ihren Feed.',
-  'page.publishingGuide': 'Anleitung zur Veröffentlichung',
-  'page.noFeedStart': 'feed_info hat kein feed_start_date',
-  'page.noFeedEnd': 'feed_info hat kein feed_end_date',
+  'page.noFeedStart': '`feed_info` hat kein `feed_start_date`',
+  'page.noFeedEnd': '`feed_info` hat kein `feed_end_date`',
   'page.agencies': 'Verkehrsunternehmen',
   'page.newAgency': '+ Neues Verkehrsunternehmen',
   'page.noAgencies': 'Keine Verkehrsunternehmen in den GTFS-Daten gefunden.',
@@ -19,9 +16,8 @@ export const pages: Translation<typeof en> = {
   'page.services': 'Services',
   'page.newService': '+ Neuer Service',
   'page.servicesActiveToday': '{count} heute in Betrieb',
-  'page.filterServices': 'Nach service_id filtern',
-  'page.noServiceMatch': 'Keine service_id enthält „{filter}“.',
-  'page.issuesChecking': 'Feed wird auf Probleme geprüft...',
+  'page.filterServices': 'Nach `service_id` filtern',
+  'page.noServiceMatch': 'Keine `service_id` enthält „{filter}“.',
   'page.noFeedOpen': 'Kein Feed geöffnet.',
   'page.noServices': 'Keine Services in den GTFS-Daten gefunden.',
   'page.feedInfo': 'Feed-Informationen',
@@ -41,7 +37,7 @@ export const pages: Translation<typeof en> = {
   'page.createNetwork': '+ Neues Netz anlegen...',
   'page.newNetwork': 'Neues Netz',
   'page.networkNote':
-    'Wenn Sie ein Netz benennen, exportiert der Feed networks.txt und route_networks.txt statt einer Spalte network_id in routes.txt.',
+    'Wenn Sie ein Netz benennen, exportiert der Feed `networks.txt` und `route_networks.txt` statt einer Spalte `network_id` in `routes.txt`.',
   'page.newAgencyTitle': 'Neues Verkehrsunternehmen',
   'page.newRouteTitle': 'Neue Linie',
   'page.serviceAtBound': 'Dieser Service erreicht diese Grenze bereits',
@@ -51,14 +47,14 @@ export const pages: Translation<typeof en> = {
   'page.routeHasTrips': 'Linie hat Fahrten',
   'page.routeHasTripsBody': 'Diese Linie hat {trips} und {stopTimes}.',
   'page.routeCascade':
-    'Beim Löschen dieser Linie werden auch alle ihre Fahrten und stop_times gelöscht (per Rückgängig umkehrbar). Oder brechen Sie ab, um sie zu behalten.',
+    'Beim Löschen dieser Linie werden auch alle ihre Fahrten und `stop_times` gelöscht (per Rückgängig umkehrbar). Oder brechen Sie ab, um sie zu behalten.',
   'page.deleteServiceTitle': 'Service löschen?',
   'page.deleteServiceEmpty':
     'Dieser Service hat keine Fahrten und keine Kalenderdaten. Möchten Sie ihn wirklich löschen?',
   'page.serviceHasDependents': 'Service hat abhängige Daten',
   'page.serviceHasBody': 'Dieser Service hat {parts}.',
   'page.serviceCascade':
-    'Beim Löschen dieses Service werden auch alle seine Fahrten, stop_times und calendar_dates gelöscht (per Rückgängig umkehrbar). Oder brechen Sie ab, um ihn zu behalten.',
+    'Beim Löschen dieses Service werden auch alle seine Fahrten, `stop_times` und `calendar_dates` gelöscht (per Rückgängig umkehrbar). Oder brechen Sie ab, um ihn zu behalten.',
   'page.deleteAgencyTitle': 'Verkehrsunternehmen löschen?',
   'page.deleteAgencyEmpty':
     'Dieses Verkehrsunternehmen hat keine Linien. Möchten Sie es wirklich löschen?',
@@ -66,14 +62,14 @@ export const pages: Translation<typeof en> = {
   'page.agencyHasBody':
     'Dieses Verkehrsunternehmen hat {routes}, {trips} und {stopTimes}.',
   'page.agencyCascade':
-    'Beim Löschen dieses Verkehrsunternehmens werden auch alle seine Linien, Fahrten und stop_times gelöscht (per Rückgängig umkehrbar). Oder brechen Sie ab, um es zu behalten.',
+    'Beim Löschen dieses Verkehrsunternehmens werden auch alle seine Linien, Fahrten und `stop_times` gelöscht (per Rückgängig umkehrbar). Oder brechen Sie ab, um es zu behalten.',
   'page.stopHasVisits': 'Haltestelle hat geplante Halte',
   'page.stopReferenced':
     'Auf diese Haltestelle verweisen {stopTimes} in {trips}:',
   'page.stopCascade':
-    'Sie können die Haltestelle samt all ihren stop_times löschen (per Rückgängig umkehrbar) oder abbrechen.',
+    'Sie können die Haltestelle samt all ihren `stop_times` löschen (per Rückgängig umkehrbar) oder abbrechen.',
   'page.zoneHasPickups': 'Zone hat geplante Abholungen',
   'page.zoneReferenced': 'Auf diese Zone verweisen {stopTimes} in {trips}:',
   'page.zoneCascade':
-    'Sie können die Zone samt all ihren stop_times löschen (per Rückgängig umkehrbar) oder abbrechen.',
+    'Sie können die Zone samt all ihren `stop_times` löschen (per Rückgängig umkehrbar) oder abbrechen.',
 };

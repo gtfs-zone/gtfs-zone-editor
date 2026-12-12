@@ -10,9 +10,9 @@ export const calendar: Translation<typeof en> = {
   'svc.dateRange': 'Zeitraum',
   'svc.exceptions': 'Service-Ausnahmen',
   'svc.renameNeedsRow':
-    'Nur ein Service mit einer Zeile in calendar.txt kann umbenannt werden. Aktivieren Sie einen Wochentag, um eine anzulegen.',
+    'Nur ein Service mit einer Zeile in `calendar.txt` kann umbenannt werden. Aktivieren Sie einen Wochentag, um eine anzulegen.',
   'svc.noCalendarRow':
-    'Dieser Service hat keine Zeile in calendar.txt und damit keinen Zeitraum. Seine Daten stammen aus den Ausnahmen unten. Aktivieren Sie einen Wochentag, um eine anzulegen.',
+    'Dieser Service hat keine Zeile in `calendar.txt` und damit keinen Zeitraum. Seine Daten stammen aus den Ausnahmen unten. Aktivieren Sie einen Wochentag, um eine anzulegen.',
   'svc.exceptionsUnavailable':
     'Ausnahmen können erst bearbeitet werden, wenn der Änderungsverlauf bereit ist.',
   'svc.added': 'Service hinzugefügt',
@@ -49,7 +49,7 @@ export const calendar: Translation<typeof en> = {
   'cal.timeline': 'Zeitleiste',
   'newSvc.title': 'Neuer Service',
   'newSvc.idHasExceptions':
-    'calendar_dates enthält bereits Ausnahmen für den Service „{id}“',
+    '`calendar_dates` enthält bereits Ausnahmen für den Service „{id}“',
   'newSvc.needsDates': 'Ein Service braucht ein Start- und ein Enddatum.',
   'newSvc.endBeforeStart': 'Das Enddatum liegt vor dem Startdatum.',
   'newSvc.created': 'Service {id} angelegt',

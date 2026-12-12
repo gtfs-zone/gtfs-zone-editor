@@ -22,7 +22,7 @@ import {
 import { resolveThemeColor } from 'gtfs-zone-web-common/util/theme-color';
 import { GTFS_TABLES } from '../types/gtfs';
 import { fieldLabel, gtfsField } from 'gtfs-zone-web-common/gtfs/field';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 /** The marker shown while the New stop modal is open. */
 const PENDING_STOP_SOURCE = 'pending-stop';
@@ -446,7 +446,7 @@ export class InteractionHandler {
     if (locationType === 1) {
       showModal({
         title: t('map.invalidStop'),
-        body: `<p>${t('map.stationNotEndpoint')}</p>`,
+        body: `<p>${tHtml('map.stationNotEndpoint')}</p>`,
         enterAction: 0,
         escapeAction: 0,
         actions: [{ label: t('map.ok'), onClick: () => {} }],

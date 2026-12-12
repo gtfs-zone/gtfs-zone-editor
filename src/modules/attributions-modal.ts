@@ -4,7 +4,6 @@
  */
 
 import { showModal } from 'gtfs-zone-web-common/ui/modal-utils';
-import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import {
   renderEditableTable,
   installEditableTableHandlers,
@@ -15,13 +14,13 @@ import {
 import { emptyState } from './fares-modal';
 import { specStoreName } from '../utils/spec-field-edit';
 import { GTFS_TABLES } from '../types/gtfs';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 export type AttributionsModalDeps = EditableTableDeps;
 
 const INSTANCE_ID = 'attributions-table';
 
-const NOTE = t('attributions.note');
+const NOTE = tHtml('attributions.note');
 
 /**
  * An attribution names at most one of an agency, a route or a trip; naming none
@@ -57,7 +56,10 @@ export async function showAttributionsModal(
     tableName: GTFS_TABLES.ATTRIBUTIONS,
     rows: [],
     deps,
-    emptyMessage: emptyState(GTFS_TABLES.ATTRIBUTIONS, t('attributions.hint')),
+    emptyMessage: emptyState(
+      GTFS_TABLES.ATTRIBUTIONS,
+      tHtml('attributions.hint')
+    ),
     columnOverrides: {
       organization_name: { widthClass: 'min-w-48' },
     },
@@ -94,7 +96,7 @@ export async function showAttributionsModal(
   await showModal({
     title: t('attributions.title'),
     body: `
-      <p class="text-sm opacity-70 mb-3">${escapeHtml(NOTE)}
+      <p class="text-sm opacity-70 mb-3">${NOTE}
         <a href="https://gtfs.org/documentation/schedule/reference/#attributionstxt"
            target="_blank" rel="noopener noreferrer" class="link">${t('fares.reference')}</a>.</p>
       <div id="attributions-panel"></div>`,

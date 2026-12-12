@@ -40,6 +40,7 @@ import {
   feedIssueListRow,
   feedIssuesNeedRefresh,
   getFeedIssueGroups,
+  holdFeedIssuePassUntil,
   refreshFeedIssuesIfStale,
 } from './feed-issues';
 import { openCheck } from './check-modal';
@@ -60,7 +61,7 @@ import {
   overlayFileNames,
 } from '../utils/spec-origin';
 import { googleExtension } from 'gtfs-zone-web-common/gtfs/spec/extensions/google';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
 import { fileNameLink } from 'gtfs-zone-web-common/gtfs/field';
 
@@ -306,18 +307,38 @@ export class UIController {
    * The route build walks every shape point and every trip, so awaiting it
    * inline keeps the progress bar up long after the feed is usable. The page's
    * map focus is re-applied after it because updateMap clears it.
+   *
+   * The feed's first Check pass waits until the map is built and has drawn
+   * (`idle`): both read from the one feed worker and share the main thread,
+   * and the map is what the user is waiting to see.
    */
   private scheduleMapUpdate(): void {
     // A pending update belongs to the feed that scheduled it. Drop it rather
     // than let it wake up after the next feed has taken its place.
     this.cancelPendingMapUpdate?.();
+    let mapDrawn!: () => void;
+    holdFeedIssuePassUntil(
+      new Promise<void>((resolve) => {
+        mapDrawn = resolve;
+      })
+    );
     this.cancelPendingMapUpdate = runWhenIdle(() => {
       this.cancelPendingMapUpdate = null;
-      console.time('[GTFS] updateMap');
+      performance.mark('gtfs:updateMap:start');
       this.mapController!.updateMap()
-        .then(() => {
+        .then(async () => {
           this.browseNavigation?.refocusMap();
-          console.timeEnd('[GTFS] updateMap');
+          const m = performance.measure(
+            'gtfs:updateMap',
+            'gtfs:updateMap:start'
+          );
+          console.log(`[GTFS] updateMap: ${Math.round(m.duration)}ms`);
+          await this.mapController!.whenIdle();
+          const idle = performance.measure(
+            'gtfs:mapIdle',
+            'gtfs:updateMap:start'
+          );
+          console.log(`[GTFS] map idle: ${Math.round(idle.duration)}ms`);
         })
         .catch((error: unknown) =>
           notify.error(
@@ -325,7 +346,8 @@ export class UIController {
               message: error instanceof Error ? error.message : String(error),
             })
           )
-        );
+        )
+        .finally(() => mapDrawn());
     });
   }
 
@@ -1082,10 +1104,10 @@ export class UIController {
       }
     };
     await showModal({
-      title: t('export.versionTitle'),
+      title: tHtml('export.versionTitle'),
       body: `
         <div class="space-y-3" data-export-feed-version>
-          <p class="text-sm">${t('export.versionBody')}</p>
+          <p class="text-sm">${tHtml('export.versionBody')}</p>
           ${field}
           <p id="${errorId}" class="text-error text-sm hidden"></p>
         </div>
@@ -1317,7 +1339,7 @@ export class UIController {
           feedProgressIndicator.updateProgress(
             'export',
             p.totalRows > 0 ? Math.min(100, (100 * p.rows) / p.totalRows) : 0,
-            t('export.writing', { file: p.file })
+            { html: tHtml('export.writing', { file: p.file }) }
           ),
       });
       downloadBlob(
@@ -1413,7 +1435,7 @@ export class UIController {
       );
       if (addPathwayTooltip) {
         addPathwayTooltip.setAttribute(
-          'data-tip',
+          'title',
           mode === MapMode.ADD_PATHWAY
             ? t('shell.addPathwayActive')
             : hasExpandedStation

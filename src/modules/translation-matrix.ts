@@ -7,6 +7,7 @@
  * through the patch system.
  */
 
+import { gtfsName } from 'gtfs-zone-web-common/gtfs/field';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import type { EditableTableDeps } from './editable-table';
 import { getEntityDisplay } from '../utils/entity-display';
@@ -497,7 +498,7 @@ function renderHeader(view: MatrixView): string {
 function renderLead(view: MatrixView, row: MatrixRow): string {
   const original = `<td class="min-w-48 max-w-96 break-words">${escapeHtml(row.original)}</td>`;
   if (view.entry.id === 'feed_info') {
-    return `<td class="font-mono text-xs">${escapeHtml(row.field ?? '')}</td>${original}`;
+    return `<td class="text-xs">${gtfsName(row.field ?? '')}</td>${original}`;
   }
   if (view.mode === 'value') {
     return `${original}<td class="text-right tabular-nums">${row.usedBy ?? 0}</td>`;

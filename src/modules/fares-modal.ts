@@ -18,7 +18,6 @@ import {
   type EditableTableJoinColumn,
 } from './editable-table';
 import type { OptionPickerItem } from './option-picker-modal';
-import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import { specStoreName } from '../utils/spec-field-edit';
 import {
   getEntityDisplay,
@@ -36,7 +35,9 @@ import {
 import { renderSpecDescription } from 'gtfs-zone-web-common/gtfs/spec-markup';
 import { gtfsSpec } from 'gtfs-zone-web-common/gtfs/spec/gtfs-spec';
 import { GTFS_TABLES } from '../types/gtfs';
-import { t } from '../i18n/messages';
+import { FARES_TABLES } from '../utils/fares-tables';
+import { routeSidebarTabs } from './routed-sidebar-tabs';
+import { t, tHtml } from '../i18n/messages';
 import { fileNameLink } from 'gtfs-zone-web-common/gtfs/field';
 
 export type FaresModalDeps = EditableTableDeps;
@@ -60,7 +61,7 @@ interface FaresEntry {
   validateRow?: (row: Record<string, unknown>) => string | null;
   /** Built on every refresh, since these read other tables. */
   joinColumns?: (deps: FaresModalDeps) => Promise<EditableTableJoinColumn[]>;
-  /** A line of explanation shown above the table. */
+  /** A line of explanation shown above the table, as HTML. */
   note?: string;
 }
 
@@ -340,7 +341,7 @@ async function legGroupSuggestions(deps: FaresModalDeps): Promise<string[]> {
  *
  * Only the first paragraph: the rule tables' descriptions continue into the
  * full matching algorithm, which belongs in the column tooltips rather than in
- * an empty state.
+ * an empty state. `hint` is HTML.
  */
 export function emptyState(table: string, hint: string): string {
   const spec = gtfsSpec.files.find((file) => file.filename === table);
@@ -349,7 +350,7 @@ export function emptyState(table: string, hint: string): string {
     .replace(/(\s*<br\s*\/?>)+\s*$/i, '');
   return `<div class="max-w-prose space-y-2 py-2">
     <div>${renderSpecDescription(intro)}</div>
-    <p>${escapeHtml(hint)}</p>
+    <p>${hint}</p>
   </div>`;
 }
 
@@ -358,7 +359,10 @@ const FARES_ENTRIES: FaresEntry[] = [
     table: GTFS_TABLES.TIMEFRAMES,
     label: t('fares.timeframes'),
     group: 'Definitions',
-    emptyMessage: emptyState(GTFS_TABLES.TIMEFRAMES, t('fares.timeframesHint')),
+    emptyMessage: emptyState(
+      GTFS_TABLES.TIMEFRAMES,
+      tHtml('fares.timeframesHint')
+    ),
     columnOverrides: (deps) => ({
       service_id: { options: () => serviceOptions(deps) },
     }),
@@ -370,14 +374,14 @@ const FARES_ENTRIES: FaresEntry[] = [
     group: 'Definitions',
     emptyMessage: emptyState(
       GTFS_TABLES.RIDER_CATEGORIES,
-      t('fares.riderCategoriesHint')
+      tHtml('fares.riderCategoriesHint')
     ),
   },
   {
     table: GTFS_TABLES.FARE_MEDIA,
     label: t('fares.media'),
     group: 'Definitions',
-    emptyMessage: emptyState(GTFS_TABLES.FARE_MEDIA, t('fares.mediaHint')),
+    emptyMessage: emptyState(GTFS_TABLES.FARE_MEDIA, tHtml('fares.mediaHint')),
   },
   {
     table: GTFS_TABLES.FARE_PRODUCTS,
@@ -385,7 +389,7 @@ const FARES_ENTRIES: FaresEntry[] = [
     group: 'Definitions',
     emptyMessage: emptyState(
       GTFS_TABLES.FARE_PRODUCTS,
-      t('fares.productsHint')
+      tHtml('fares.productsHint')
     ),
     columnOverrides: () => ({
       fare_media_id: { list: true },
@@ -400,7 +404,7 @@ const FARES_ENTRIES: FaresEntry[] = [
     group: 'Rules',
     emptyMessage: emptyState(
       GTFS_TABLES.FARE_LEG_RULES,
-      t('fares.legRulesHint')
+      tHtml('fares.legRulesHint')
     ),
     columnOverrides: (deps) => ({
       leg_group_id: { suggestions: () => legGroupSuggestions(deps) },
@@ -418,9 +422,9 @@ const FARES_ENTRIES: FaresEntry[] = [
     group: 'Rules',
     emptyMessage: emptyState(
       GTFS_TABLES.FARE_LEG_JOIN_RULES,
-      t('fares.legJoinRulesHint')
+      tHtml('fares.legJoinRulesHint')
     ),
-    note: t('fares.legJoinRulesNote'),
+    note: tHtml('fares.legJoinRulesNote'),
     columnOverrides: (deps) => ({
       from_network_id: { options: () => networkOptions(deps), list: true },
       to_network_id: { options: () => networkOptions(deps), list: true },
@@ -435,9 +439,9 @@ const FARES_ENTRIES: FaresEntry[] = [
     group: 'Rules',
     emptyMessage: emptyState(
       GTFS_TABLES.FARE_TRANSFER_RULES,
-      t('fares.transferRulesHint')
+      tHtml('fares.transferRulesHint')
     ),
-    note: t('fares.transferRulesNote'),
+    note: tHtml('fares.transferRulesNote'),
     columnOverrides: (deps) => ({
       from_leg_group_id: { list: true },
       to_leg_group_id: { list: true },
@@ -449,8 +453,8 @@ const FARES_ENTRIES: FaresEntry[] = [
     table: GTFS_TABLES.AREAS,
     label: t('fares.areas'),
     group: 'Geography',
-    emptyMessage: emptyState(GTFS_TABLES.AREAS, t('fares.areasHint')),
-    note: t('fares.areasNote'),
+    emptyMessage: emptyState(GTFS_TABLES.AREAS, tHtml('fares.areasHint')),
+    note: tHtml('fares.areasNote'),
     joinColumns: async (deps) => [
       await memberJoinColumn(deps, {
         label: t('fares.stops'),
@@ -468,8 +472,8 @@ const FARES_ENTRIES: FaresEntry[] = [
     table: GTFS_TABLES.NETWORKS,
     label: t('fares.networks'),
     group: 'Geography',
-    emptyMessage: emptyState(GTFS_TABLES.NETWORKS, t('fares.networksHint')),
-    note: t('fares.networksNote'),
+    emptyMessage: emptyState(GTFS_TABLES.NETWORKS, tHtml('fares.networksHint')),
+    note: tHtml('fares.networksNote'),
     joinColumns: async (deps) => [
       await memberJoinColumn(deps, {
         label: t('fares.routes'),
@@ -483,6 +487,11 @@ const FARES_ENTRIES: FaresEntry[] = [
   },
 ];
 
+// Check links each fares file to its pane through FARES_TABLES.
+if (FARES_ENTRIES.map((entry) => entry.table).join() !== FARES_TABLES.join()) {
+  throw new Error('[FaresModal] FARES_ENTRIES and FARES_TABLES differ');
+}
+
 const GROUP_ORDER: FaresGroup[] = ['Definitions', 'Rules', 'Geography'];
 
 const INTRO = `${t('fares.intro', {
@@ -491,7 +500,11 @@ const INTRO = `${t('fares.intro', {
   <a href="https://gtfs.org/documentation/schedule/reference/#fare_productstxt"
      target="_blank" rel="noopener noreferrer" class="link">${t('fares.reference')}</a>.`;
 
-export async function showFaresModal(deps: FaresModalDeps): Promise<void> {
+/** `table` is the pane to open on, a fares file name. */
+export async function showFaresModal(
+  deps: FaresModalDeps,
+  table?: string
+): Promise<void> {
   // Filled in by the scaffold; the table's own callbacks re-render through it.
   const refreshRef = { refresh: async (): Promise<void> => {} };
 
@@ -521,22 +534,29 @@ export async function showFaresModal(deps: FaresModalDeps): Promise<void> {
 
   installEditableTableHandlers(tableConfig);
 
-  await showSidebarModal({
-    title: t('fares.title'),
-    intro: INTRO,
-    groupOrder: GROUP_ORDER,
-    groupLabel: (group) => t(`fares.group.${group as FaresGroup}`),
-    refreshRef,
-    entries: FARES_ENTRIES.map((entry) => ({
-      id: entry.table,
-      label: entry.label,
-      group: entry.group,
-      guidePage: 'fares',
-      note: entry.note ? escapeHtml(entry.note) : undefined,
-      count: async () => deps.feed.table(specStoreName(entry.table)).length,
-      renderPane: () => renderPane(entry),
-    })),
-  });
-
-  uninstallEditableTableHandlers(INSTANCE_ID);
+  const tabs = routeSidebarTabs('fares', table ?? FARES_ENTRIES[0].table);
+  try {
+    await showSidebarModal({
+      title: t('fares.title'),
+      intro: INTRO,
+      groupOrder: GROUP_ORDER,
+      groupLabel: (group) => t(`fares.group.${group as FaresGroup}`),
+      initialId: table,
+      refreshRef,
+      onSelect: tabs.onSelect,
+      selectRef: tabs.selectRef,
+      entries: FARES_ENTRIES.map((entry) => ({
+        id: entry.table,
+        label: entry.label,
+        group: entry.group,
+        guidePage: 'fares',
+        note: entry.note,
+        count: async () => deps.feed.table(specStoreName(entry.table)).length,
+        renderPane: () => renderPane(entry),
+      })),
+    });
+  } finally {
+    tabs.dispose();
+    uninstallEditableTableHandlers(INSTANCE_ID);
+  }
 }

@@ -5,7 +5,7 @@ export const timetable = {
   'tt.direction': 'Direction',
   'tt.addDirection': 'Add direction',
   'tt.bothDirections':
-    'Both directions already exist: GTFS only defines direction_id 0 and 1',
+    'Both directions already exist: GTFS only defines `direction_id` 0 and 1',
   'tt.brouterTitle': 'Open in BRouter',
   'tt.brouterText':
     "Routes this trip's {count} stops in BRouter in a new tab, to draw or check a shape against the road or rail network. Nothing in the feed changes.",
@@ -13,36 +13,36 @@ export const timetable = {
     'Open in BRouter needs at least two stops with coordinates on this trip',
   'tt.uploadTitle': 'Upload shape for this trip',
   'tt.uploadText':
-    "Reads a GPX file, or one shape out of a GTFS feed, into new shapes.txt rows and points this trip's shape_id at them. Undoable from the Changes panel.",
+    "Reads a GPX file, or one shape out of a GTFS feed, into new `shapes.txt` rows and points this trip's `shape_id` at them. Undoable from the Changes panel.",
   'tt.shapeActions': 'Shape actions',
   'tt.addHeadwayTitle': 'Add a headway period to {trip}',
   'tt.addHeadwayText':
-    "Appends a <code>frequencies.txt</code> row: a service window and the seconds between departures in it. The trip's stop_times become a template of offsets from its first departure.",
+    "Appends a `frequencies.txt` row: a service window and the seconds between departures in it. The trip's `stop_times` become a template of offsets from its first departure.",
   'tt.addFrequency': '+ frequency',
   'tt.addPeriod': '+ period',
   'tt.frequencyN': 'frequency {n}',
   'tt.deleteHeadwayTitle': 'Delete this headway period',
   'tt.deleteHeadwayText':
-    "Removes the <code>frequencies.txt</code> row for {trip} at {start}: {period}. The trip's stop_times stay as they are.",
-  'tt.minutes': '{field} - {n} minutes',
-  'tt.seconds': '{field} - {n} seconds',
-  'tt.emptyEquivalent': '{field} - empty, equivalent to 0',
+    "Removes the `frequencies.txt` row for {trip} at {start}: {period}. The trip's `stop_times` stay as they are.",
+  'tt.minutes': '`{field}` - {n} minutes',
+  'tt.seconds': '`{field}` - {n} seconds',
+  'tt.emptyEquivalent': '`{field}` - empty, equivalent to 0',
   'tt.frequencyTripTitle': 'Frequency-based trip',
   'tt.frequencyTripText':
-    'The stop_times below are a template: only their offsets from the first departure carry meaning, and a vehicle leaves every headway through each period.',
+    'The `stop_times` below are a template: only their offsets from the first departure carry meaning, and a vehicle leaves every headway through each period.',
   'tt.deleteTripTitle': 'Delete trip {trip}',
   'tt.deleteTripText':
-    'Removes the trip and its stop_times. Undoable from the Changes panel.',
-  'tt.outOfOrder': "This trip's stop_times are not in chronological order.",
+    'Removes the trip and its `stop_times`. Undoable from the Changes panel.',
+  'tt.outOfOrder': "This trip's `stop_times` are not in chronological order.",
   'tt.sortTripTitle': 'Sort trip {trip} by time',
   'tt.sortTripText':
-    "Renumbers this trip's stop_times into chronological order. Stops can change column on the strip. Undoable from the Changes panel.",
+    "Renumbers this trip's `stop_times` into chronological order. Stops can change column on the strip. Undoable from the Changes panel.",
   'tt.copyTripTitle': 'Copy trip {trip}',
   'tt.copyTripText':
-    'Asks for a time offset and whether to reverse the stop order, then creates the copy with a generated trip ID. Copies the stop_times and frequencies too.',
+    'Asks for a time offset and whether to reverse the stop order, then creates the copy with a generated trip ID. Copies the `stop_times` and frequencies too.',
   'tt.reverseTripTitle': 'Reverse trip {trip}',
   'tt.reverseTripText':
-    'Reverses and renumbers the stop_times, mirroring the times so the trip still runs forward. Clears the shape. Leaves direction_id alone, so you likely want to update it on the trip afterwards. Undoable from the Changes panel.',
+    'Reverses and renumbers the `stop_times`, mirroring the times so the trip still runs forward. Clears the shape. Leaves `direction_id` alone, so you likely want to update it on the trip afterwards. Undoable from the Changes panel.',
   'tt.shiftTripTitle': 'Shift trip {trip}',
   'tt.shiftTripText':
     'Adds a signed offset to every time of this trip. Stop order is unchanged. Undoable from the Changes panel.',
@@ -53,7 +53,7 @@ export const timetable = {
   'tt.focusStop': 'Focus this stop on the map',
   'tt.visit': '(visit {n})',
   'tt.servedBy': 'Served by {serves} of {total} trips',
-  'tt.stopShowingTitle': 'Stop showing {field}',
+  'tt.stopShowingTitle': 'Stop showing `{field}`',
   'tt.stopShowingText':
     'Removes the sub-row from every cell. Values already in the feed are untouched, and the field returns on its own merit once any cell has one.',
   'tt.changeStop': 'Change stop',
@@ -81,14 +81,14 @@ export const timetable = {
   'tt.openTimetable': 'Open timetable',
   'tt.feedNoRoutes': 'This feed has no routes yet.',
   'tt.fromFirstDeparture': '{offset} from first departure',
-  'tt.addFieldTitle': 'Show another {file} field',
+  'tt.addFieldTitle': 'Show another `{file}` field',
   'tt.addFieldText':
     'Picks a field to add as a sub-row of every cell in this table. It is not written to the feed until a value is typed, and it is dropped on leaving the timetable.',
   'tt.earlierThanPrevious': 'Earlier than the previous stop ({time})',
   'tt.noStopTimeYet': 'no stop_time on this trip yet',
-  'tt.moreFields': 'Edit the other stop_times.txt fields of this stop',
+  'tt.moreFields': 'Edit the other `stop_times.txt` fields of this stop',
   'tt.moreFieldsSet':
-    'Other stop_times.txt fields are set here: click to see and edit them',
+    'Other `stop_times.txt` fields are set here: click to see and edit them',
   'tt.viewCompact': 'Compact',
   'tt.viewExplicit': 'All fields',
   'tt.viewMode': 'View',
@@ -97,15 +97,15 @@ export const timetable = {
   'tt.directionN': 'Direction {id}',
   'tt.routeNotFound': 'Route {id} not found',
   'tt.stopMissing':
-    'Stop {id} not found in stops.txt but referenced in stop_times.txt',
+    'Stop {id} not found in `stops.txt` but referenced in `stop_times.txt`',
   'tt.invalidTime': 'Invalid time {time}: {reason}',
   'sched.offsetError':
     'Offset must be signed minutes, MM:SS or HH:MM:SS, e.g. -5',
   'sched.offsetLabel': 'Time offset',
   'sched.offsetNote':
     'Signed minutes added to every time, e.g. <code>-5</code>. <code>MM:SS</code> (<code>1:30</code>) and <code>HH:MM:SS</code> (<code>+01:00:00</code>) also work.',
-  'sched.allFieldsShown': 'Every stop_times field is already shown',
-  'sched.addFieldTitle': 'Add a stop_times field',
+  'sched.allFieldsShown': 'Every `stop_times` field is already shown',
+  'sched.addFieldTitle': 'Add a `stop_times` field',
   'sched.enterWindowTime':
     'Enter a pickup/drop-off window time, e.g. 9:30 or 09:30:00',
   'sched.enterTime': 'Enter a time, e.g. 9:30 or 09:30:00',
@@ -132,7 +132,7 @@ export const timetable = {
   'sched.saveTimeFailed': 'Failed to save time change',
   'sched.windowOrder': 'Window start must be before or equal to window end',
   'sched.saveWindowFailed': 'Failed to save window change',
-  'sched.saveFieldFailed': 'Failed to save {field}',
+  'sched.saveFieldFailed': 'Failed to save `{field}`',
   'sched.labelAddRef': 'Add {kind} {id} to trip {trip}',
   'sched.addedFlex': 'Added on-demand row to trip',
   'sched.saveFlexFailed': 'Failed to save on-demand row',
@@ -147,7 +147,7 @@ export const timetable = {
   'sched.labelMoveHeadway': 'Move headway period of {trip} to {start}',
   'sched.addHeadwayFailed': 'Failed to add headway period',
   'sched.removeHeadwayFailed': 'Failed to remove headway period',
-  'sched.tripPropFailed': 'Failed to update {field} for trip {trip}',
+  'sched.tripPropFailed': 'Failed to update `{field}` for trip {trip}',
   'sched.renderFailed': 'Failed to generate schedule view',
   'sched.routePickerTitle': 'Timetable route',
   'sched.routeNoTrips': 'Route {id} has no trips, so it has no timetable.',
@@ -191,7 +191,7 @@ export const timetable = {
   'sched.copyCreate': 'Copy trip',
   'sched.flipLabel': 'Reverse stop order and flip direction',
   'sched.flipNote':
-    'Mirrors the times so the copy still runs forward. Clears shape_id and shape_dist_traveled.',
+    'Mirrors the times so the copy still runs forward. Clears `shape_id` and `shape_dist_traveled`.',
   'sched.labelCopy': 'Copy trip {trip} to {id}',
   'sched.copied': 'Copied trip {trip} to {id}',
   'sched.copiedFlipped': 'Copied trip {trip} to {id} (reversed, shape cleared)',

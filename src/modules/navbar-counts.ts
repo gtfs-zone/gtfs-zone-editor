@@ -1,3 +1,4 @@
+import { setNavbarBadge } from 'gtfs-zone-web-common/ui/navbar-actions';
 import { getZoneCollection } from './zone-store';
 import type { EditorFeed } from '../feed/editor-feed';
 
@@ -29,7 +30,8 @@ export class NavbarCounts {
           return;
         }
         for (const [id, count] of Object.entries(counts)) {
-          setBadge(id, count);
+          // Hidden at zero rather than a "0" bubble on an empty feed
+          setNavbarBadge(id, count);
         }
       })
       .catch((e: unknown) =>
@@ -80,14 +82,4 @@ export class NavbarCounts {
       'history-count-badge': feed.version,
     };
   }
-}
-
-// A zero count renders nothing rather than a "0" bubble on an empty feed.
-function setBadge(id: string, count: number): void {
-  const el = document.getElementById(id);
-  if (!el) {
-    return;
-  }
-  el.textContent = String(count);
-  el.classList.toggle('hidden', count === 0);
 }

@@ -8,7 +8,7 @@ export const timetable: Translation<typeof en> = {
   'tt.direction': 'Direction',
   'tt.addDirection': 'Ajouter une direction',
   'tt.bothDirections':
-    'Les deux directions existent déjà : GTFS ne définit que direction_id 0 et 1',
+    'Les deux directions existent déjà : GTFS ne définit que `direction_id` 0 et 1',
   'tt.brouterTitle': 'Ouvrir dans BRouter',
   'tt.brouterText':
     "Calcule dans BRouter, dans un nouvel onglet, l'itinéraire des {count} arrêts de ce voyage, pour tracer ou vérifier un tracé sur le réseau routier ou ferré. Le flux n'est pas modifié.",
@@ -16,37 +16,37 @@ export const timetable: Translation<typeof en> = {
     'Ouvrir dans BRouter nécessite au moins deux arrêts avec coordonnées sur ce voyage',
   'tt.uploadTitle': 'Importer un tracé pour ce voyage',
   'tt.uploadText':
-    "Lit un fichier GPX, ou un tracé d'un flux GTFS, dans de nouvelles lignes shapes.txt et y fait pointer le shape_id de ce voyage. Annulable depuis le panneau Historique.",
+    "Lit un fichier GPX, ou un tracé d'un flux GTFS, dans de nouvelles lignes `shapes.txt` et y fait pointer le `shape_id` de ce voyage. Annulable depuis le panneau Historique.",
   'tt.shapeActions': 'Actions de tracé',
   'tt.addHeadwayTitle': 'Ajouter une période de fréquence à {trip}',
   'tt.addHeadwayText':
-    'Ajoute une ligne <code>frequencies.txt</code> : une plage de service et le nombre de secondes entre deux départs. Les stop_times du voyage deviennent un modèle de décalages par rapport à son premier départ.',
+    'Ajoute une ligne `frequencies.txt` : une plage de service et le nombre de secondes entre deux départs. Les `stop_times` du voyage deviennent un modèle de décalages par rapport à son premier départ.',
   'tt.addFrequency': '+ fréquence',
   'tt.addPeriod': '+ période',
   'tt.frequencyN': 'fréquence {n}',
   'tt.deleteHeadwayTitle': 'Supprimer cette période de fréquence',
   'tt.deleteHeadwayText':
-    'Supprime la ligne <code>frequencies.txt</code> de {trip} à {start} : {period}. Les stop_times du voyage restent inchangés.',
-  'tt.minutes': '{field} - {n} minutes',
-  'tt.seconds': '{field} - {n} secondes',
-  'tt.emptyEquivalent': '{field} - vide, équivaut à 0',
+    'Supprime la ligne `frequencies.txt` de {trip} à {start} : {period}. Les `stop_times` du voyage restent inchangés.',
+  'tt.minutes': '`{field}` - {n} minutes',
+  'tt.seconds': '`{field}` - {n} secondes',
+  'tt.emptyEquivalent': '`{field}` - vide, équivaut à 0',
   'tt.frequencyTripTitle': 'Voyage en fréquence',
   'tt.frequencyTripText':
-    'Les stop_times ci-dessous sont un modèle : seuls leurs décalages par rapport au premier départ comptent, et un véhicule part à chaque intervalle pendant chaque période.',
+    'Les `stop_times` ci-dessous sont un modèle : seuls leurs décalages par rapport au premier départ comptent, et un véhicule part à chaque intervalle pendant chaque période.',
   'tt.deleteTripTitle': 'Supprimer le voyage {trip}',
   'tt.deleteTripText':
-    'Supprime le voyage et ses stop_times. Annulable depuis le panneau Historique.',
+    'Supprime le voyage et ses `stop_times`. Annulable depuis le panneau Historique.',
   'tt.outOfOrder':
-    "Les stop_times de ce voyage ne sont pas dans l'ordre chronologique.",
+    "Les `stop_times` de ce voyage ne sont pas dans l'ordre chronologique.",
   'tt.sortTripTitle': 'Trier le voyage {trip} par heure',
   'tt.sortTripText':
-    "Renumérote les stop_times de ce voyage dans l'ordre chronologique. Les arrêts peuvent changer de colonne sur le bandeau. Annulable depuis le panneau Historique.",
+    "Renumérote les `stop_times` de ce voyage dans l'ordre chronologique. Les arrêts peuvent changer de colonne sur le bandeau. Annulable depuis le panneau Historique.",
   'tt.copyTripTitle': 'Copier le voyage {trip}',
   'tt.copyTripText':
-    "Demande un décalage horaire et s'il faut inverser l'ordre des arrêts, puis crée la copie avec un trip ID généré. Copie aussi les stop_times et les frequencies.",
+    "Demande un décalage horaire et s'il faut inverser l'ordre des arrêts, puis crée la copie avec un trip ID généré. Copie aussi les `stop_times` et les frequencies.",
   'tt.reverseTripTitle': 'Inverser le voyage {trip}',
   'tt.reverseTripText':
-    'Inverse et renumérote les stop_times, en reflétant les heures pour que le voyage avance toujours. Efface le tracé. Ne touche pas à direction_id, que vous voudrez sans doute mettre à jour ensuite. Annulable depuis le panneau Historique.',
+    'Inverse et renumérote les `stop_times`, en reflétant les heures pour que le voyage avance toujours. Efface le tracé. Ne touche pas à `direction_id`, que vous voudrez sans doute mettre à jour ensuite. Annulable depuis le panneau Historique.',
   'tt.shiftTripTitle': 'Décaler le voyage {trip}',
   'tt.shiftTripText':
     "Ajoute un décalage signé à chaque heure de ce voyage. L'ordre des arrêts ne change pas. Annulable depuis le panneau Historique.",
@@ -57,7 +57,7 @@ export const timetable: Translation<typeof en> = {
   'tt.focusStop': 'Centrer la carte sur cet arrêt',
   'tt.visit': '(passage {n})',
   'tt.servedBy': 'Desservi par {serves} voyages sur {total}',
-  'tt.stopShowingTitle': 'Ne plus afficher {field}',
+  'tt.stopShowingTitle': 'Ne plus afficher `{field}`',
   'tt.stopShowingText':
     "Retire la sous-ligne de chaque cellule. Les valeurs déjà présentes dans le flux ne sont pas touchées, et le champ revient de lui-même dès qu'une cellule en a une.",
   'tt.changeStop': "Changer d'arrêt",
@@ -87,14 +87,15 @@ export const timetable: Translation<typeof en> = {
   'tt.openTimetable': "Ouvrir l'horaire",
   'tt.feedNoRoutes': "Ce flux n'a pas encore de ligne.",
   'tt.fromFirstDeparture': '{offset} depuis le premier départ',
-  'tt.addFieldTitle': 'Afficher un autre champ de {file}',
+  'tt.addFieldTitle': 'Afficher un autre champ de `{file}`',
   'tt.addFieldText':
     "Choisit un champ à ajouter en sous-ligne de chaque cellule de ce tableau. Il n'est écrit dans le flux qu'une fois une valeur saisie, et disparaît en quittant l'horaire.",
   'tt.earlierThanPrevious': "Plus tôt que l'arrêt précédent ({time})",
   'tt.noStopTimeYet': 'pas encore de stop_time sur ce voyage',
-  'tt.moreFields': 'Modifier les autres champs de stop_times.txt de cet arrêt',
+  'tt.moreFields':
+    'Modifier les autres champs de `stop_times.txt` de cet arrêt',
   'tt.moreFieldsSet':
-    "D'autres champs de stop_times.txt sont renseignés ici : cliquer pour les voir et les modifier",
+    "D'autres champs de `stop_times.txt` sont renseignés ici : cliquer pour les voir et les modifier",
   'tt.viewCompact': 'Compacte',
   'tt.viewExplicit': 'Tous les champs',
   'tt.viewMode': 'Vue',
@@ -103,15 +104,15 @@ export const timetable: Translation<typeof en> = {
   'tt.directionN': 'Direction {id}',
   'tt.routeNotFound': 'Ligne {id} introuvable',
   'tt.stopMissing':
-    'Arrêt {id} absent de stops.txt mais référencé dans stop_times.txt',
+    'Arrêt {id} absent de `stops.txt` mais référencé dans `stop_times.txt`',
   'tt.invalidTime': 'Heure invalide {time} : {reason}',
   'sched.offsetError':
     'Le décalage doit être en minutes signées, MM:SS ou HH:MM:SS, par ex. -5',
   'sched.offsetLabel': 'Décalage horaire',
   'sched.offsetNote':
     'Minutes signées ajoutées à chaque heure, par ex. <code>-5</code>. <code>MM:SS</code> (<code>1:30</code>) et <code>HH:MM:SS</code> (<code>+01:00:00</code>) fonctionnent aussi.',
-  'sched.allFieldsShown': 'Tous les champs de stop_times sont déjà affichés',
-  'sched.addFieldTitle': 'Ajouter un champ stop_times',
+  'sched.allFieldsShown': 'Tous les champs de `stop_times` sont déjà affichés',
+  'sched.addFieldTitle': 'Ajouter un champ `stop_times`',
   'sched.enterWindowTime':
     'Saisissez une heure de plage de prise en charge/dépose, par ex. 9:30 ou 09:30:00',
   'sched.enterTime': 'Saisissez une heure, par ex. 9:30 ou 09:30:00',
@@ -139,7 +140,7 @@ export const timetable: Translation<typeof en> = {
   'sched.windowOrder':
     'Le début de la plage doit être antérieur ou égal à sa fin',
   'sched.saveWindowFailed': "Échec de l'enregistrement de la plage",
-  'sched.saveFieldFailed': "Échec de l'enregistrement de {field}",
+  'sched.saveFieldFailed': "Échec de l'enregistrement de `{field}`",
   'sched.labelAddRef': 'Ajout de {kind} {id} au voyage {trip}',
   'sched.addedFlex': 'Ligne à la demande ajoutée au voyage',
   'sched.saveFlexFailed': "Échec de l'enregistrement de la ligne à la demande",
@@ -157,7 +158,7 @@ export const timetable: Translation<typeof en> = {
   'sched.removeHeadwayFailed':
     'Échec de la suppression de la période de fréquence',
   'sched.tripPropFailed':
-    'Échec de la mise à jour de {field} pour le voyage {trip}',
+    'Échec de la mise à jour de `{field}` pour le voyage {trip}',
   'sched.renderFailed': 'Échec de la génération de la vue des horaires',
   'sched.routePickerTitle': "Ligne de l'horaire",
   'sched.routeNoTrips':
@@ -203,7 +204,7 @@ export const timetable: Translation<typeof en> = {
   'sched.copyCreate': 'Copier le voyage',
   'sched.flipLabel': "Inverser l'ordre des arrêts et la direction",
   'sched.flipNote':
-    'Reflète les heures pour que la copie avance toujours. Efface shape_id et shape_dist_traveled.',
+    'Reflète les heures pour que la copie avance toujours. Efface `shape_id` et `shape_dist_traveled`.',
   'sched.labelCopy': 'Copie du voyage {trip} vers {id}',
   'sched.copied': 'Voyage {trip} copié vers {id}',
   'sched.copiedFlipped':

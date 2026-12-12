@@ -8,7 +8,6 @@
 import type { Routes, Stops, Pathways } from '../types/gtfs';
 import type { EditorFeed } from '../feed/editor-feed';
 import { renderInlineEntityFields } from '../utils/inline-editable-field';
-import { rowTitleIssueMarker } from './feed-issues';
 import { GTFS_TABLES } from '../types/gtfs';
 import {
   getRouteDisplay,
@@ -194,10 +193,7 @@ export class StopViewController {
     return `
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-2 min-w-0">
-          <div class="flex items-center gap-1 min-w-0">
-            <h2 class="text-lg font-semibold truncate">${renderCardLabel(getStopDisplay(stop as unknown as Record<string, string>))}</h2>
-            ${rowTitleIssueMarker(GTFS_TABLES.STOPS, this.currentStopId ?? '').marker}
-          </div>
+          <h2 class="text-lg font-semibold truncate">${renderCardLabel(getStopDisplay(stop as unknown as Record<string, string>))}</h2>
           <button class="btn btn-sm btn-error btn-outline delete-stop-btn shrink-0" data-stop-id="${stop.stop_id}" title="${t('common.delete')}">${renderTrashIcon()}</button>
         </div>
         <div class="card bg-base-100 shadow-lg">

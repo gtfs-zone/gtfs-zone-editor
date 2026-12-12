@@ -7,7 +7,7 @@ export const worker: Translation<typeof en> = {
   'worker.downloadingBytes': 'Téléchargement du flux, {loaded}',
   'worker.opening': 'Ouverture de {path}...',
   'worker.extracting': 'Extraction du fichier ZIP...',
-  'worker.processing': 'Traitement de {file}...',
+  'worker.processing': 'Traitement de `{file}`...',
   'worker.finalizing': 'Finalisation...',
   'worker.noEntry': "L'archive n'a pas d'entrée « {path} ».",
   'worker.noEntryFound':

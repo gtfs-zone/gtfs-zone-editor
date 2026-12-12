@@ -7,6 +7,7 @@
  * asks for the new ID, shows what it would touch, and applies it.
  */
 
+import { gtfsName } from 'gtfs-zone-web-common/gtfs/field';
 import {
   showModal,
   renderWarningIcon,
@@ -21,7 +22,7 @@ import {
 } from '../utils/rename-entity';
 import type { EditorFeed } from '../feed/editor-feed';
 import { getNaturalKeyField } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
 
 export interface RenameModalTarget {
@@ -52,7 +53,7 @@ function renderImpact(plan: RenamePlan): string {
     .map(
       (cascade) => `
         <tr>
-          <td class="font-mono text-xs">${escapeHtml(`${cascade.table}.${cascade.field}`)}</td>
+          <td class="text-xs">${gtfsName(`${cascade.table}.${cascade.field}`)}</td>
           <td class="text-right">${formatNumber(cascade.rows)}</td>
         </tr>`
     )
@@ -119,7 +120,7 @@ export async function showRenameModal(
   const body = `
     <div class="space-y-3">
       <fieldset class="fieldset">
-        <label class="label" for="${INPUT_ID}">${t('renameModal.newLabel', { field: escapeHtml(keyField) })}</label>
+        <label class="label" for="${INPUT_ID}">${tHtml('renameModal.newLabel', { field: keyField })}</label>
         <input
           id="${INPUT_ID}"
           type="text"
@@ -138,8 +139,8 @@ export async function showRenameModal(
   await showModal({
     title:
       id === ''
-        ? t('renameModal.setTitle', { field: keyField })
-        : t('renameModal.renameTitle', { field: keyField, id }),
+        ? tHtml('renameModal.setTitle', { field: keyField })
+        : tHtml('renameModal.renameTitle', { field: keyField, id }),
     body,
     boxClassName: 'max-w-lg',
     enterAction: 0,

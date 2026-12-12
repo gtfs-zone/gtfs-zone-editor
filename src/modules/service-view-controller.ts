@@ -6,8 +6,7 @@
  * and related transit routes/trips.
  */
 
-import { GTFS_TABLES, type Agency, type Routes } from '../types/gtfs';
-import { rowTitleIssueMarker } from './feed-issues';
+import type { Agency, Routes } from '../types/gtfs';
 import type { EditorFeed } from '../feed/editor-feed';
 import { normalizeAgencyId } from '../utils/agency-helpers';
 import { renderTrashIcon } from 'gtfs-zone-web-common/ui/modal-utils';
@@ -215,10 +214,7 @@ export class ServiceViewController {
     return `
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1">
-            <h2 class="text-lg font-semibold">${t('view.serviceSchedule')}</h2>
-            ${rowTitleIssueMarker(GTFS_TABLES.CALENDAR, service_id).marker}
-          </div>
+          <h2 class="text-lg font-semibold">${t('view.serviceSchedule')}</h2>
           <div class="flex items-center gap-2">
             <button class="btn btn-xs btn-outline ${TRIM_TO_FEED_START_BTN}" data-service-id="${service_id}" title="${trimTitle}" ${trimDisabled ? 'disabled' : ''}>${t('view.trimToStart')}</button>
             <button class="btn btn-xs btn-outline ${EXTEND_TO_FEED_END_BTN}" data-service-id="${service_id}" title="${extendTitle}" ${extendDisabled ? 'disabled' : ''}>${t('view.extendToEnd')}</button>

@@ -55,6 +55,7 @@ import type {
 } from './feed-worker-api';
 import { batch, patchTargets } from './patch-build';
 import type { ValidateStep } from './feed-validate';
+import type { DeepStep } from './feed-validate-deep';
 import type { MapRoutesBuilt, MapTileLayer } from './map-tiles';
 
 /** Store methods that write: edits go through patches instead. */
@@ -457,6 +458,11 @@ export class EditorFeed {
   /** One step of the feed validation in the worker (see `validateStep`). */
   validateStep(shapeToleranceM: number): Promise<ValidateStep> {
     return this.requireClient().call('validateStep', shapeToleranceM);
+  }
+
+  /** One step of the deeper validation in the worker (see `validateDeepStep`). */
+  validateDeepStep(): Promise<DeepStep> {
+    return this.requireClient().call('validateDeepStep');
   }
 
   /** Every route's stop_times references, by kind (built in the worker). */

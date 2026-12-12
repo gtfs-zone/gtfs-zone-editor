@@ -21,7 +21,7 @@ import type { LoadProgress } from 'gtfs-zone-web-common/gtfs/store/store-client'
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { requestPersistentStorage } from 'gtfs-zone-web-common/util/storage';
 import { feedProgressIndicator } from 'gtfs-zone-web-common/ui/progress-indicator';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 import type { EditorFeed } from './editor-feed';
 import { importFeed, openStoredFeed, recoverStoredFeedZip } from './feed-boot';
 import type { Persistence } from './feed-worker-api';
@@ -233,7 +233,7 @@ export async function recoverStoredFeedExport(id?: string): Promise<{
         feedProgressIndicator.updateProgress(
           'recover-export',
           p.totalRows > 0 ? Math.min(100, (100 * p.rows) / p.totalRows) : 0,
-          t('export.writing', { file: p.file })
+          { html: tHtml('export.writing', { file: p.file }) }
         ),
     });
     const note = recovered.error

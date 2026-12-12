@@ -84,6 +84,16 @@ export function getFrequencyDisplay(
 }
 
 /**
+ * A fare leg rule has no id of its own; its leg_group_id is the name other
+ * rows use for it.
+ */
+export function getFareLegRuleDisplay(
+  record: Record<string, string>
+): EntityDisplayInfo {
+  return { primary: record['leg_group_id'] ?? '' };
+}
+
+/**
  * Generic dispatcher, resolves the display info for any GTFS table row.
  * Falls back to a best-effort `<table>_id` (or `<table>_name`) field, then
  * an empty primary, for tables without a dedicated helper. Callers that only
@@ -107,6 +117,8 @@ export function getEntityDisplay(
       return getTripDisplay(record);
     case 'frequencies':
       return getFrequencyDisplay(record);
+    case 'fare_leg_rules':
+      return getFareLegRuleDisplay(record);
     default: {
       const singular = table.replace(/s$/, '');
       const name = record[`${singular}_name`];

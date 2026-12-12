@@ -3,7 +3,7 @@ export const shapes = {
   'shapes.feet': '{n} ft',
   'shapes.metres': '{n} m',
   'shapes.within': 'Within {distance} ({metres} m) of the original line.',
-  'shapes.noShapesTxt': 'No shapes.txt in this feed, or it has no rows.',
+  'shapes.noShapesTxt': 'No `shapes.txt` in this feed, or it has no rows.',
   'shapes.noUsablePoints': 'No usable shape points found in this feed.',
   'shapes.importFromFeed': 'Import a shape from this feed',
   'shapes.search': 'Search shapes...',
@@ -61,10 +61,11 @@ export const shapes = {
   'shapes.points_other': '{count} points',
   'shapes.labelDelete': 'Delete shape {id}',
   'shapes.deleteBodyTrips_one':
-    'Delete shape {id} and all {points}? {count} trip uses it and will have no shape_id.',
+    'Delete shape {id} and all {points}? {count} trip uses it and will have no `shape_id`.',
   'shapes.deleteBodyTrips_other':
-    'Delete shape {id} and all {points}? {count} trips use it and will have no shape_id.',
-  'shapes.labelDeleteTrips': 'Delete shape {id} (shape_id cleared on {trips})',
+    'Delete shape {id} and all {points}? {count} trips use it and will have no `shape_id`.',
+  'shapes.labelDeleteTrips':
+    'Delete shape {id} (`shape_id` cleared on {trips})',
   'shapes.labelReplace': 'Replace shape {id} ({count} pts)',
   'shapes.replace': 'Replace',
   'shapes.replaceGpx': 'Replace from GPX',

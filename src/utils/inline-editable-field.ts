@@ -66,7 +66,7 @@ import {
 import { renderTimeHtml } from './time-formatter';
 import type { GTFSFieldSpec } from 'gtfs-zone-web-common/gtfs/spec/types';
 import type { z } from 'zod';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 import type { EditorFeed } from '../feed/editor-feed';
 import { insertOp, updateOp } from '../feed/patch-build';
 
@@ -238,6 +238,16 @@ function displayHtml(
 }
 
 /**
+ * Classes for a read-only value. A value with an issue gets a box in the
+ * issue's colour, like an editable field.
+ */
+export function readOnlyValueClass(fieldClass: string): string {
+  return fieldClass
+    ? `block rounded-field border ${fieldClass} px-3 py-1.5 text-sm text-base-content/70`
+    : 'px-1 py-1.5 text-sm opacity-70';
+}
+
+/**
  * The rename trigger a natural primary key renders as.
  *
  * Only a single-field natural key gets one: a composite key has no single
@@ -245,7 +255,11 @@ function displayHtml(
  * Renaming cascades to every row that references the ID, so it goes through
  * the impact modal rather than the inline editor.
  */
-function renderIdTrigger(config: FieldConfig, raw: string): string {
+function renderIdTrigger(
+  config: FieldConfig,
+  raw: string,
+  fieldClass: string
+): string {
   const store = config.tableName ? specStoreName(config.tableName) : '';
   if (!store || getNaturalKeyField(store) !== config.field) {
     return '';
@@ -254,7 +268,10 @@ function renderIdTrigger(config: FieldConfig, raw: string): string {
   if (raw === '' && store !== 'agency') {
     return '';
   }
-  return renderRenameTrigger(store, raw, FIELD_BOX_CLASS);
+  const boxClass = fieldClass
+    ? `${fieldClass} ${FIELD_BOX_CLASS}`
+    : FIELD_BOX_CLASS;
+  return renderRenameTrigger(store, raw, boxClass);
 }
 
 /**
@@ -289,10 +306,10 @@ export async function renderInlineEditableField(
     : renderFieldLabel(config);
 
   if (!spec || (!draft && (config.readonly || config.recordId === undefined))) {
-    const trigger = renderIdTrigger(config, raw);
+    const trigger = renderIdTrigger(config, raw, fieldClass);
     const body =
       trigger ||
-      `<span class="px-1 py-1.5 text-sm opacity-70">${displayHtml(raw, '-')}</span>`;
+      `<span class="${readOnlyValueClass(fieldClass)}">${displayHtml(raw, '-')}</span>`;
     return `<fieldset class="fieldset isolate">${label}${body}</fieldset>`;
   }
 
@@ -457,7 +474,7 @@ function openFieldEditor(span: HTMLElement): void {
 
   if (kind === 'enum') {
     openInlineMenu(span, {
-      title: t('field.selectTitle', { field }),
+      title: tHtml('field.selectTitle', { field }),
       currentValue: current,
       options: [
         { value: '', label: '-' },
@@ -480,7 +497,7 @@ function openFieldEditor(span: HTMLElement): void {
         });
       }
       const picked = await showOptionPickerModal({
-        title: t('field.selectTitle', { field }),
+        title: tHtml('field.selectTitle', { field }),
         options: [{ value: '', primary: t('common.noneOption') }, ...options],
         selectedValue: current,
         searchable: true,
@@ -532,7 +549,7 @@ async function openConstrainedPicker(
 
   let custom = false;
   const picked = await showOptionPickerModal({
-    title: t('field.selectTitle', { field }),
+    title: tHtml('field.selectTitle', { field }),
     options: [
       { value: '', primary: t('common.noneOption') },
       ...extra,

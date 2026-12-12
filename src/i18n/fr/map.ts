@@ -6,7 +6,7 @@ export const map: Translation<typeof en> = {
   'map.newStop': 'Nouvel arrêt',
   'map.invalidStop': 'Arrêt invalide',
   'map.stationNotEndpoint':
-    "Les stations (location_type=1) ne peuvent pas être des extrémités de cheminement. Choisissez un quai, une entrée, un nœud générique ou une zone d'embarquement.",
+    "Les stations (`location_type`=1) ne peuvent pas être des extrémités de cheminement. Choisissez un quai, une entrée, un nœud générique ou une zone d'embarquement.",
   'map.pathwayFrom':
     'Départ : {id}. Cliquez maintenant sur le second arrêt à relier.',
   'map.invalidPathway': 'Cheminement invalide',
@@ -38,7 +38,7 @@ export const map: Translation<typeof en> = {
   'geo.vertices': 'Sommets',
   'geo.bounds': 'Emprise',
   'geo.zoneGone':
-    "La zone {id} n'est plus dans locations.geojson. Rechargez la page.",
+    "La zone {id} n'est plus dans `locations.geojson`. Rechargez la page.",
   'geo.zoneUpdated': 'Géométrie de la zone {id} mise à jour',
   'geo.noFeatureWithId':
     "Aucune feature avec l'id « {id} » dans le GeoJSON. Trouvé : {found}.",
@@ -61,7 +61,7 @@ export const map: Translation<typeof en> = {
   'geo.editIn': 'Modifier dans geojson.io',
   'geo.importFromUrl': 'Importer depuis une URL',
   'geo.pastedNoId':
-    "Une feature collée n'a pas d'id. Chaque zone a besoin d'un `id` égal à son location_id.",
+    "Une feature collée n'a pas d'id. Chaque zone a besoin d'un `id` égal à son `location_id`.",
   'geo.duplicateId': 'Id de zone en double dans le GeoJSON collé : {id}',
   'geo.notPolygon':
     "La zone {id} est revenue avec la géométrie {type}, un Polygon ou un MultiPolygon était attendu. Tracez d'abord la zone dans geojson.io, puis Share et collez le lien.",

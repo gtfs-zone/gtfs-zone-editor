@@ -7,7 +7,7 @@ export const shapes: Translation<typeof en> = {
   'shapes.metres': '{n} m',
   'shapes.within': "À moins de {distance} de la ligne d'origine.",
   'shapes.noShapesTxt':
-    'Pas de shapes.txt dans ce flux, ou il ne contient aucune ligne.',
+    'Pas de `shapes.txt` dans ce flux, ou il ne contient aucune ligne.',
   'shapes.noUsablePoints': 'Aucun point de tracé utilisable dans ce flux.',
   'shapes.importFromFeed': 'Importer un tracé de ce flux',
   'shapes.search': 'Rechercher des tracés...',
@@ -66,11 +66,11 @@ export const shapes: Translation<typeof en> = {
   'shapes.points_other': '{count} points',
   'shapes.labelDelete': 'Suppression du tracé {id}',
   'shapes.deleteBodyTrips_one':
-    "Supprimer le tracé {id} et ses {points} ? {count} voyage l'utilise et n'aura plus de shape_id.",
+    "Supprimer le tracé {id} et ses {points} ? {count} voyage l'utilise et n'aura plus de `shape_id`.",
   'shapes.deleteBodyTrips_other':
-    "Supprimer le tracé {id} et ses {points} ? {count} voyages l'utilisent et n'auront plus de shape_id.",
+    "Supprimer le tracé {id} et ses {points} ? {count} voyages l'utilisent et n'auront plus de `shape_id`.",
   'shapes.labelDeleteTrips':
-    'Suppression du tracé {id} (shape_id vidé sur {trips})',
+    'Suppression du tracé {id} (`shape_id` vidé sur {trips})',
   'shapes.labelReplace': 'Remplacement du tracé {id} ({count} pts)',
   'shapes.replace': 'Remplacer',
   'shapes.replaceGpx': 'Remplacer depuis un GPX',

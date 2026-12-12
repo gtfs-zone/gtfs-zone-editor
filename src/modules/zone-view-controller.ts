@@ -27,7 +27,7 @@ import {
   zoneName,
   type ZoneFeature,
 } from './zone-store';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 /**
  * Own row class rather than the shared ROUTE_REF_ROW: the agency view
@@ -110,9 +110,7 @@ export class ZoneViewController {
     try {
       const feature = getZoneFeature(feed, location_id);
       if (!feature) {
-        return this.renderError(
-          t('view.zoneMissing', { id: escapeHtml(location_id) })
-        );
+        return this.renderError(tHtml('view.zoneMissing', { id: location_id }));
       }
 
       const name = zoneName(feature) || location_id;
@@ -193,7 +191,7 @@ export class ZoneViewController {
         ? await feed.where('trips', [{ col: 'trip_id', in: tripIds }])
         : [];
     if (trips.length === 0) {
-      return `<p class="text-sm opacity-60">${t('view.zoneNoStopTimes')}</p>`;
+      return `<p class="text-sm opacity-60">${tHtml('view.zoneNoStopTimes')}</p>`;
     }
 
     const counts = new Map<string, number>();

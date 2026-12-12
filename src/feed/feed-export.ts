@@ -12,7 +12,7 @@
  * forces the files form; otherwise the feed keeps the form it came in.
  *
  * The finished step also lists each entry's rows and sizes (`ExportFileSize`),
- * which Check's Storage section shows.
+ * which the Storage modal shows.
  */
 
 import { Zip, ZipDeflate } from 'fflate';

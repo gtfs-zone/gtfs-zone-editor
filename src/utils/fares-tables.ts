@@ -1,0 +1,14 @@
+import { GTFS_TABLES } from '../types/gtfs';
+
+/** The files the Fares modal shows as panes, in sidebar order. */
+export const FARES_TABLES: readonly string[] = [
+  GTFS_TABLES.TIMEFRAMES,
+  GTFS_TABLES.RIDER_CATEGORIES,
+  GTFS_TABLES.FARE_MEDIA,
+  GTFS_TABLES.FARE_PRODUCTS,
+  GTFS_TABLES.FARE_LEG_RULES,
+  GTFS_TABLES.FARE_LEG_JOIN_RULES,
+  GTFS_TABLES.FARE_TRANSFER_RULES,
+  GTFS_TABLES.AREAS,
+  GTFS_TABLES.NETWORKS,
+];

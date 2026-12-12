@@ -38,13 +38,8 @@ import {
 } from '../utils/inline-editable-field';
 import { installStopAreasField } from '../utils/stop-areas-field';
 import { installGuideButtons } from 'gtfs-zone-web-common/ui/help-modal';
-import {
-  feedIssuesNeedRefresh,
-  getFeedIssueGroups,
-  rowTitleIssueMarker,
-  waitForCurrentFeedIssues,
-} from './feed-issues';
-import { openCheck } from './check-modal';
+import { rowTitleIssueMarker } from './feed-issues';
+import { openStorage } from './storage-modal';
 import { ListBoxSlots } from './list-box-slots';
 import { GTFS_TABLES } from '../types/gtfs';
 import { nextEntityId } from '../utils/inline-entity-creator';
@@ -124,10 +119,9 @@ import {
   VIEW_SERVICE_BTN,
 } from '../utils/entity-references';
 import { introHtml } from '../intro';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 /** The home panel's issues section; `data-pending` until validation lands. */
-const HOME_ISSUES_ID = 'home-issues';
 const HOME_SERVICES_LIST_ID = 'home-services-list';
 const HOME_SERVICES_FILTER_ID = 'home-services-filter';
 
@@ -444,22 +438,6 @@ export class PageContentRenderer {
   }
 
   /**
-   * A clean feed has no issue summary, which would otherwise leave the home
-   * panel with nothing to say about the feed's health. Shown only when the
-   * feed has data and zero warnings or errors.
-   */
-  private renderCleanFeedEncouragement(): string {
-    return `
-      <div class="rounded-lg border border-success/40 bg-success/10 p-3 text-sm flex items-center justify-between gap-3">
-        <span>${t('page.cleanFeed')}</span>
-        <button type="button" class="btn btn-xs btn-success btn-outline" data-open-guide="publishing">
-          ${t('page.publishingGuide')}
-        </button>
-      </div>
-    `;
-  }
-
-  /**
    * Render home page (feed info and agencies list)
    */
   private async renderHome(): Promise<string> {
@@ -556,19 +534,11 @@ export class PageContentRenderer {
     const feedIsEmpty = !Object.values(await feed.read('counts')).some(
       (n) => n > 0
     );
-    // Validation of a large feed takes seconds to minutes, so the issues
-    // section fills in on its own once the pass lands (fillHomeIssues).
-    const issuesPending = feedIssuesNeedRefresh();
-    const issuesHtml = issuesPending
-      ? `<div class="flex items-center gap-2 text-sm opacity-70"><span class="loading loading-spinner loading-sm"></span>${t('page.issuesChecking')}</div>`
-      : this.renderHomeIssues(feedIsEmpty);
 
     const html = `
       <div class="p-4 space-y-4">
         ${feedIsEmpty ? `<div class="card bg-base-100 shadow-lg"><div class="card-body p-4">${introHtml()}</div></div>` : ''}
         ${await this.renderFeedInfoProperties(feedInfo)}
-
-        <div id="${HOME_ISSUES_ID}" class="space-y-4"${issuesPending ? ` data-pending="${feedIsEmpty ? 'empty' : 'data'}"` : ''}>${issuesHtml}</div>
 
         <div class="space-y-4">
           <div class="flex items-center justify-between gap-4">
@@ -639,6 +609,16 @@ export class PageContentRenderer {
               </div>`
         }
 
+        <div class="space-y-4">
+          <h2 class="text-lg font-semibold">${escapeHtml(t('storage.title'))}</h2>
+          <div class="card bg-base-100 shadow-lg">
+            <div class="card-body p-4 flex-row items-center justify-between gap-3">
+              <p class="text-sm opacity-70">${escapeHtml(t('storage.intro'))}</p>
+              <button type="button" class="btn btn-sm shrink-0" data-storage-open>${escapeHtml(t('storage.open'))}</button>
+            </div>
+          </div>
+        </div>
+
       </div>
     `;
 
@@ -653,69 +633,10 @@ export class PageContentRenderer {
         `total=${Math.round(performance.now() - t0)}ms ` +
         `services=${serviceCount} agencies=${agencies.length} ` +
         `shapes=${shapeIds.length} ` +
-        `issues=${issuesPending ? 'pending' : 'current'} ` +
         `html=${Math.round(html.length / 1024)}kb`
     );
 
     return html;
-  }
-
-  /**
-   * One line counting errors and warnings, with a button into the Check
-   * modal; or the clean-feed note when there is nothing to fix.
-   */
-  private renderHomeIssues(feedIsEmpty: boolean): string {
-    const groups = getFeedIssueGroups();
-    const count = (severity: 'error' | 'warning') =>
-      groups
-        .filter((group) => group.severity === severity)
-        .reduce((sum, group) => sum + group.count, 0);
-    const errors = count('error');
-    const warnings = count('warning');
-    if (errors === 0 && warnings === 0) {
-      // Only worth encouraging export once there is something to export.
-      return feedIsEmpty ? '' : this.renderCleanFeedEncouragement();
-    }
-    const parts = [
-      errors > 0 ? t('check.errors', { count: errors }) : '',
-      warnings > 0 ? t('check.warnings', { count: warnings }) : '',
-    ].filter(Boolean);
-    const tone =
-      errors > 0
-        ? 'border-error/40 bg-error/10'
-        : 'border-warning/40 bg-warning/10';
-    return `
-      <div class="rounded-lg border ${tone} p-3 text-sm flex items-center justify-between gap-3">
-        <span>${escapeHtml(parts.join(', '))}</span>
-        <button type="button" class="btn btn-xs" data-check-open>${t('check.open')}</button>
-      </div>
-    `;
-  }
-
-  /**
-   * Fill a pending home issues section once validation has caught up with the
-   * feed. A section the page has since re-rendered away is left alone: its
-   * replacement fills itself.
-   */
-  private async fillHomeIssues(slot: HTMLElement): Promise<void> {
-    const feedIsEmpty = slot.dataset.pending === 'empty';
-    try {
-      await waitForCurrentFeedIssues(() => slot.isConnected);
-    } catch (error) {
-      console.error('[PageContentRenderer] home issues failed:', error);
-      if (slot.isConnected) {
-        slot.innerHTML = this.renderError(t('page.loadFailed'));
-      }
-      return;
-    }
-    if (!slot.isConnected) {
-      console.log('[PageContentRenderer] home re-rendered before its issues');
-      return;
-    }
-    slot.innerHTML = this.renderHomeIssues(feedIsEmpty);
-    delete slot.dataset.pending;
-    installGuideButtons(slot);
-    console.log('[PageContentRenderer] home issues filled in');
   }
 
   /**
@@ -935,10 +856,7 @@ export class PageContentRenderer {
     const routePropertiesHTML = `
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-2 min-w-0">
-          <div class="flex items-center gap-1 min-w-0">
-            <h2 class="text-lg font-semibold truncate">${renderCardLabel(getRouteDisplay(routeData))}</h2>
-            ${rowTitleIssueMarker(GTFS_TABLES.ROUTES, route_id).marker}
-          </div>
+          <h2 class="text-lg font-semibold truncate">${renderCardLabel(getRouteDisplay(routeData))}</h2>
           <div class="flex items-center gap-2 shrink-0">
             <button class="btn btn-sm btn-outline open-timetable-btn" data-route-id="${route_id}" data-service-id="${escapeHtml(timetableServiceId ?? '')}" title="${t('page.timetable')}"${timetableServiceId ? '' : ' disabled'}>${renderNavIcon('timetable', { sizeClass: 'h-4 w-4' })}</button>
             <button class="btn btn-sm btn-error btn-outline delete-route-btn" data-route-id="${route_id}" title="${t('common.delete')}">${renderTrashIcon()}</button>
@@ -1233,7 +1151,7 @@ export class PageContentRenderer {
         {
           field: 'network_name',
           tableName: GTFS_TABLES.NETWORKS,
-          note: t('page.networkNote'),
+          note: tHtml('page.networkNote'),
         },
       ],
       validate: () => null,
@@ -1360,24 +1278,10 @@ export class PageContentRenderer {
       });
     });
 
-    // Home issue summary -> Check modal. Delegated on the slot, which each
-    // render replaces, since the summary fills in after validation.
     container
-      .querySelector(`#${HOME_ISSUES_ID}`)
-      ?.addEventListener('click', (event) => {
-        if ((event.target as Element).closest('[data-check-open]')) {
-          openCheck();
-        }
-      });
+      .querySelector('[data-storage-open]')
+      ?.addEventListener('click', () => openStorage());
     this.attachHomeServicesListeners(container);
-
-    // The home issues section renders before validation and fills in after.
-    const issuesSlot = container.querySelector<HTMLElement>(
-      `#${HOME_ISSUES_ID}[data-pending]`
-    );
-    if (issuesSlot) {
-      void this.fillHomeIssues(issuesSlot);
-    }
 
     // Route header timetable button
     const openTimetableBtn = container.querySelector('.open-timetable-btn');
@@ -1705,9 +1609,9 @@ export class PageContentRenderer {
       title: t('page.routeHasTrips'),
       body: `<p>${t('page.routeHasTripsBody', {
         trips: `<strong>${t('count.trips', { count: trips.length })}</strong>`,
-        stopTimes: `<strong>${t('count.stopTimes', { count: allStopTimes.length })}</strong>`,
+        stopTimes: `<strong>${tHtml('count.stopTimes', { count: allStopTimes.length })}</strong>`,
       })}</p>
-             <p class="mt-3">${t('page.routeCascade')}</p>`,
+             <p class="mt-3">${tHtml('page.routeCascade')}</p>`,
       enterAction: 1,
       escapeAction: 0,
       actions: [
@@ -1771,14 +1675,17 @@ export class PageContentRenderer {
     };
 
     // The non-empty counts among a service's dependents, worded.
-    function serviceDependentParts(): string[] {
+    // `translate` is `tHtml` for the confirm body, `t` for the patch label.
+    function serviceDependentParts(translate: typeof tHtml = t): string[] {
       return [
-        trips.length > 0 ? t('count.trips', { count: trips.length }) : '',
+        trips.length > 0
+          ? translate('count.trips', { count: trips.length })
+          : '',
         allStopTimes.length > 0
-          ? t('count.stopTimes', { count: allStopTimes.length })
+          ? translate('count.stopTimes', { count: allStopTimes.length })
           : '',
         calendarDates.length > 0
-          ? t('count.calendarDates', { count: calendarDates.length })
+          ? translate('count.calendarDates', { count: calendarDates.length })
           : '',
       ].filter((part) => part !== '');
     }
@@ -1807,7 +1714,7 @@ export class PageContentRenderer {
       return;
     }
 
-    const dependentParts = serviceDependentParts();
+    const dependentParts = serviceDependentParts(tHtml);
 
     await showModal({
       title: t('page.serviceHasDependents'),
@@ -1816,7 +1723,7 @@ export class PageContentRenderer {
           .map((part) => `<strong>${part}</strong>`)
           .join(', '),
       })}</p>
-             <p class="mt-3">${t('page.serviceCascade')}</p>`,
+             <p class="mt-3">${tHtml('page.serviceCascade')}</p>`,
       enterAction: 1,
       escapeAction: 0,
       actions: [
@@ -1918,9 +1825,9 @@ export class PageContentRenderer {
       body: `<p>${t('page.agencyHasBody', {
         routes: `<strong>${t('count.routes', { count: routes.length })}</strong>`,
         trips: `<strong>${t('count.trips', { count: allTrips.length })}</strong>`,
-        stopTimes: `<strong>${t('count.stopTimes', { count: allStopTimes.length })}</strong>`,
+        stopTimes: `<strong>${tHtml('count.stopTimes', { count: allStopTimes.length })}</strong>`,
       })}</p>
-             <p class="mt-3">${t('page.agencyCascade')}</p>`,
+             <p class="mt-3">${tHtml('page.agencyCascade')}</p>`,
       enterAction: 1,
       escapeAction: 0,
       actions: [
@@ -2000,11 +1907,11 @@ export class PageContentRenderer {
     await showModal({
       title: t('page.stopHasVisits'),
       body: `<p>${t('page.stopReferenced', {
-        stopTimes: `<strong>${t('count.stopTimes', { count: stopTimes.length })}</strong>`,
+        stopTimes: `<strong>${tHtml('count.stopTimes', { count: stopTimes.length })}</strong>`,
         trips: t('count.trips', { count: tripIds.length }),
       })}</p>
              <p class="text-sm opacity-70 mt-1">${tripSummary}</p>
-             <p class="mt-3">${t('page.stopCascade')}</p>`,
+             <p class="mt-3">${tHtml('page.stopCascade')}</p>`,
       enterAction: 1,
       escapeAction: 0,
       actions: [
@@ -2107,11 +2014,11 @@ export class PageContentRenderer {
     await showModal({
       title: t('page.zoneHasPickups'),
       body: `<p>${t('page.zoneReferenced', {
-        stopTimes: `<strong>${t('count.stopTimes', { count: stopTimes.length })}</strong>`,
+        stopTimes: `<strong>${tHtml('count.stopTimes', { count: stopTimes.length })}</strong>`,
         trips: t('count.trips', { count: tripIds.length }),
       })}</p>
              <p class="text-sm opacity-70 mt-1">${tripSummary}</p>
-             <p class="mt-3">${t('page.zoneCascade')}</p>`,
+             <p class="mt-3">${tHtml('page.zoneCascade')}</p>`,
       enterAction: 1,
       escapeAction: 0,
       actions: [

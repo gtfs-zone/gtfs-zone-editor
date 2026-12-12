@@ -22,6 +22,7 @@ import {
 } from './editable-table';
 import {
   renderInlineEditableField,
+  readOnlyValueClass,
   renderInlineEntityFields,
 } from '../utils/inline-editable-field';
 import {
@@ -29,13 +30,14 @@ import {
   renderFieldLabel,
 } from '../utils/field-component';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
+import { fieldIssueMarker, rowIssuesSlotAttrs } from './feed-issues';
 import {
   DAYS_OF_WEEK,
   renderWeekdayToggles,
   setWeekdayToggle,
 } from '../utils/weekday-toggles';
 import { defaultServiceRange } from '../utils/default-values';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 /**
  * ServiceDaysController - Manages GTFS calendar and calendar_dates editing
@@ -316,11 +318,21 @@ export class ServiceDaysController {
     console.log(
       `[ServiceDaysController] ${service_id} has no calendar.txt row, so its service_id renders read-only`
     );
+    // Issues on the service still key on calendar.txt; the slot lets a pass
+    // that changes them redraw the page.
+    const { marker, fieldClass } = fieldIssueMarker(
+      GTFS_TABLES.CALENDAR,
+      service_id,
+      'service_id'
+    );
+    const label = marker
+      ? `<div class="flex items-center gap-1">${renderFieldLabel(config)}${marker}</div>`
+      : renderFieldLabel(config);
     return `
-      <fieldset class="fieldset isolate">
-        ${renderFieldLabel(config)}
+      <fieldset class="fieldset isolate" ${rowIssuesSlotAttrs(GTFS_TABLES.CALENDAR, service_id)}>
+        ${label}
         <span
-          class="px-1 py-1.5 text-sm opacity-70"
+          class="${readOnlyValueClass(fieldClass)}"
           title="${t('svc.renameNeedsRow')}"
         >${escapeHtml(service_id)}</span>
       </fieldset>
@@ -340,7 +352,7 @@ export class ServiceDaysController {
     if (!calendar) {
       return `
         <div class="text-xs text-base-content/60">
-          ${t('svc.noCalendarRow')}
+          ${tHtml('svc.noCalendarRow')}
         </div>
       `;
     }

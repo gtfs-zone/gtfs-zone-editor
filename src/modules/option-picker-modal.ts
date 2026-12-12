@@ -23,6 +23,7 @@ export interface OptionPickerItem {
 }
 
 export interface OptionPickerOptions {
+  /** HTML. */
   title: string;
   options: OptionPickerItem[];
   selectedValue?: string;
@@ -39,6 +40,7 @@ export interface OptionPickerOptions {
 }
 
 export interface MultiOptionPickerOptions {
+  /** HTML. */
   title: string;
   options: OptionPickerItem[];
   selectedValues?: string[];

@@ -83,7 +83,7 @@ import {
 import { GTFSSchemas, GTFS_FIELD_SPECS } from '../types/gtfs';
 import type { GTFSFieldSpec } from 'gtfs-zone-web-common/gtfs/spec/types';
 import type { z } from 'zod';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 
 export interface EditableTableDeps {
   feed: EditorFeed;
@@ -969,7 +969,7 @@ async function addFieldColumn(button: HTMLElement): Promise<void> {
       : '';
 
   await showModal({
-    title: t('table.addFieldTitle', { table: config.tableName }),
+    title: tHtml('table.addFieldTitle', { table: config.tableName }),
     body: `
       <p class="text-sm opacity-70 mb-3">
         ${t('table.addFieldBody')}
@@ -1086,7 +1086,7 @@ function openCellEditor(span: HTMLElement): void {
         }
       }
       const picked = await showMultiOptionPickerModal({
-        title: t('field.selectTitle', { field }),
+        title: tHtml('field.selectTitle', { field }),
         options,
         selectedValues: selected,
         searchable: true,
@@ -1104,7 +1104,7 @@ function openCellEditor(span: HTMLElement): void {
 
   if (span.dataset.kind === 'enum') {
     openInlineMenu(span, {
-      title: t('field.selectTitle', { field }),
+      title: tHtml('field.selectTitle', { field }),
       currentValue: current,
       options: [
         { value: '', label: '-' },
@@ -1127,7 +1127,7 @@ function openCellEditor(span: HTMLElement): void {
         });
       }
       const picked = await showOptionPickerModal({
-        title: t('field.selectTitle', { field }),
+        title: tHtml('field.selectTitle', { field }),
         options: [{ value: '', primary: t('common.noneOption') }, ...options],
         selectedValue: current,
         searchable: true,
@@ -1156,7 +1156,7 @@ function openCellEditor(span: HTMLElement): void {
           : [];
       let custom = false;
       const picked = await showOptionPickerModal({
-        title: t('field.selectTitle', { field }),
+        title: tHtml('field.selectTitle', { field }),
         options: [
           { value: '', primary: t('common.noneOption') },
           ...extra,
@@ -1286,7 +1286,7 @@ async function openJoinEditor(span: HTMLElement): Promise<void> {
     }
   }
   const picked = await showMultiOptionPickerModal({
-    title: t('field.selectTitle', { field: column.label }),
+    title: tHtml('field.selectTitle', { field: column.label }),
     options,
     selectedValues: selected,
     searchable: true,

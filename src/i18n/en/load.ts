@@ -13,6 +13,7 @@ export const load = {
   'edit.refreshAfterUndoFailed': 'Failed to refresh after undo/redo: {message}',
   'edit.refreshAfterEditFailed': 'Failed to refresh after edit: {message}',
   'help.continueShapes': 'Continue to Shapes',
+  'help.continueCheck': 'Continue to Check',
   'help.continueFares': 'Continue to Fares',
   'help.continueOnDemand': 'Continue to On-Demand',
   'load.openedStored': 'Opened {name}',
@@ -51,11 +52,11 @@ export const load = {
   'files.lines_other': '{count} lines',
   'load.emptyCreated': 'New empty GTFS feed created.',
   'load.emptyFailed': 'Failed to create new GTFS feed: {message}',
-  'export.versionTitle': 'feed_version has not changed since import',
+  'export.versionTitle': '`feed_version` has not changed since import',
   'export.versionBody':
-    'Consumers use feed_version to tell one release of a feed from the next. Set a new one before publishing.',
+    'Consumers use `feed_version` to tell one release of a feed from the next. Set a new one before publishing.',
   'export.saveAndExport': 'Save and export',
-  'export.versionUnchanged': 'Enter a new feed_version, or export anyway.',
+  'export.versionUnchanged': 'Enter a new `feed_version`, or export anyway.',
   'export.anyway': 'Export anyway',
   'export.noData': 'No GTFS data to export. Please add some data first.',
   'export.preparing': 'Preparing GTFS export...',
@@ -65,7 +66,7 @@ export const load = {
   'export.errorsBody':
     'Consumers may reject a feed with errors. Open an issue to see its rows and fix them, or export as it is.',
   'export.done': 'GTFS data exported successfully!',
-  'export.writing': 'Writing {file}...',
+  'export.writing': 'Writing `{file}`...',
   'export.cancelled': 'Export cancelled.',
   'export.failed': 'Failed to export GTFS data: {message}',
   'db.contextInit': 'initialization',
@@ -124,7 +125,7 @@ export const load = {
   'parse.openingStored': 'Opening stored feed...',
   'parse.preparing': 'Preparing...',
   'parse.readingStored': 'Reading stored feed...',
-  'parse.restoringTable': 'Restoring {table}...',
+  'parse.restoringTable': 'Restoring `{table}`...',
   'parse.buildingIndexes': 'Building indexes...',
   'parse.restoringFiles': 'Restoring files...',
   'parse.complete': 'Complete!',
@@ -142,9 +143,9 @@ export const load = {
   'parse.sessionOnly':
     'This browser does not let GTFS.zone store feeds here (for example in a private window). Edits last until this tab closes: export the feed to keep them.',
   'parse.networkConflict_one':
-    'This feed defines networks in networks.txt or route_networks.txt and also sets network_id on {count} route in routes.txt. GTFS forbids both, so the routes.network_id values are ignored and will not be exported.',
+    'This feed defines networks in `networks.txt` or `route_networks.txt` and also sets `network_id` on {count} route in `routes.txt`. GTFS forbids both, so the `routes.network_id` values are ignored and will not be exported.',
   'parse.networkConflict_other':
-    'This feed defines networks in networks.txt or route_networks.txt and also sets network_id on {count} routes in routes.txt. GTFS forbids both, so the routes.network_id values are ignored and will not be exported.',
+    'This feed defines networks in `networks.txt` or `route_networks.txt` and also sets `network_id` on {count} routes in `routes.txt`. GTFS forbids both, so the `routes.network_id` values are ignored and will not be exported.',
   'parse.noData': 'No GTFS data to export',
   'dbui.outOfDate': 'App is out of date',
   'dbui.outOfDateBody':

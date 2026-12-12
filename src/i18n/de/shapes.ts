@@ -8,7 +8,7 @@ export const shapes: Translation<typeof en> = {
   'shapes.within':
     'Höchstens {distance} von der ursprünglichen Linie entfernt.',
   'shapes.noShapesTxt':
-    'Keine shapes.txt in diesem Feed, oder sie hat keine Zeilen.',
+    'Keine `shapes.txt` in diesem Feed, oder sie hat keine Zeilen.',
   'shapes.noUsablePoints':
     'In diesem Feed wurden keine verwendbaren Shape-Punkte gefunden.',
   'shapes.importFromFeed': 'Linienverlauf aus diesem Feed importieren',
@@ -69,11 +69,11 @@ export const shapes: Translation<typeof en> = {
   'shapes.points_other': '{count} Punkte',
   'shapes.labelDelete': 'Linienverlauf {id} löschen',
   'shapes.deleteBodyTrips_one':
-    'Linienverlauf {id} und alle seine {points} löschen? {count} Fahrt nutzt ihn und hat danach keine shape_id.',
+    'Linienverlauf {id} und alle seine {points} löschen? {count} Fahrt nutzt ihn und hat danach keine `shape_id`.',
   'shapes.deleteBodyTrips_other':
-    'Linienverlauf {id} und alle seine {points} löschen? {count} Fahrten nutzen ihn und haben danach keine shape_id.',
+    'Linienverlauf {id} und alle seine {points} löschen? {count} Fahrten nutzen ihn und haben danach keine `shape_id`.',
   'shapes.labelDeleteTrips':
-    'Linienverlauf {id} löschen (shape_id bei {trips} geleert)',
+    'Linienverlauf {id} löschen (`shape_id` bei {trips} geleert)',
   'shapes.labelReplace': 'Linienverlauf {id} ersetzen ({count} Pkt.)',
   'shapes.replace': 'Ersetzen',
   'shapes.replaceGpx': 'Aus GPX ersetzen',

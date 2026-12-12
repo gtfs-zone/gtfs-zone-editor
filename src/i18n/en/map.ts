@@ -3,7 +3,7 @@ export const map = {
   'map.newStop': 'New stop',
   'map.invalidStop': 'Invalid stop',
   'map.stationNotEndpoint':
-    'Stations (location_type=1) cannot be pathway endpoints. Select a platform, entrance, generic node, or boarding area.',
+    'Stations (`location_type`=1) cannot be pathway endpoints. Select a platform, entrance, generic node, or boarding area.',
   'map.pathwayFrom': 'From: {id}. Now click the second stop to connect.',
   'map.invalidPathway': 'Invalid pathway',
   'map.sameEndpoints': 'The two endpoints must be different stops.',
@@ -29,7 +29,7 @@ export const map = {
   'geo.vertices': 'Vertices',
   'geo.bounds': 'Bounds',
   'geo.zoneGone':
-    'Zone {id} is no longer in locations.geojson. Reload the page.',
+    'Zone {id} is no longer in `locations.geojson`. Reload the page.',
   'geo.zoneUpdated': 'Updated geometry for zone {id}',
   'geo.noFeatureWithId':
     'No feature with id "{id}" in the GeoJSON. Found: {found}.',
@@ -52,7 +52,7 @@ export const map = {
   'geo.editIn': 'Edit in geojson.io',
   'geo.importFromUrl': 'Import from URL',
   'geo.pastedNoId':
-    'A pasted feature has no id. Every zone needs an `id` matching its location_id.',
+    'A pasted feature has no id. Every zone needs an `id` matching its `location_id`.',
   'geo.duplicateId': 'Duplicate zone id in the pasted GeoJSON: {id}',
   'geo.notPolygon':
     'Zone {id} came back with geometry {type}, expected a Polygon or MultiPolygon. Draw the zone in geojson.io first, then Share and paste the link.',

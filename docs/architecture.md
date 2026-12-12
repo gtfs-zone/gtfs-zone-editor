@@ -56,10 +56,14 @@ used. An absent value is `''`, so test with `||`, not `??`.
 GTFS allows two mutually exclusive on-disk forms, `routes.network_id` or the
 two network files. In the store it is always the two tables, `networks` +
 `route_networks`: import synthesizes them from `routes.network_id` when that is
-the form the feed used, and nothing reads `routes.network_id` afterwards. Which
+the form the feed used, then clears `routes.network_id`, and nothing reads it
+afterwards. Which
 form the feed arrived in is remembered as `networksMode` in the feed state
 and decides the export form, unless a network has gained a name (which forces
-the files form). Never write `routes.network_id` outside export.
+the files form). Never write `routes.network_id` outside export, with one
+exception: when the feed also has the network files, Check's
+`route_networks_specified_in_more_than_one_file` fixes clear it (after moving
+it into `route_networks`, or on its own), since import left it in place.
 
 ## Spec overlays
 
@@ -152,7 +156,18 @@ Every issue the Check pass raises names its row as a `ValidationEntity`
 field and a fix knows what to write. In `src/feed/feed-validate.ts`,
 `Sweep.error` and `Sweep.warning` take the entity; `Sweep.feedError` is
 the only way to raise without one, and takes only a `FEED_LEVEL_CODES` code
-(`src/utils/issue-codes.ts`): a missing, empty or unreadable file, or
-neither calendar file. A problem spanning rows (a route_networks conflict, a
+(`src/utils/issue-codes.ts`): an unreadable file, or neither calendar file.
+A missing or empty required file goes through `Sweep.fileError`, whose entity
+names the file alone. A problem spanning rows (a route_networks conflict, a
 fare product's rider categories) is raised once per row.
 `tests/issue-entities.test.ts` holds this over a broken feed.
+
+A file-level kind (`IssueKind.oneRow`: unknown, missing or empty files,
+unknown or missing columns) groups by code only, so Check lists it as one
+row with each file as an instance and the column as its detail.
+
+An issue about the whole row (`IssueKind.wholeRow`: unused rows, duplicates;
+or raised on no field) is marked on the row's key field (`service_id`,
+`stop_id`), and beside the page title only for files without a single key
+field (shapes.txt, feed_info.txt). `tests/whole-row-markers.test.ts` holds
+this.

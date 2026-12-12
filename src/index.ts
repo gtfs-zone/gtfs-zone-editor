@@ -77,6 +77,8 @@ import {
   openCheck,
   showCheckModal,
 } from './modules/check-modal';
+import { showStorageModal } from './modules/storage-modal';
+import { deepRunCount } from './modules/check-deep';
 import { ShapesManager } from './modules/shapes-manager';
 import { DOCK_ICONS, NAVBAR_ACTIONS } from './modules/navbar-action-list';
 import {
@@ -225,10 +227,12 @@ export class GTFSEditor {
     // Validation reruns once edits settle; the Check modal and export also run
     // it on demand when the issues are behind the feed.
     setFeedIssueRevalidator({
-      validate: () => this.validator.validateFeed(),
+      validate: (onProgress) => this.validator.validateFeed(onProgress),
       source: this.feed,
       getStalenessKey: () =>
-        `${this.feed.feedGeneration}:${this.feed.version}:${getShapeTolerance()}`,
+        `${this.feed.feedGeneration}:${this.feed.version}:${getShapeTolerance()}:${deepRunCount()}`,
+      getFeedGeneration: () =>
+        this.feed.isOpen ? this.feed.feedGeneration : null,
     });
     this.feed.onEdit(() => scheduleFeedIssuePass());
 
@@ -792,7 +796,7 @@ export class GTFSEditor {
       await shapesManager.open();
     });
 
-    router.register('fares', async (_modal, _transient, cancelled) => {
+    router.register('fares', async (modal, _transient, cancelled) => {
       if (
         (await showHelpPageOnce('fares', {
           continueLabel: t('help.continueFares'),
@@ -801,7 +805,7 @@ export class GTFSEditor {
       ) {
         return;
       }
-      await showFaresModal({ feed: this.feed });
+      await showFaresModal({ feed: this.feed }, modal.table);
     });
 
     router.register('transfers', (_modal, transient) =>
@@ -856,8 +860,20 @@ export class GTFSEditor {
       this.uiController.openFilesModal(modal.table)
     );
 
-    router.register('check', (modal) =>
-      showCheckModal({ feed: this.feed }, modal.table, modal.row)
+    router.register('check', async (modal, _transient, cancelled) => {
+      if (
+        (await showHelpPageOnce('check', {
+          continueLabel: t('help.continueCheck'),
+        })) &&
+        cancelled()
+      ) {
+        return;
+      }
+      await showCheckModal({ feed: this.feed }, modal.table, modal.row);
+    });
+
+    router.register('storage', (modal) =>
+      showStorageModal({ feed: this.feed }, modal.table)
     );
 
     this.pageStateManager.addNavigationHandler((event) => {
@@ -956,10 +972,10 @@ export class GTFSEditor {
 
     if (!canUndo && !canRedo) {
       if (undoTooltip) {
-        undoTooltip.dataset.tip = t('nav.nothingToUndo');
+        undoTooltip.title = t('nav.nothingToUndo');
       }
       if (redoTooltip) {
-        redoTooltip.dataset.tip = t('nav.nothingToRedo');
+        redoTooltip.title = t('nav.nothingToRedo');
       }
       return;
     }
@@ -972,11 +988,11 @@ export class GTFSEditor {
         if (undoTooltip) {
           if (canUndo) {
             const undoPatch = history.find((r) => r.version === currentVersion);
-            undoTooltip.dataset.tip = undoPatch
+            undoTooltip.title = undoPatch
               ? t('nav.undoLabel', { label: humanLabel(undoPatch.patch) })
               : t('nav.nothingToUndo');
           } else {
-            undoTooltip.dataset.tip = t('nav.nothingToUndo');
+            undoTooltip.title = t('nav.nothingToUndo');
           }
         }
 
@@ -985,11 +1001,11 @@ export class GTFSEditor {
             const redoPatch = history.find(
               (r) => r.version === currentVersion + 1
             );
-            redoTooltip.dataset.tip = redoPatch
+            redoTooltip.title = redoPatch
               ? t('nav.redoLabel', { label: humanLabel(redoPatch.patch) })
               : t('nav.nothingToRedo');
           } else {
-            redoTooltip.dataset.tip = t('nav.nothingToRedo');
+            redoTooltip.title = t('nav.nothingToRedo');
           }
         }
       })

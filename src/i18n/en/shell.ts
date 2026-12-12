@@ -88,5 +88,5 @@ export const shell = {
   'levels.usedBy': 'Used by',
   'levels.editStops': 'Edit stops on level {id}',
   'levels.empty':
-    'No levels yet. A level is a floor of a station, named by <code>stops.level_id</code> and used by pathways.',
+    'No levels yet. A level is a floor of a station, named by `stops.level_id` and used by pathways.',
 } as const;

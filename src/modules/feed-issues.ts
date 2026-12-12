@@ -8,18 +8,21 @@
  * optionally, a fix: a preview of what it changes on each instance and the
  * actions that apply it to a selection.
  *
- * Errors, warnings and cleanups are grouped: the info level carries row counts
- * (route_count, stop_count, ...), which are not problems. A cleanup is a
- * change that makes the feed smaller or tidier (shapes that simplify, unused
- * rows, duplicates); the sweep works out its value, which the kind previews.
+ * Severities are the validator's three: error, warning and info. Most infos
+ * are cleanups, changes that make the feed smaller or tidier (shapes that
+ * simplify, unused rows, duplicates); the sweep works out the value, which
+ * the kind previews.
  */
 
 import type { ValidationEntity, ValidationResults } from './gtfs-validator';
-import type {
-  IssueListRow,
-  IssueSeverity,
+import {
+  ruleSeverityLabel,
+  type IssueListRow,
+  type IssueRule,
+  type IssueSeverity,
 } from 'gtfs-zone-web-common/ui/issue-list';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
+import { getNaturalKeyField } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import {
   instanceSummary,
   type InstanceChange,
@@ -57,16 +60,24 @@ import {
   describeRedundantDelete,
 } from '../utils/redundant-exceptions-delete';
 import { describeMerge, mergeDuplicates } from '../utils/merge-duplicates';
+import {
+  describeRouteNetworkFix,
+  fixRouteNetworkIds,
+} from '../utils/route-network-fix';
 import { formatGtfsDate } from '../utils/gtfs-date';
 import { getEntityDisplay, renderOptionLabel } from '../utils/entity-display';
 import { CONFIG } from '../config';
+import { FARES_TABLES } from '../utils/fares-tables';
 import { getShapeTolerance } from '../utils/shape-tolerance';
 import { runWhenIdle } from '../utils/run-when-idle';
 import type { EditorFeed } from '../feed/editor-feed';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
+import { gtfsName } from 'gtfs-zone-web-common/gtfs/field';
+import { fillHtml, htmlText } from '../utils/html-text';
 import {
   ISSUE_CODES,
   validatorRuleUrl,
+  validatorSeverity,
   type IssueCode,
 } from '../utils/issue-codes';
 
@@ -75,14 +86,26 @@ export type FeedIssueRowSource = EditorFeed;
 
 /**
  * What `refreshFeedIssuesIfStale` needs to re-run a pass on its own: the
- * validator, the rows for the labels, and a key that tells it whether the feed
- * has moved since the last pass.
+ * validator, the rows for the labels, a key that tells it whether the feed
+ * has moved since the last pass, and the loaded feed's generation (null with
+ * no feed open).
  */
 export interface FeedIssueRevalidator {
-  validate(): Promise<ValidationResults>;
+  validate(
+    onProgress: (pass: string, progress: number) => void
+  ): Promise<ValidationResults>;
   source: FeedIssueRowSource;
   getStalenessKey(): string;
+  getFeedGeneration(): number | null;
 }
+
+/**
+ * Where the next published issues are: a pass running (its pass name and
+ * progress, 0 to 1), or scheduled passes held for the map.
+ */
+export type FeedIssuePassProgress =
+  | { waiting: false; pass: string; value: number }
+  | { waiting: true; pass: ''; value: 0 };
 
 /**
  * Files whose rows have their own page, and the page-state key to navigate by.
@@ -118,7 +141,22 @@ const ENTITY_PAGES: Record<
     idField: 'pathway_id',
     page: (pathway_id) => ({ type: 'pathway', pathway_id }),
   },
+  'shapes.txt': {
+    idField: 'shape_id',
+    page: (shape_id) => ({ type: 'shape', shape_id }),
+  },
 };
+
+/**
+ * shapes.txt codes raised once per shape, keyed by shape_id. The other
+ * shapes.txt codes key one point (`shape_id:shape_pt_sequence`) and stay
+ * unlinked, as shapes.txt rows are not mirrored.
+ */
+const WHOLE_SHAPE_CODES: ReadonlySet<IssueCode> = new Set<IssueCode>([
+  'shape_simplifiable',
+  'duplicate_shape',
+  'unused_shape',
+]);
 
 /** The href of an id's page, or undefined when its file has no page. */
 function idHref(file: string, id: string): string | undefined {
@@ -150,10 +188,16 @@ function withLink(message: string, link: string | InstanceLink): InstanceText {
  */
 export interface IssueKindAction {
   id: string;
+  /** The action's name in the fix choice. */
   label: string;
+  /**
+   * The apply button's text, also the confirm title: verb, count and what
+   * one instance is ("Delete 3 rows").
+   */
+  apply(selected: readonly IssueInstance[]): string;
   /** Deletes rows, so the confirm button is red. */
   destructive?: boolean;
-  /** The confirm modal's body, stating how many rows the run touches. */
+  /** The confirm modal's body as HTML, stating how many rows the run touches. */
   confirm(entities: ValidationEntity[]): string;
   /** Writes one patch and returns the result notification's text. */
   run(entities: ValidationEntity[], deps: EditableTableDeps): Promise<string>;
@@ -163,7 +207,7 @@ export interface IssueKindAction {
 export interface IssueKindFix {
   /**
    * What the fix would change on each entity, in the same order. Undefined
-   * for an entity it would leave alone, which then lists without a checkbox.
+   * for an entity it would leave alone, which then lists dimmed and cannot be selected.
    */
   preview(
     entities: ValidationEntity[],
@@ -173,17 +217,22 @@ export interface IssueKindFix {
 }
 
 export interface IssueKind {
+  /** HTML: names in the `.gtfs-name` style. */
   label(group: IssueGroup): string;
+  /** HTML, like `label`. */
   note?(group: IssueGroup): string | undefined;
   /** An instance's detail line; default `field: value`. */
   detail?(entity: ValidationEntity): InstanceText | undefined;
   /** The rows an instance groups, listed under it in place of its detail. */
   members?(entity: ValidationEntity): IssueInstanceMember[];
-  /** Each instance is a file: its label is the entity's file name. */
-  fileInstances?: boolean;
   /**
-   * The issue is about the whole row, not its key field: an entity page marks
-   * it beside the page title instead of on the field.
+   * One level 1 row for the code across every file and column: each instance
+   * is a file, labelled by its name, with the column as its detail.
+   */
+  oneRow?: boolean;
+  /**
+   * The issue is about the whole row: an entity page marks it on the row's key
+   * field, or beside the page title when the file has no single key field.
    */
   wholeRow?: boolean;
   fix?: IssueKindFix;
@@ -223,9 +272,14 @@ function collapsedList(items: string[], shown: number): InstanceText {
     : head;
 }
 
-/** `${file} rows ${text}`, the shape most labels take. */
+/** `issues.rows` as HTML, with `textHtml` (already HTML) in its `{text}`. */
+function rowsHtml(file: string, textHtml: string): string {
+  return fillHtml(tHtml('issues.rows', { file }), { text: textHtml });
+}
+
+/** `${file} rows ${text}`, the shape most labels take; `text` is HTML. */
 function rowsLabel(text: string): IssueKind['label'] {
-  return (group) => t('issues.rows', { file: group.file, text });
+  return (group) => rowsHtml(group.file, text);
 }
 
 /**
@@ -276,9 +330,16 @@ function duplicateKind(
         {
           id: 'merge-duplicates',
           label: t('issues.merge'),
+          apply: (selected) =>
+            t('issues.mergeApply', {
+              count: selected.reduce(
+                (sum, instance) => sum + (instance.members?.length ?? 0),
+                0
+              ),
+            }),
           destructive: true,
           confirm: (entities) =>
-            t('issues.mergeConfirm', {
+            tHtml('issues.mergeConfirm', {
               count: entities.reduce(
                 (sum, entity) => sum + (entity.cleanup?.members?.length ?? 0),
                 0
@@ -293,23 +354,30 @@ function duplicateKind(
   };
 }
 
-/** `${file} rows ${text}`, naming the field when the group has one. */
+/** `${file} rows ${text}`, naming the field when the group has one; HTML. */
 function fieldLabel(
   withField: (field: string) => string,
   without: string
 ): IssueKind['label'] {
   return (group) =>
-    t('issues.rows', {
-      file: group.file,
-      text: group.field ? withField(group.field) : without,
-    });
+    rowsHtml(group.file, group.field ? withField(group.field) : without);
 }
 
 /** The unclean-value notices: one fix for all three. */
+/** A deep pass notice: its detail is the message the rule wrote. */
+function deepKind(text: string, wholeRow = false): IssueKind {
+  return {
+    label: rowsLabel(text),
+    detail: (entity) =>
+      entity.detail ?? [{ name: entity.field }, `: ${entity.value}`],
+    ...(wholeRow && { wholeRow }),
+  };
+}
+
 function uncleanKind(label: IssueKind['label']): IssueKind {
   return {
     label,
-    note: () => t('issues.hiddenWhitespaceNote'),
+    note: () => tHtml('issues.hiddenWhitespaceNote'),
     fix: {
       // From the value the validator read, so a worker-only table previews
       // too. A value the fix would empty in a required field stays unfixed.
@@ -331,8 +399,9 @@ function uncleanKind(label: IssueKind['label']): IssueKind {
         {
           id: 'fix-whitespace',
           label: t('issues.fix'),
+          apply: (selected) => t('issues.fixApply', { count: selected.length }),
           confirm: (entities) =>
-            t('issues.fixConfirm', {
+            tHtml('issues.fixConfirm', {
               values: t('issues.values', { count: entities.length }),
             }),
           run: async (entities, deps) =>
@@ -353,7 +422,7 @@ function uncleanLabel(
     | 'issues.nonPrintableField'
 ): IssueKind['label'] {
   return (group) =>
-    t(key, { file: group.file, field: group.field || t('issues.value') });
+    tHtml(key, { file: group.file, field: group.field || t('issues.value') });
 }
 
 /** The unused-row cleanups: one delete for every file. */
@@ -367,11 +436,11 @@ function unusedKind(label: IssueKind['label']): IssueKind {
         throw new Error(`[FeedIssues] unused rows on ${group.file}`);
       }
       const refs = usageRefs(target)
-        .map((ref) => `${ref.table}.${ref.field}`)
+        .map((ref) => gtfsName(`${ref.table}.${ref.field}`))
         .join(', ');
-      const note = t('issues.unusedNote', { refs });
+      const note = fillHtml(tHtml('issues.unusedNote'), { refs });
       return group.file === 'stops.txt'
-        ? `${note} ${t('issues.unusedStopsNote')}`
+        ? `${note} ${tHtml('issues.unusedStopsNote')}`
         : note;
     },
     detail: () => undefined,
@@ -388,9 +457,11 @@ function unusedKind(label: IssueKind['label']): IssueKind {
         {
           id: 'delete-unused',
           label: t('issues.deleteUnused'),
+          apply: (selected) =>
+            t('issues.deleteRowsApply', { count: selected.length }),
           destructive: true,
           confirm: (entities) =>
-            t('issues.deleteUnusedConfirm', {
+            tHtml('issues.deleteUnusedConfirm', {
               count: entities.length,
               file: entities[0]?.file ?? '',
             }),
@@ -404,22 +475,22 @@ function unusedKind(label: IssueKind['label']): IssueKind {
 
 /** A prior-notice field the booking type forbids. */
 function bookingForbiddenKind(type: string): IssueKind {
-  return { label: rowsLabel(t('issues.bookingForbidden', { type })) };
+  return { label: rowsLabel(tHtml('issues.bookingForbidden', { type })) };
 }
 
 /** A field a pickup/drop-off window forbids. */
 function windowForbiddenKind(field: string): IssueKind {
-  return { label: rowsLabel(t('issues.flexForbidden', { field })) };
+  return { label: rowsLabel(tHtml('issues.flexForbidden', { field })) };
 }
 
 /** A missing prior-notice field. */
 function missingNamedKind(field: string): IssueKind {
-  return { label: rowsLabel(t('issues.missingNamed', { field })) };
+  return { label: rowsLabel(tHtml('issues.missingNamed', { field })) };
 }
 
 const invalidCodeKind: IssueKind = {
   label: (group) =>
-    t('issues.invalidCode', {
+    tHtml('issues.invalidCode', {
       file: group.file,
       field: group.field || t('issues.value'),
     }),
@@ -428,106 +499,372 @@ const invalidCodeKind: IssueKind = {
 const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   missing_required_field: {
     label: fieldLabel(
-      (field) => t('issues.missingNamed', { field }),
-      t('issues.missingRequiredField')
+      (field) => tHtml('issues.missingNamed', { field }),
+      tHtml('issues.missingRequiredField')
     ),
   },
-  missing_required_agency_id: { label: rowsLabel(t('issues.missingAgencyId')) },
-  route_both_short_and_long_name_missing: {
-    label: rowsLabel(t('issues.routeNameMissing')),
+  missing_required_agency_id: {
+    label: rowsLabel(tHtml('issues.missingAgencyId')),
   },
-  missing_stop_name: { label: rowsLabel(t('issues.missingStopName')) },
+  inconsistent_agency_timezone: {
+    label: rowsLabel(tHtml('issues.agencyTimezoneMismatch')),
+  },
+  inconsistent_agency_lang: {
+    label: rowsLabel(tHtml('issues.agencyLangMismatch')),
+  },
+  feed_info_lang_and_agency_lang_mismatch: {
+    label: rowsLabel(tHtml('issues.feedLangMismatch')),
+  },
+  missing_feed_contact_email_and_url: {
+    label: rowsLabel(tHtml('issues.feedContactMissing')),
+  },
+  missing_feed_info_date: {
+    label: rowsLabel(tHtml('issues.feedDateMissing')),
+  },
+  attribution_without_role: {
+    label: rowsLabel(tHtml('issues.attributionWithoutRole')),
+  },
+  route_short_name_too_long: {
+    label: rowsLabel(tHtml('issues.routeShortNameTooLong')),
+  },
+  route_long_name_contains_short_name: {
+    label: rowsLabel(tHtml('issues.routeLongNameContainsShort')),
+  },
+  same_name_and_description_for_route: {
+    label: rowsLabel(tHtml('issues.routeDescIsName')),
+  },
+  route_color_contrast: {
+    label: rowsLabel(tHtml('issues.routeColorContrast')),
+  },
+  duplicate_route_name: {
+    label: rowsLabel(tHtml('issues.duplicateRouteName')),
+  },
+  same_route_and_agency_url: {
+    label: rowsLabel(tHtml('issues.routeUrlIsAgencyUrl')),
+  },
+  same_stop_and_agency_url: {
+    label: rowsLabel(tHtml('issues.stopUrlIsAgencyUrl')),
+  },
+  same_stop_and_route_url: {
+    label: rowsLabel(tHtml('issues.stopUrlIsRouteUrl')),
+  },
+  missing_bike_allowance: { label: rowsLabel(tHtml('issues.bikeAllowance')) },
+  translation_unexpected_value: {
+    label: rowsLabel(tHtml('issues.translationUnexpectedValue')),
+  },
+  route_both_short_and_long_name_missing: {
+    label: rowsLabel(tHtml('issues.routeNameMissing')),
+  },
+  missing_stop_name: { label: rowsLabel(tHtml('issues.missingStopName')) },
   stop_without_location: {
-    label: rowsLabel(t('issues.stopWithoutLocation')),
+    label: rowsLabel(tHtml('issues.stopWithoutLocation')),
   },
   station_with_parent_station: {
-    label: rowsLabel(t('issues.stationWithParent')),
+    label: rowsLabel(tHtml('issues.stationWithParent')),
   },
   location_without_parent_station: {
-    label: rowsLabel(t('issues.parentRequired')),
+    label: rowsLabel(tHtml('issues.parentRequired')),
   },
   wrong_parent_location_type: {
-    label: rowsLabel(t('issues.wrongParentType')),
+    label: rowsLabel(tHtml('issues.wrongParentType')),
   },
   stop_access_specified_for_incorrect_location: {
-    label: rowsLabel(t('issues.accessIncorrectLocation')),
+    label: rowsLabel(tHtml('issues.accessIncorrectLocation')),
   },
   stop_access_specified_for_stop_with_no_parent_station: {
-    label: rowsLabel(t('issues.accessNoParent')),
+    label: rowsLabel(tHtml('issues.accessNoParent')),
   },
   location_with_unexpected_stop_time: {
-    label: rowsLabel(t('issues.unexpectedStopTime')),
+    label: rowsLabel(tHtml('issues.unexpectedStopTime')),
   },
-  missing_level_id: { label: rowsLabel(t('issues.missingLevel')) },
-  missing_required_element: missingNamedKind('id'),
-  missing_required_file: { label: rowsLabel(t('issues.missingRequiredFile')) },
+  missing_level_id: { label: rowsLabel(tHtml('issues.missingLevel')) },
+  bidirectional_exit_gate: {
+    label: rowsLabel(tHtml('issues.bidirectionalExitGate')),
+  },
+  pathway_to_wrong_location_type: {
+    label: rowsLabel(tHtml('issues.pathwayToStation')),
+  },
+  pathway_to_platform_with_boarding_areas: {
+    label: rowsLabel(tHtml('issues.pathwayToPlatformWithBoardingAreas')),
+  },
+  pathway_to_stop_with_access_outside_of_station_pathways: {
+    label: rowsLabel(tHtml('issues.pathwayToStreetAccessStop')),
+  },
+  pathway_unreachable_location: {
+    label: rowsLabel(tHtml('issues.pathwayUnreachable')),
+  },
+  transfer_with_invalid_stop_location_type: {
+    label: rowsLabel(tHtml('issues.transferStopType')),
+  },
+  transfer_with_invalid_trip_and_route: {
+    label: rowsLabel(tHtml('issues.transferTripAndRoute')),
+  },
+  transfer_with_invalid_trip_and_stop: {
+    label: rowsLabel(tHtml('issues.transferTripAndStop')),
+  },
+  same_name_and_description_for_stop: {
+    label: rowsLabel(tHtml('issues.sameNameAndDescription')),
+  },
+  child_stop_too_far_from_parent_station: {
+    label: rowsLabel(tHtml('issues.childStopTooFar')),
+  },
+  irrelevant_max_slope_set_for_pathway_mode: {
+    label: rowsLabel(tHtml('issues.irrelevantMaxSlope')),
+  },
+  pathway_loop: { label: rowsLabel(tHtml('issues.pathwayLoop')) },
+  pathway_dangling_generic_node: {
+    label: rowsLabel(tHtml('issues.pathwayDanglingNode')),
+  },
+  transfer_distance_too_large: {
+    label: rowsLabel(tHtml('issues.transferTooFar')),
+  },
+  transfer_with_suspicious_mid_trip_in_seat: {
+    label: rowsLabel(tHtml('issues.transferMidTripInSeat')),
+  },
+  inconsistent_route_type_for_in_seat_transfer: {
+    label: rowsLabel(tHtml('issues.transferInSeatRouteType')),
+  },
+  platform_without_parent_station: {
+    label: rowsLabel(tHtml('issues.platformWithoutParent')),
+  },
+  parent_station_missing_timezone: {
+    label: rowsLabel(tHtml('issues.parentMissingTimezone')),
+  },
+  child_stop_far_from_parent_station: {
+    label: rowsLabel(tHtml('issues.childStopFar')),
+  },
+  stop_without_zone_id: { label: rowsLabel(tHtml('issues.stopWithoutZone')) },
+  transfer_distance_above_2_km: {
+    label: rowsLabel(tHtml('issues.transferAbove2Km')),
+  },
+  transfer_walking_speed_too_fast: {
+    label: rowsLabel(tHtml('issues.transferWalkingSpeed')),
+  },
+  service_has_no_active_day_of_the_week: {
+    label: rowsLabel(tHtml('issues.noActiveDay')),
+    wholeRow: true,
+  },
+  expired_calendar: { label: rowsLabel(tHtml('issues.expiredCalendar')) },
+  feed_expiration_date7_days: {
+    label: rowsLabel(tHtml('issues.feedExpiration7')),
+  },
+  feed_expiration_date30_days: {
+    label: rowsLabel(tHtml('issues.feedExpiration30')),
+  },
+  future_feed: { label: rowsLabel(tHtml('issues.futureFeed')) },
+  future_calendar: { label: rowsLabel(tHtml('issues.futureCalendar')) },
+  big_gap_in_service: {
+    label: rowsLabel(tHtml('issues.bigGapInService')),
+    wholeRow: true,
+  },
+  service_extends_far_in_the_future: {
+    label: rowsLabel(tHtml('issues.serviceExtendsFar')),
+  },
+  feed_valid_beyond_total_service_window: {
+    label: rowsLabel(tHtml('issues.feedBeyondWindow')),
+  },
+  missing_required_element: {
+    label: fieldLabel(
+      (field) => tHtml('issues.missingNamed', { field }),
+      tHtml('issues.missingNamed', { field: 'id' })
+    ),
+  },
+  // Deeper validation: the detail is the full message
+  stops_too_close: deepKind(tHtml('issues.stopsTooClose'), true),
+  stations_too_close: deepKind(tHtml('issues.stationsTooClose'), true),
+  stop_too_close_to_non_parent_station: deepKind(
+    tHtml('issues.stopTooCloseToStation')
+  ),
+  duplicate_trips: deepKind(tHtml('issues.duplicateTrips'), true),
+  block_trips_with_overlapping_stop_times: deepKind(
+    tHtml('issues.blockOverlap')
+  ),
+  fast_travel_between_consecutive_stops: deepKind(tHtml('issues.fastTravel')),
+  fast_travel_between_far_stops: deepKind(tHtml('issues.fastTravelFar')),
+  stop_too_far_from_shape: deepKind(tHtml('issues.stopTooFarFromShape')),
+  stop_too_far_from_shape_using_user_distance: deepKind(
+    tHtml('issues.stopTooFarFromShapeUserDistance')
+  ),
+  stop_has_too_many_matches_for_shape: deepKind(
+    tHtml('issues.stopTooManyMatches')
+  ),
+  stops_match_shape_out_of_order: deepKind(tHtml('issues.stopsOutOfOrder')),
+  unusable_trip: { label: rowsLabel(tHtml('issues.unusableTrip')) },
+  missing_trip_edge: { label: rowsLabel(tHtml('issues.missingTripEdge')) },
+  stop_time_with_only_arrival_or_departure_time: {
+    label: rowsLabel(tHtml('issues.onlyArrivalOrDeparture')),
+  },
+  stop_time_with_arrival_before_previous_departure_time: {
+    label: rowsLabel(tHtml('issues.arrivalBeforePreviousDeparture')),
+  },
+  stop_time_timepoint_without_times: {
+    label: rowsLabel(tHtml('issues.timepointWithoutTimes')),
+  },
+  missing_timepoint_value: {
+    label: rowsLabel(tHtml('issues.missingTimepointValue')),
+  },
+  too_many_consecutive_stop_times_with_same_time: {
+    label: rowsLabel(tHtml('issues.sameTimeRun')),
+  },
+  decreasing_or_equal_stop_time_distance: {
+    label: rowsLabel(tHtml('issues.decreasingStopTimeDistance')),
+  },
+  forbidden_shape_dist_traveled: {
+    label: rowsLabel(tHtml('issues.forbiddenShapeDistTraveled')),
+  },
+  trip_headsign_matches_intermediate_stop: {
+    label: rowsLabel(tHtml('issues.headsignMatchesIntermediateStop')),
+  },
+  trip_with_shape_dist_traveled_but_no_shape_distances: {
+    label: rowsLabel(tHtml('issues.shapeWithoutDistances')),
+  },
+  trip_distance_exceeds_shape_distance: {
+    label: rowsLabel(tHtml('issues.tripDistanceExceedsShape')),
+  },
+  trip_distance_exceeds_shape_distance_below_threshold: {
+    label: rowsLabel(tHtml('issues.tripDistanceExceedsShapeNear')),
+  },
+  inconsistent_route_type_for_block_id: {
+    label: rowsLabel(tHtml('issues.blockRouteTypes')),
+  },
+  decreasing_shape_distance: {
+    label: rowsLabel(tHtml('issues.decreasingShapeDistance')),
+  },
+  equal_shape_distance_diff_coordinates: {
+    label: rowsLabel(tHtml('issues.equalShapeDistance')),
+  },
+  equal_shape_distance_diff_coordinates_distance_below_threshold: {
+    label: rowsLabel(tHtml('issues.equalShapeDistanceNear')),
+  },
+  equal_shape_distance_same_coordinates: {
+    label: rowsLabel(tHtml('issues.duplicateShapePoint')),
+  },
+  single_shape_point: { label: rowsLabel(tHtml('issues.singleShapePoint')) },
+  missing_required_file: {
+    label: () => tHtml('issues.missingRequiredFile'),
+    oneRow: true,
+  },
   missing_calendar_and_calendar_date_files: {
-    label: rowsLabel(t('issues.missingCalendar')),
+    label: rowsLabel(tHtml('issues.missingCalendar')),
   },
   foreign_key_violation: {
     label: (group) => {
       if (group.file === 'routes.txt' && group.field === 'agency_id') {
-        return t('issues.routesBadAgency');
+        return tHtml('issues.routesBadAgency');
       }
       return group.field
-        ? t('issues.badRefField', { file: group.file, field: group.field })
-        : t('issues.badRef', { file: group.file });
+        ? tHtml('issues.badRefField', { file: group.file, field: group.field })
+        : tHtml('issues.badRef', { file: group.file });
     },
     note: (group) =>
       group.file === 'routes.txt' && group.field === 'agency_id'
-        ? t('issues.routesBadAgencyNote')
+        ? tHtml('issues.routesBadAgencyNote')
         : undefined,
   },
-  empty_required_file: { label: rowsLabel(t('issues.empty')) },
-  duplicate_key: { label: rowsLabel(t('issues.duplicateKey')) },
+  empty_required_file: {
+    label: () => tHtml('issues.emptyRequiredFile'),
+    oneRow: true,
+  },
+  duplicate_key: { label: rowsLabel(tHtml('issues.duplicateKey')) },
   duplicate_geography_id: {
-    label: rowsLabel(t('issues.duplicateGeographyId')),
+    label: rowsLabel(tHtml('issues.duplicateGeographyId')),
   },
   number_out_of_range: {
     label: fieldLabel(
-      (field) => t('issues.outOfRangeField', { field }),
-      t('issues.outOfRange')
+      (field) => tHtml('issues.outOfRangeField', { field }),
+      tHtml('issues.outOfRange')
     ),
   },
-  invalid_date: { label: rowsLabel(t('issues.invalidDate')) },
-  invalid_time: { label: rowsLabel(t('issues.invalidTime')) },
-  invalid_integer: { label: rowsLabel(t('issues.invalidNumber')) },
-  invalid_url: { label: rowsLabel(t('issues.invalidUrl')) },
+  invalid_date: { label: rowsLabel(tHtml('issues.invalidDate')) },
+  invalid_time: { label: rowsLabel(tHtml('issues.invalidTime')) },
+  invalid_integer: { label: rowsLabel(tHtml('issues.invalidNumber')) },
+  invalid_url: { label: rowsLabel(tHtml('issues.invalidUrl')) },
   invalid_language_code: invalidCodeKind,
   invalid_timezone: invalidCodeKind,
   invalid_currency: invalidCodeKind,
   unexpected_enum_value: {
     label: (group) =>
-      t('issues.unexpectedEnum', {
+      tHtml('issues.unexpectedEnum', {
         file: group.file,
         field: group.field || t('issues.value'),
       }),
   },
-  start_and_end_range_equal: { label: rowsLabel(t('issues.rangeEqual')) },
+  start_and_end_range_equal: { label: rowsLabel(tHtml('issues.rangeEqual')) },
   start_and_end_range_out_of_order: {
-    label: rowsLabel(t('issues.rangeOrder')),
+    label: rowsLabel(tHtml('issues.rangeOrder')),
+  },
+  empty_file: {
+    label: () => tHtml('issues.emptyFile'),
+    oneRow: true,
+  },
+  missing_required_column: {
+    label: () => tHtml('issues.missingColumn'),
+    oneRow: true,
+  },
+  invalid_character: {
+    label: (group) =>
+      rowsHtml(
+        group.file,
+        tHtml('issues.invalidCharacter', {
+          field: group.field || t('issues.value'),
+        })
+      ),
+  },
+  invalid_color: { label: rowsLabel(tHtml('issues.invalidColor')) },
+  invalid_currency_amount: {
+    label: rowsLabel(tHtml('issues.invalidCurrencyAmount')),
+  },
+  invalid_email: { label: rowsLabel(tHtml('issues.invalidEmail')) },
+  invalid_float: { label: rowsLabel(tHtml('issues.invalidNumber')) },
+  point_near_origin: { label: rowsLabel(tHtml('issues.nearOrigin')) },
+  point_near_pole: { label: rowsLabel(tHtml('issues.nearPole')) },
+  missing_recommended_field: {
+    label: fieldLabel(
+      (field) => tHtml('issues.missingNamed', { field }),
+      tHtml('issues.missingRecommendedField')
+    ),
+  },
+  missing_recommended_file: {
+    label: () => tHtml('issues.missingRecommendedFile'),
+    oneRow: true,
+  },
+  more_than_one_entity: {
+    label: rowsLabel(tHtml('issues.moreThanOne')),
+    wholeRow: true,
+  },
+  unknown_column: {
+    label: () => tHtml('issues.unknownColumn'),
+    note: () => tHtml('issues.unknownColumnNote'),
+    oneRow: true,
+  },
+  mixed_case_recommended_field: {
+    label: (group) =>
+      rowsHtml(
+        group.file,
+        tHtml('issues.mixedCase', { field: group.field || t('issues.value') })
+      ),
   },
   malformed_json: {
-    label: (group) => t('issues.malformedJson', { file: group.file }),
+    label: (group) => tHtml('issues.malformedJson', { file: group.file }),
   },
   unsupported_geometry_type: {
-    label: (group) => t('issues.unsupportedGeometry', { file: group.file }),
+    label: (group) => tHtml('issues.unsupportedGeometry', { file: group.file }),
   },
   invalid_geometry: {
-    label: (group) => t('issues.invalidGeometry', { file: group.file }),
+    label: (group) => tHtml('issues.invalidGeometry', { file: group.file }),
   },
   conditional_presence: {
-    label: rowsLabel(t('issues.conditional')),
+    label: rowsLabel(tHtml('issues.conditional')),
   },
-  forbidden_geography_id: { label: rowsLabel(t('issues.flexIdConflict')) },
+  forbidden_geography_id: { label: rowsLabel(tHtml('issues.flexIdConflict')) },
   missing_pickup_or_drop_off_window: {
-    label: rowsLabel(t('issues.flexWindowMissing')),
+    label: rowsLabel(tHtml('issues.flexWindowMissing')),
   },
   forbidden_arrival_or_departure_time: {
-    label: rowsLabel(t('issues.flexTimesWithWindow')),
+    label: rowsLabel(tHtml('issues.flexTimesWithWindow')),
   },
   invalid_pickup_drop_off_window: {
-    label: rowsLabel(t('issues.flexWindowOrder')),
+    label: rowsLabel(tHtml('issues.flexWindowOrder')),
   },
   forbidden_pickup_type: windowForbiddenKind('pickup_type'),
   forbidden_drop_off_type: windowForbiddenKind('drop_off_type'),
@@ -538,11 +875,11 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   forbidden_same_day_booking_field_value: bookingForbiddenKind('1'),
   forbidden_prior_day_booking_field_value: bookingForbiddenKind('2'),
   forbidden_prior_notice_start_day: {
-    label: rowsLabel(t('issues.startDayWithMax')),
+    label: rowsLabel(tHtml('issues.startDayWithMax')),
   },
   forbidden_prior_notice_start_time: {
     label: rowsLabel(
-      t('issues.withoutField', {
+      tHtml('issues.withoutField', {
         field: 'prior_notice_start_time',
         other: 'prior_notice_start_day',
       })
@@ -554,15 +891,57 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   missing_prior_notice_last_day: missingNamedKind('prior_notice_last_day'),
   missing_prior_notice_last_time: missingNamedKind('prior_notice_last_time'),
   missing_prior_notice_start_time: missingNamedKind('prior_notice_start_time'),
+  duplicate_fare_media: {
+    label: rowsLabel(tHtml('issues.duplicateFareMedia')),
+  },
+  fare_transfer_rule_invalid_transfer_count: {
+    label: rowsLabel(tHtml('issues.transferCountInvalid')),
+  },
+  fare_transfer_rule_with_forbidden_transfer_count: {
+    label: rowsLabel(tHtml('issues.transferCountForbidden')),
+  },
+  fare_transfer_rule_without_transfer_count: {
+    label: rowsLabel(tHtml('issues.transferCountMissing')),
+  },
+  timeframe_overlap: { label: rowsLabel(tHtml('issues.timeframeOverlap')) },
+  geo_json_unknown_element: {
+    label: (group) =>
+      tHtml('issues.geoJsonUnknownElement', { file: group.file }),
+  },
+  unsupported_feature_type: {
+    label: (group) =>
+      tHtml('issues.unsupportedFeatureType', { file: group.file }),
+  },
+  unsupported_geo_json_type: {
+    label: (group) =>
+      tHtml('issues.unsupportedGeoJsonType', { file: group.file }),
+  },
+  overlapping_zone_and_pickup_drop_off_window: {
+    label: rowsLabel(tHtml('issues.zoneWindowOverlap')),
+  },
+  missing_stop_times_record: {
+    label: rowsLabel(tHtml('issues.missingStopTimesRecord')),
+  },
+  missing_pickup_drop_off_booking_rule_id: {
+    label: rowsLabel(tHtml('issues.bookingRuleMissing')),
+  },
+  invalid_prior_notice_duration_min: {
+    label: rowsLabel(tHtml('issues.priorNoticeDurationOrder')),
+  },
+  prior_notice_last_day_after_start_day: {
+    label: rowsLabel(tHtml('issues.priorNoticeLastDayAfterStart')),
+  },
   timeframe_only_start_or_end_time_specified: {
-    label: rowsLabel(t('issues.onlyOneOf', { a: 'start_time', b: 'end_time' })),
+    label: rowsLabel(
+      tHtml('issues.onlyOneOf', { a: 'start_time', b: 'end_time' })
+    ),
   },
   timeframe_start_or_end_time_greater_than_twenty_four_hours: {
-    label: rowsLabel(t('issues.timeAfter24')),
+    label: rowsLabel(tHtml('issues.timeAfter24')),
   },
   fare_transfer_rule_duration_limit_without_type: {
     label: rowsLabel(
-      t('issues.withoutField', {
+      tHtml('issues.withoutField', {
         field: 'duration_limit',
         other: 'duration_limit_type',
       })
@@ -570,27 +949,27 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   },
   fare_transfer_rule_duration_limit_type_without_duration_limit: {
     label: rowsLabel(
-      t('issues.withoutField', {
+      tHtml('issues.withoutField', {
         field: 'duration_limit_type',
         other: 'duration_limit',
       })
     ),
   },
-  invalid_area_assignment: { label: rowsLabel(t('issues.invalidArea')) },
+  invalid_area_assignment: { label: rowsLabel(tHtml('issues.invalidArea')) },
   translation_unknown_table_name: {
-    label: () => t('issues.translationUnknownTable'),
+    label: () => tHtml('issues.translationUnknownTable'),
   },
   translation_unknown_field_name: {
-    label: () => t('issues.translationUnknownField'),
+    label: () => tHtml('issues.translationUnknownField'),
   },
   translation_foreign_key_violation: {
-    label: () => t('issues.translationOrphanedRecord'),
+    label: () => tHtml('issues.translationOrphanedRecord'),
   },
   translation_unknown_field_value: {
-    label: () => t('issues.translationOrphanedValue'),
+    label: () => tHtml('issues.translationOrphanedValue'),
   },
   unused_trip: {
-    label: rowsLabel(t('issues.noStopTimes')),
+    label: rowsLabel(tHtml('issues.noStopTimes')),
     fix: {
       preview: (entities, source) => {
         const frequencies = source ? frequenciesPerTrip(source) : new Map();
@@ -608,9 +987,11 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         {
           id: 'delete-trips',
           label: t('issues.deleteTrips'),
+          apply: (selected) =>
+            t('issues.deleteRowsApply', { count: selected.length }),
           destructive: true,
           confirm: (entities) =>
-            t('issues.deleteTripsConfirm', {
+            tHtml('issues.deleteTripsConfirm', {
               trips: t('count.trips', { count: entities.length }),
             }),
           run: async (entities, deps) =>
@@ -625,24 +1006,66 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     },
   },
   orphaned_stop: {
-    label: rowsLabel(t('issues.orphaned')),
-    note: () => t('issues.orphanedNote'),
+    label: rowsLabel(tHtml('issues.orphaned')),
+    note: () => tHtml('issues.orphanedNote'),
   },
   unpaired_flex_row: {
-    label: rowsLabel(t('issues.unpairedFlex')),
-    note: () => t('issues.unpairedFlexNote'),
+    label: rowsLabel(tHtml('issues.unpairedFlex')),
+    note: () => tHtml('issues.unpairedFlexNote'),
   },
   fare_product_with_multiple_default_rider_categories: {
-    label: () => t('issues.riderDefaultMany'),
+    label: () => tHtml('issues.riderDefaultMany'),
   },
   fare_product_without_default_rider_category: {
-    label: () => t('issues.riderDefaultNone'),
+    label: () => tHtml('issues.riderDefaultNone'),
   },
   route_networks_specified_in_more_than_one_file: {
-    label: rowsLabel(t('issues.networkConflict')),
+    label: rowsLabel(tHtml('issues.networkConflict')),
+    note: () => tHtml('issues.networkConflictNote'),
+    fix: {
+      preview: (entities, source) =>
+        entities.map((entity) => {
+          const network = entity.value.trim();
+          const link = source?.byKey('route_networks', entity.id);
+          return {
+            text: link
+              ? t('issues.networkAlreadyLinked', {
+                  network: link.network_id ?? '',
+                })
+              : t('issues.networkMoveInto', { network }),
+          };
+        }),
+      actions: [
+        {
+          id: 'move-network-ids',
+          label: t('issues.networkMove'),
+          apply: (selected) =>
+            t('issues.networkMoveApply', { count: selected.length }),
+          confirm: (entities) =>
+            tHtml('issues.networkMoveConfirm', { count: entities.length }),
+          run: async (entities, deps) =>
+            describeRouteNetworkFix(
+              await fixRouteNetworkIds(entities, deps.feed, true)
+            ),
+        },
+        {
+          id: 'clear-network-ids',
+          label: t('issues.networkClear'),
+          apply: (selected) =>
+            t('issues.networkClearApply', { count: selected.length }),
+          destructive: true,
+          confirm: (entities) =>
+            tHtml('issues.networkClearConfirm', { count: entities.length }),
+          run: async (entities, deps) =>
+            describeRouteNetworkFix(
+              await fixRouteNetworkIds(entities, deps.feed, false)
+            ),
+        },
+      ],
+    },
   },
   missing_coords_inherited: {
-    label: rowsLabel(t('issues.inheritedCoords')),
+    label: rowsLabel(tHtml('issues.inheritedCoords')),
   },
   leading_or_trailing_whitespaces: uncleanKind(
     uncleanLabel('issues.hiddenWhitespaceField')
@@ -651,20 +1074,19 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
   non_ascii_or_non_printable_char: uncleanKind(
     uncleanLabel('issues.nonPrintableField')
   ),
-  overlapping_frequency: { label: rowsLabel(t('issues.frequencyOverlap')) },
+  overlapping_frequency: { label: rowsLabel(tHtml('issues.frequencyOverlap')) },
   frequency_end_ambiguous: {
-    label: rowsLabel(t('issues.frequencyEnd')),
+    label: rowsLabel(tHtml('issues.frequencyEnd')),
   },
   unknown_file: {
-    label: () => t('issues.unknownFiles'),
-    note: () => t('issues.unknownFileNote'),
-    detail: () => undefined,
-    fileInstances: true,
+    label: () => tHtml('issues.unknownFiles'),
+    note: () => tHtml('issues.unknownFileNote'),
+    oneRow: true,
   },
   shape_simplifiable: {
-    label: () => t('issues.shapesSimplify'),
+    label: () => tHtml('issues.shapesSimplify'),
     note: () =>
-      t('issues.shapesSimplifyNote', {
+      tHtml('issues.shapesSimplifyNote', {
         distance: formatDistance(getShapeTolerance()),
       }),
     detail: () => undefined,
@@ -690,8 +1112,10 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         {
           id: 'simplify-shapes',
           label: t('issues.simplify'),
+          apply: (selected) =>
+            t('issues.simplifyApply', { count: selected.length }),
           confirm: (entities) =>
-            t('issues.simplifyConfirm', {
+            tHtml('issues.simplifyConfirm', {
               shapes: t('shapes.count', { count: entities.length }),
               distance: formatDistance(getShapeTolerance()),
             }),
@@ -708,8 +1132,8 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     },
   },
   route_text_contrast: {
-    label: () => t('issues.routeTextContrast'),
-    note: () => t('issues.routeTextContrastNote'),
+    label: () => tHtml('issues.routeTextContrast'),
+    note: () => tHtml('issues.routeTextContrastNote'),
     fix: {
       preview: (entities) =>
         entities.map((entity) => ({
@@ -720,8 +1144,10 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         {
           id: 'route-text-color',
           label: t('issues.setTextColor'),
+          apply: (selected) =>
+            t('issues.setTextColorApply', { count: selected.length }),
           confirm: (entities) =>
-            t('issues.setTextColorConfirm', {
+            tHtml('issues.setTextColorConfirm', {
               routes: t('count.routes', { count: entities.length }),
             }),
           run: async (entities, deps) =>
@@ -736,15 +1162,19 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
       ],
     },
   },
-  unused_row: unusedKind((group) => t('issues.unused', { file: group.file })),
-  unused_shape: unusedKind((group) => t('issues.unused', { file: group.file })),
-  unused_station: unusedKind(() => t('issues.unusedStations')),
+  unused_row: unusedKind((group) =>
+    tHtml('issues.unused', { file: group.file })
+  ),
+  unused_shape: unusedKind((group) =>
+    tHtml('issues.unused', { file: group.file })
+  ),
+  unused_station: unusedKind(() => tHtml('issues.unusedStations')),
   stop_without_stop_time: unusedKind((group) =>
-    t('issues.unused', { file: group.file })
+    tHtml('issues.unused', { file: group.file })
   ),
   redundant_exception: {
-    label: () => t('issues.redundantExceptions'),
-    note: () => t('issues.redundantExceptionsNote'),
+    label: () => tHtml('issues.redundantExceptions'),
+    note: () => tHtml('issues.redundantExceptionsNote'),
     detail: (entity) => {
       return collapsedList(
         entity.value.split(' ').map(formatGtfsDate),
@@ -771,9 +1201,11 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         {
           id: 'delete-redundant-exceptions',
           label: t('issues.deleteRedundant'),
+          apply: (selected) =>
+            t('issues.deleteRedundantApply', { count: selected.length }),
           destructive: true,
           confirm: (entities) =>
-            t('issues.deleteRedundantConfirm', {
+            tHtml('issues.deleteRedundantConfirm', {
               exceptions: t('count.exceptions', {
                 count: entities.reduce(
                   (sum, entity) => sum + (entity.cleanup?.removes ?? 0),
@@ -791,31 +1223,31 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     },
   },
   duplicate_shape: duplicateKind(
-    () => t('issues.duplicateShapes'),
-    () => t('issues.duplicateShapesNote'),
+    () => tHtml('issues.duplicateShapes'),
+    () => tHtml('issues.duplicateShapesNote'),
     'shapes.txt'
   ),
   duplicate_service: duplicateKind(
-    () => t('issues.duplicateServices'),
-    () => t('issues.duplicateServicesNote'),
+    () => tHtml('issues.duplicateServices'),
+    () => tHtml('issues.duplicateServicesNote'),
     'calendar_dates.txt'
   ),
   duplicate_stop: duplicateKind(
-    () => t('issues.duplicateStops'),
+    () => tHtml('issues.duplicateStops'),
     () =>
-      t('issues.duplicateStopsNote', {
+      tHtml('issues.duplicateStopsNote', {
         radius: CONFIG.DUPLICATE_STOP_RADIUS_M,
       }),
     'stops.txt'
   ),
   service_window_outside_feed_period: {
     label: (group) =>
-      t(
+      tHtml(
         group.field === 'feed_start_date'
           ? 'issues.feedStartsLate'
           : 'issues.feedEndsEarly'
       ),
-    note: () => t('issues.feedInfoWindowNote'),
+    note: () => tHtml('issues.feedInfoWindowNote'),
     detail: () => undefined,
     fix: {
       preview: (entities) =>
@@ -827,8 +1259,12 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
         {
           id: 'widen-feed-dates',
           label: t('issues.widenFeedDates'),
+          apply: (selected) =>
+            t('issues.widenFeedDatesApply', { count: selected.length }),
           confirm: (entities) =>
-            t('issues.widenFeedDatesConfirm', { field: entities[0]?.field }),
+            tHtml('issues.widenFeedDatesConfirm', {
+              field: entities[0]?.field,
+            }),
           run: async (entities, deps) =>
             describeCleanupValues(
               await applyCleanupValues(
@@ -911,16 +1347,59 @@ let pending: Promise<void> | null = null;
 /** Bumped on every publish, so a caller can tell whether its wait published. */
 let publishCount = 0;
 
+/** The feed generation the published issues were derived from. */
+let publishedGeneration: number | null = null;
+
+/** The running pass's progress, while one runs. */
+let passRunning: { pass: string; value: number } | null = null;
+
+const progressListeners = new Set<() => void>();
+
+/** Run `listener` whenever `getFeedIssuePassProgress` may have changed. */
+export function onFeedIssuePassProgress(listener: () => void): () => void {
+  progressListeners.add(listener);
+  return () => progressListeners.delete(listener);
+}
+
+function progressChanged(): void {
+  for (const listener of progressListeners) {
+    try {
+      listener();
+    } catch (error) {
+      console.error('[FeedIssues] progress listener failed:', error);
+    }
+  }
+}
+
+/** The pass running, or held for the map; null when neither. */
+export function getFeedIssuePassProgress(): FeedIssuePassProgress | null {
+  if (passRunning) {
+    return { waiting: false, ...passRunning };
+  }
+  return passGate ? { waiting: true, pass: '', value: 0 } : null;
+}
+
+/**
+ * Whether the published issues come from the loaded feed, even if edits have
+ * moved it on since. False from a feed load until its first pass publishes.
+ */
+export function feedIssuesFromLoadedFeed(): boolean {
+  const generation = revalidator?.getFeedGeneration() ?? null;
+  return generation === null || generation === publishedGeneration;
+}
+
 /** One issue kind in one file / field, with every row it was raised on. */
 export interface IssueGroup {
   file: string;
   code: IssueCode;
   field: string;
-  severity: Extract<IssueSeverity, 'error' | 'warning' | 'cleanup'>;
+  severity: Extract<IssueSeverity, 'error' | 'warning' | 'info'>;
   count: number;
   entities: ValidationEntity[];
   /** Messages raised without a row, e.g. a missing file. */
   loose: string[];
+  /** Raised by the deeper validation, kept until an edit touches its files. */
+  deep?: boolean;
 }
 
 /** A group's key in the issue list and in `modal_table`. */
@@ -932,7 +1411,8 @@ export function groupKey(group: IssueGroup): string {
  * Groups messages by file, code and field. Field is part of the key because a
  * single file raises foreign_key_violation for several different columns, and
  * "stop_times rows with a stop_id that does not exist" is actionable where
- * "stop_times rows referencing a record that does not exist" is not.
+ * "stop_times rows referencing a record that does not exist" is not. A
+ * `oneRow` kind groups by code only, under file `feed` and no field.
  */
 export function deriveFeedIssueGroups(
   results: ValidationResults
@@ -941,14 +1421,16 @@ export function deriveFeedIssueGroups(
   const levels = [
     ['error', results.errors],
     ['warning', results.warnings],
-    ['cleanup', results.cleanup],
+    ['info', results.info],
   ] as const;
   for (const [severity, messages] of levels) {
     for (const message of messages) {
+      const code = asIssueCode(message.code);
+      const oneRow = issueKind(code).oneRow === true;
       const candidate: IssueGroup = {
-        file: message.file ?? 'feed',
-        code: asIssueCode(message.code),
-        field: message.field ?? '',
+        file: oneRow ? 'feed' : (message.file ?? 'feed'),
+        code,
+        field: oneRow ? '' : (message.field ?? ''),
         severity,
         count: 0,
         entities: [],
@@ -957,6 +1439,9 @@ export function deriveFeedIssueGroups(
       const key = groupKey(candidate);
       const group = groups.get(key) ?? candidate;
       group.count += 1;
+      if (message.deep) {
+        group.deep = true;
+      }
       if (message.entity) {
         group.entities.push(message.entity);
       } else {
@@ -969,7 +1454,7 @@ export function deriveFeedIssueGroups(
   return [...groups.values()].sort((a, b) => b.count - a.count);
 }
 
-/** A group's label and note, from its kind. */
+/** A group's label and note, from its kind, as HTML. */
 export function feedIssueGroupLabel(group: IssueGroup): {
   label: string;
   note?: string;
@@ -983,15 +1468,34 @@ export function feedIssueRemoves(group: IssueGroup): RowsRemoved | undefined {
   return issueKind(group.code).removes?.(group.entities);
 }
 
+/** The validator rule a code reports under; undefined for editor codes. */
+export function feedIssueRule(code: IssueCode): IssueRule | undefined {
+  const href = validatorRuleUrl(code);
+  if (!href) {
+    return undefined;
+  }
+  return {
+    href,
+    text: t('issues.validatorRule'),
+    id: code,
+    severity: validatorSeverity(code),
+  };
+}
+
 /** A group's row in the Check issue list. */
 export function feedIssueListRow(group: IssueGroup): IssueListRow {
   const { label, note } = feedIssueGroupLabel(group);
+  const rule = feedIssueRule(group.code);
   return {
     key: groupKey(group),
     severity: group.severity,
-    label,
+    labelHtml: label,
     count: group.count,
-    why: note,
+    whyHtml: group.deep
+      ? [note, tHtml('check.deep.marker')].filter(Boolean).join(' ')
+      : (note ?? ''),
+    ...(rule && { rule }),
+    quickFix: issueKind(group.code).fix !== undefined,
   };
 }
 
@@ -1018,22 +1522,27 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
     const base = `${entity.file}|${entity.id}|${entity.field}`;
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
-    const { label, href } = kind.fileInstances
+    const { label, href } = kind.oneRow
       ? { label: entity.file, href: undefined }
-      : describeEntity(entity, index);
+      : describeEntity(group.code, entity, index);
     const members = kind.members?.(entity);
     const instance: IssueInstance = {
       id: n === 0 ? base : `${base}#${n}`,
       label,
-      ...(kind.fileInstances && { file: true }),
+      ...(kind.oneRow && { file: true }),
       ...(href !== undefined && { href }),
     };
     if (members) {
       instance.members = members;
+    } else if (kind.detail) {
+      instance.detail = kind.detail(entity);
+    } else if (kind.oneRow) {
+      instance.detail = entity.field ? [{ name: entity.field }] : undefined;
     } else {
-      instance.detail = kind.detail
-        ? kind.detail(entity)
-        : `${entity.field}: ${formatIssueValue(entity.value)}`;
+      instance.detail = [
+        { name: entity.field },
+        `: ${formatIssueValue(entity.value)}`,
+      ];
     }
     const change = changes[i];
     if (change) {
@@ -1049,21 +1558,30 @@ export function feedIssueInstances(group: IssueGroup): FeedIssueInstance[] {
 
 /** The offending row's display label and where its link goes. */
 function describeEntity(
+  code: IssueCode,
   entity: ValidationEntity,
   index: RowIndex
 ): { label: string; href?: string } {
   const page = ENTITY_PAGES[entity.file];
   const row = index.get(entity.file, entity.id);
   const table = entity.file.replace(/\.txt$/, '');
-  const label = row
-    ? renderOptionLabel(getEntityDisplay(table, row as Record<string, string>))
-    : entity.id || entity.file;
+  // A row without a name or id of its own reads as its key.
+  const label =
+    (row &&
+      renderOptionLabel(
+        getEntityDisplay(table, row as Record<string, string>)
+      )) ||
+    entity.id ||
+    entity.file;
 
   if (page && row && String(row[page.idField] ?? '') !== '') {
     return { label, href: idHref(entity.file, String(row[page.idField])) };
   }
   if (entity.file === 'calendar.txt' && !row && entity.id !== '') {
     // A service defined only in calendar_dates.txt still has its page.
+    return { label, href: idHref(entity.file, entity.id) };
+  }
+  if (WHOLE_SHAPE_CODES.has(code)) {
     return { label, href: idHref(entity.file, entity.id) };
   }
   if (entity.file === 'trips.txt' && row) {
@@ -1075,6 +1593,15 @@ function describeEntity(
     // whose trip does not exist has nothing to open.
     const trip = index.get('trips.txt', String(row.trip_id ?? ''));
     return { label, href: trip ? timetableHref(trip) : undefined };
+  }
+  if (FARES_TABLES.includes(entity.file)) {
+    return {
+      label,
+      href: pageStateHref({
+        type: 'home',
+        modal: { type: 'fares', table: entity.file },
+      }),
+    };
   }
   return { label };
 }
@@ -1182,7 +1709,7 @@ function rowKey(file: string, id: string): string {
 const SEVERITY_RANK: Record<RowIssue['severity'], number> = {
   error: 0,
   warning: 1,
-  cleanup: 2,
+  info: 2,
 };
 
 /** Index the groups' entities by row. */
@@ -1233,6 +1760,7 @@ function publishFeedIssues(
   indexRowIssues(currentGroups);
   publishedSource = source;
   validatedKey = revalidator?.getStalenessKey() ?? null;
+  publishedGeneration = revalidator?.getFeedGeneration() ?? null;
   publishCount += 1;
   for (const listener of publishListeners) {
     try {
@@ -1295,9 +1823,14 @@ export async function refreshFeedIssuesIfStale(): Promise<boolean> {
   console.log(
     `[FeedIssues] revalidating: issues are from ${validatedKey}, feed is at ${key}`
   );
-  const start = performance.now();
+  const start = performance.mark('gtfs:issuePass:start').startTime;
+  passRunning = { pass: '', value: 0 };
+  progressChanged();
   pending = active
-    .validate()
+    .validate((pass, value) => {
+      passRunning = { pass, value };
+      progressChanged();
+    })
     .then((results) => {
       // The feed moved on while the pass ran. Publishing now would stamp these
       // results with the key they no longer describe, leaving issues from a
@@ -1310,12 +1843,15 @@ export async function refreshFeedIssuesIfStale(): Promise<boolean> {
         return;
       }
       publishFeedIssues(results, active.source);
+      performance.measure('gtfs:issuePass', 'gtfs:issuePass:start');
       console.log(
         `[FeedIssues] revalidated in ${Math.round(performance.now() - start)}ms`
       );
     })
     .finally(() => {
       pending = null;
+      passRunning = null;
+      progressChanged();
     });
   await pending;
   return publishCount !== publishedBefore;
@@ -1327,25 +1863,75 @@ let passTimer: ReturnType<typeof setTimeout> | null = null;
 /** Cancels the scheduled pass's idle callback, while it is waiting. */
 let cancelPassIdle: (() => void) | null = null;
 
-/** Told after each scheduled pass, with the error if it failed. */
-const passSettledListeners = new Set<(error?: unknown) => void>();
+/** While set, scheduled passes wait for it (the map after a feed load). */
+let passGate: Promise<void> | null = null;
+
+/** A pass was asked for while `passGate` was closed. */
+let passWaitingOnGate = false;
 
 function passScheduled(): boolean {
-  return passTimer !== null || cancelPassIdle !== null;
+  return passTimer !== null || cancelPassIdle !== null || passWaitingOnGate;
+}
+
+/**
+ * Hold scheduled passes until `ready` settles, then run the one that was asked
+ * for meanwhile. A later call replaces the gate; the earlier one then opens
+ * nothing. On-demand callers (`refreshFeedIssuesIfStale`) are not held.
+ */
+export function holdFeedIssuePassUntil(ready: Promise<unknown>): void {
+  const gate: Promise<void> = ready.then(
+    () => openPassGate(gate),
+    (error: unknown) => {
+      console.warn('[FeedIssues] pass gate failed, opening it:', error);
+      openPassGate(gate);
+    }
+  );
+  passGate = gate;
+  console.log('[FeedIssues] scheduled passes held');
+  progressChanged();
+  if (passTimer !== null || cancelPassIdle !== null) {
+    scheduleFeedIssuePass();
+  }
+}
+
+/** Resolve once no gate holds scheduled passes. */
+export async function feedIssuePassGateOpen(): Promise<void> {
+  while (passGate) {
+    await passGate;
+  }
+}
+
+function openPassGate(gate: Promise<void>): void {
+  if (passGate !== gate) {
+    return;
+  }
+  passGate = null;
+  console.log('[FeedIssues] scheduled passes released');
+  progressChanged();
+  if (passWaitingOnGate) {
+    passWaitingOnGate = false;
+    scheduleFeedIssuePass();
+  }
 }
 
 /**
  * Validate once the feed has been quiet for `VALIDATE_DEBOUNCE_MS` and the
  * browser is idle. Called after a feed load and after every patch (undo and
  * redo included); each call restarts the countdown, so a burst of edits costs
- * one pass.
+ * one pass. While a gate is held (`holdFeedIssuePassUntil`), the countdown
+ * starts only once it opens.
  */
 export function scheduleFeedIssuePass(): void {
   if (passTimer !== null) {
     clearTimeout(passTimer);
+    passTimer = null;
   }
   cancelPassIdle?.();
   cancelPassIdle = null;
+  if (passGate) {
+    passWaitingOnGate = true;
+    return;
+  }
   passTimer = setTimeout(() => {
     passTimer = null;
     cancelPassIdle = runWhenIdle(() => {
@@ -1367,35 +1953,6 @@ async function runScheduledPass(): Promise<void> {
   // normally scheduled the next one already.
   if (failure === undefined && feedIssuesNeedRefresh() && !passScheduled()) {
     scheduleFeedIssuePass();
-  }
-  for (const listener of passSettledListeners) {
-    listener(failure);
-  }
-}
-
-/**
- * Resolve once the published issues describe the feed as it is, or once
- * `stillWanted` turns false. Waits on the scheduled pass rather than running
- * one, scheduling it if none is due. Rejects if a scheduled pass fails.
- */
-export async function waitForCurrentFeedIssues(
-  stillWanted: () => boolean
-): Promise<void> {
-  while (stillWanted() && feedIssuesNeedRefresh()) {
-    if (!passScheduled()) {
-      scheduleFeedIssuePass();
-    }
-    await new Promise<void>((resolve, reject) => {
-      const listener = (error?: unknown): void => {
-        passSettledListeners.delete(listener);
-        if (error === undefined) {
-          resolve();
-        } else {
-          reject(error instanceof Error ? error : new Error(String(error)));
-        }
-      };
-      passSettledListeners.add(listener);
-    });
   }
 }
 
@@ -1431,19 +1988,28 @@ export function getRowIssues(file: string, recordId: string): RowIssue[] {
   return issuesByRow.get(rowKey(file, recordId)) ?? [];
 }
 
-/** Whether an issue is marked beside the page title rather than a field. */
+/** Whether an issue is about the whole row rather than the field it names. */
 function isWholeRowIssue(issue: RowIssue): boolean {
   return !issue.entity.field || issueKind(issue.code).wholeRow === true;
 }
 
-/** The issues on one field of one row, errors first. */
+/** A file's single key field (`stop_id` for stops.txt), or null. */
+function keyFieldOf(file: string): string | null {
+  return getNaturalKeyField(file.replace(/\.(txt|geojson)$/, ''));
+}
+
+/**
+ * The issues on one field of one row, errors first. The row's key field also
+ * carries its whole-row issues.
+ */
 export function getFieldIssues(
   file: string,
   recordId: string,
   field: string
 ): RowIssue[] {
-  return getRowIssues(file, recordId).filter(
-    (issue) => issue.entity.field === field && !isWholeRowIssue(issue)
+  const onKey = field === keyFieldOf(file);
+  return getRowIssues(file, recordId).filter((issue) =>
+    isWholeRowIssue(issue) ? onKey : issue.entity.field === field
   );
 }
 
@@ -1472,7 +2038,7 @@ const SEVERITY_CLASSES: Record<
     field: 'border-warning',
     text: 'text-warning font-semibold',
   },
-  cleanup: {
+  info: {
     badge: 'badge-info',
     field: 'border-info',
     text: 'text-info',
@@ -1484,27 +2050,52 @@ function checkLinkAttrs(issue: RowIssue): string {
   return `data-check-issue="${escapeHtml(issue.key)}" data-check-row="${escapeHtml(issue.entity.id)}"`;
 }
 
-/** One issue's detail: what is wrong with which field. */
-function rowIssueDetail(issue: RowIssue): string {
+/** `InstanceText` as HTML for a tooltip: names styled, tails summarised. */
+function instanceSummaryHtml(text: InstanceText): string {
+  if (typeof text === 'string') {
+    return escapeHtml(text);
+  }
+  return text
+    .map((part) =>
+      typeof part === 'string'
+        ? escapeHtml(part)
+        : 'more' in part
+          ? escapeHtml(instanceSummary([part]))
+          : 'name' in part
+            ? gtfsName(part.name)
+            : escapeHtml(part.text)
+    )
+    .join('');
+}
+
+/** One issue's detail as HTML: what is wrong with which field. */
+function rowIssueDetailHtml(issue: RowIssue): string {
   const { entity } = issue;
   if (issue.code === 'foreign_key_violation') {
-    return t('issues.danglingRef', {
+    return tHtml('issues.danglingRef', {
       field: entity.field,
       value: formatIssueValue(entity.value),
     });
   }
   const kind = issueKind(issue.code);
   if (kind.detail) {
-    return instanceSummary(kind.detail(entity) ?? '');
+    return instanceSummaryHtml(kind.detail(entity) ?? '');
   }
   return entity.field
-    ? `${entity.field}: ${formatIssueValue(entity.value)}`
+    ? `${gtfsName(entity.field)}: ${escapeHtml(formatIssueValue(entity.value))}`
     : '';
 }
 
-function rowIssueLabel(issue: RowIssue): string {
+function rowIssueLabelHtml(issue: RowIssue): string {
   const group = getFeedIssueGroup(issue.key);
-  return group ? feedIssueGroupLabel(group).label : issue.code;
+  return group ? feedIssueGroupLabel(group).label : escapeHtml(issue.code);
+}
+
+/** An issue's label and detail as one HTML line. */
+function rowIssueLineHtml(issue: RowIssue): string {
+  return [rowIssueLabelHtml(issue), rowIssueDetailHtml(issue)]
+    .filter(Boolean)
+    .join(': ');
 }
 
 /**
@@ -1528,22 +2119,22 @@ export interface IssueMarking {
 }
 
 /**
- * An issue's full description for a hover tooltip: label, detail, note and,
- * for a validator notice, its rule.
+ * An issue's full description for a hover tooltip, one HTML line each:
+ * label and detail, note and, for a validator notice, its rule.
  */
-function issueDescription(issue: RowIssue): string {
+function issueDescriptionLines(issue: RowIssue): string[] {
   const group = getFeedIssueGroup(issue.key);
   const note = group ? issueKind(issue.code).note?.(group) : undefined;
-  const rule = validatorRuleUrl(issue.code)
-    ? t('issues.validatorRuleTip', { code: issue.code })
+  const severity = validatorSeverity(issue.code);
+  const rule = severity
+    ? tHtml('issues.validatorRuleTip', {
+        code: issue.code,
+        severity: ruleSeverityLabel(severity),
+      })
     : undefined;
-  return [
-    [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': '),
-    note,
-    rule,
-  ]
-    .filter(Boolean)
-    .join('\n');
+  return [rowIssueLineHtml(issue), note, rule].filter(
+    (line): line is string => !!line
+  );
 }
 
 function markIssues(issues: RowIssue[]): IssueMarking {
@@ -1552,12 +2143,19 @@ function markIssues(issues: RowIssue[]): IssueMarking {
   }
   const worst = issues[0];
   const classes = SEVERITY_CLASSES[worst.severity];
-  const titles = issues.map((issue) =>
-    [rowIssueLabel(issue), rowIssueDetail(issue)].filter(Boolean).join(': ')
-  );
-  const title = escapeHtml(issues.map(issueDescription).join('\n\n'));
+  const titles = issues.map((issue) => htmlText(rowIssueLineHtml(issue)));
+  const descriptions = issues.map(issueDescriptionLines);
+  const tooltip = `<div class="space-y-2">${descriptions
+    .map(
+      (lines) =>
+        `<div class="space-y-1">${lines.map((line) => `<div>${line}</div>`).join('')}</div>`
+    )
+    .join('')}</div>`;
+  const label = descriptions
+    .map((lines) => lines.map(htmlText).join('\n'))
+    .join('\n\n');
   return {
-    marker: `<button type="button" tabindex="-1" class="badge badge-xs ${classes.badge} cursor-pointer" data-field-issue-marker ${checkLinkAttrs(worst)} title="${title}" aria-label="${title}">!</button>`,
+    marker: `<button type="button" tabindex="-1" class="badge badge-xs ${classes.badge} cursor-pointer field-tooltip-trigger" data-field-issue-marker ${checkLinkAttrs(worst)} data-tooltip-content="${escapeHtml(tooltip)}" aria-label="${escapeHtml(label)}">!</button>`,
     fieldClass: classes.field,
     textClass: classes.text,
     titles,
@@ -1574,13 +2172,18 @@ export function fieldIssueMarker(
 }
 
 /**
- * The marking beside an entity page's title: issues about the whole row, or
- * raised on no field.
+ * The marking beside an entity page's title, for a file with no single key
+ * field to carry its whole-row issues (shapes.txt, feed_info.txt).
  */
 export function rowTitleIssueMarker(
   file: string,
   recordId: string
 ): IssueMarking {
+  if (keyFieldOf(file) !== null) {
+    throw new Error(
+      `[FeedIssues] ${file} marks whole-row issues on its key field, not the title`
+    );
+  }
   return markIssues(getRowIssues(file, recordId).filter(isWholeRowIssue));
 }
 

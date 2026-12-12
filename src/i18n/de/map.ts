@@ -6,7 +6,7 @@ export const map: Translation<typeof en> = {
   'map.newStop': 'Neue Haltestelle',
   'map.invalidStop': 'Ungültige Haltestelle',
   'map.stationNotEndpoint':
-    'Stationen (location_type=1) können keine Endpunkte eines Weges sein. Wählen Sie einen Bahnsteig, einen Eingang, einen generischen Knoten oder einen Einstiegsbereich.',
+    'Stationen (`location_type`=1) können keine Endpunkte eines Weges sein. Wählen Sie einen Bahnsteig, einen Eingang, einen generischen Knoten oder einen Einstiegsbereich.',
   'map.pathwayFrom':
     'Von: {id}. Klicken Sie jetzt auf die zweite Haltestelle, um sie zu verbinden.',
   'map.invalidPathway': 'Ungültiger Weg',
@@ -38,7 +38,7 @@ export const map: Translation<typeof en> = {
   'geo.vertices': 'Eckpunkte',
   'geo.bounds': 'Grenzen',
   'geo.zoneGone':
-    'Zone {id} ist nicht mehr in locations.geojson. Laden Sie die Seite neu.',
+    'Zone {id} ist nicht mehr in `locations.geojson`. Laden Sie die Seite neu.',
   'geo.zoneUpdated': 'Geometrie der Zone {id} aktualisiert',
   'geo.noFeatureWithId':
     'Kein Feature mit der ID „{id}“ im GeoJSON. Gefunden: {found}.',
@@ -61,7 +61,7 @@ export const map: Translation<typeof en> = {
   'geo.editIn': 'In geojson.io bearbeiten',
   'geo.importFromUrl': 'Von URL importieren',
   'geo.pastedNoId':
-    'Ein eingefügtes Feature hat keine ID. Jede Zone braucht eine `id`, die ihrer location_id entspricht.',
+    'Ein eingefügtes Feature hat keine ID. Jede Zone braucht eine `id`, die ihrer `location_id` entspricht.',
   'geo.duplicateId': 'Doppelte Zonen-ID im eingefügten GeoJSON: {id}',
   'geo.notPolygon':
     'Zone {id} kam mit der Geometrie {type} zurück, erwartet war ein Polygon oder MultiPolygon. Zeichnen Sie die Zone zuerst in geojson.io, dann „Share“ und den Link einfügen.',

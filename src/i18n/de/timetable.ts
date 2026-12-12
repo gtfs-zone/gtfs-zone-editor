@@ -8,7 +8,7 @@ export const timetable: Translation<typeof en> = {
   'tt.direction': 'Richtung',
   'tt.addDirection': 'Richtung hinzufügen',
   'tt.bothDirections':
-    'Beide Richtungen existieren bereits: GTFS definiert nur direction_id 0 und 1',
+    'Beide Richtungen existieren bereits: GTFS definiert nur `direction_id` 0 und 1',
   'tt.brouterTitle': 'In BRouter öffnen',
   'tt.brouterText':
     'Berechnet in BRouter in einem neuen Tab eine Route über die {count} Haltestellen dieser Fahrt, um einen Linienverlauf auf dem Straßen- oder Schienennetz zu zeichnen oder zu prüfen. Am Feed ändert sich nichts.',
@@ -16,37 +16,37 @@ export const timetable: Translation<typeof en> = {
     'Für „In BRouter öffnen“ braucht diese Fahrt mindestens zwei Haltestellen mit Koordinaten',
   'tt.uploadTitle': 'Linienverlauf für diese Fahrt hochladen',
   'tt.uploadText':
-    'Liest eine GPX-Datei oder einen Linienverlauf aus einem GTFS-Feed in neue Zeilen von shapes.txt ein und lässt die shape_id dieser Fahrt darauf verweisen. Lässt sich im Verlauf rückgängig machen.',
+    'Liest eine GPX-Datei oder einen Linienverlauf aus einem GTFS-Feed in neue Zeilen von `shapes.txt` ein und lässt die `shape_id` dieser Fahrt darauf verweisen. Lässt sich im Verlauf rückgängig machen.',
   'tt.shapeActions': 'Aktionen für den Linienverlauf',
   'tt.addHeadwayTitle': 'Taktzeitraum zu {trip} hinzufügen',
   'tt.addHeadwayText':
-    'Fügt eine Zeile in <code>frequencies.txt</code> hinzu: ein Betriebszeitfenster und die Sekunden zwischen den Abfahrten darin. Die stop_times der Fahrt werden zu einer Vorlage aus Versätzen ab ihrer ersten Abfahrt.',
+    'Fügt eine Zeile in `frequencies.txt` hinzu: ein Betriebszeitfenster und die Sekunden zwischen den Abfahrten darin. Die `stop_times` der Fahrt werden zu einer Vorlage aus Versätzen ab ihrer ersten Abfahrt.',
   'tt.addFrequency': '+ Takt',
   'tt.addPeriod': '+ Zeitraum',
   'tt.frequencyN': 'Takt {n}',
   'tt.deleteHeadwayTitle': 'Diesen Taktzeitraum löschen',
   'tt.deleteHeadwayText':
-    'Entfernt die Zeile in <code>frequencies.txt</code> für {trip} um {start}: {period}. Die stop_times der Fahrt bleiben unverändert.',
-  'tt.minutes': '{field} - {n} Minuten',
-  'tt.seconds': '{field} - {n} Sekunden',
-  'tt.emptyEquivalent': '{field} - leer, entspricht 0',
+    'Entfernt die Zeile in `frequencies.txt` für {trip} um {start}: {period}. Die `stop_times` der Fahrt bleiben unverändert.',
+  'tt.minutes': '`{field}` - {n} Minuten',
+  'tt.seconds': '`{field}` - {n} Sekunden',
+  'tt.emptyEquivalent': '`{field}` - leer, entspricht 0',
   'tt.frequencyTripTitle': 'Taktbasierte Fahrt',
   'tt.frequencyTripText':
-    'Die stop_times unten sind eine Vorlage: Nur ihre Versätze ab der ersten Abfahrt sind von Bedeutung, und in jedem Zeitraum fährt im jeweiligen Takt ein Fahrzeug ab.',
+    'Die `stop_times` unten sind eine Vorlage: Nur ihre Versätze ab der ersten Abfahrt sind von Bedeutung, und in jedem Zeitraum fährt im jeweiligen Takt ein Fahrzeug ab.',
   'tt.deleteTripTitle': 'Fahrt {trip} löschen',
   'tt.deleteTripText':
-    'Entfernt die Fahrt und ihre stop_times. Lässt sich im Verlauf rückgängig machen.',
+    'Entfernt die Fahrt und ihre `stop_times`. Lässt sich im Verlauf rückgängig machen.',
   'tt.outOfOrder':
-    'Die stop_times dieser Fahrt sind nicht chronologisch geordnet.',
+    'Die `stop_times` dieser Fahrt sind nicht chronologisch geordnet.',
   'tt.sortTripTitle': 'Fahrt {trip} nach Zeit sortieren',
   'tt.sortTripText':
-    'Nummeriert die stop_times dieser Fahrt in chronologischer Reihenfolge neu. Haltestellen können dabei die Spalte im Streifen wechseln. Lässt sich im Verlauf rückgängig machen.',
+    'Nummeriert die `stop_times` dieser Fahrt in chronologischer Reihenfolge neu. Haltestellen können dabei die Spalte im Streifen wechseln. Lässt sich im Verlauf rückgängig machen.',
   'tt.copyTripTitle': 'Fahrt {trip} kopieren',
   'tt.copyTripText':
-    'Fragt nach einem Zeitversatz und ob die Reihenfolge der Haltestellen umgekehrt werden soll, und legt dann die Kopie mit einer generierten Fahrt-ID an. Kopiert auch die stop_times und frequencies.',
+    'Fragt nach einem Zeitversatz und ob die Reihenfolge der Haltestellen umgekehrt werden soll, und legt dann die Kopie mit einer generierten Fahrt-ID an. Kopiert auch die `stop_times` und frequencies.',
   'tt.reverseTripTitle': 'Fahrt {trip} umkehren',
   'tt.reverseTripText':
-    'Kehrt die stop_times um und nummeriert sie neu; die Zeiten werden gespiegelt, sodass die Fahrt weiterhin vorwärts läuft. Entfernt den Linienverlauf. direction_id bleibt unverändert, Sie sollten es also danach bei der Fahrt anpassen. Lässt sich im Verlauf rückgängig machen.',
+    'Kehrt die `stop_times` um und nummeriert sie neu; die Zeiten werden gespiegelt, sodass die Fahrt weiterhin vorwärts läuft. Entfernt den Linienverlauf. `direction_id` bleibt unverändert, Sie sollten es also danach bei der Fahrt anpassen. Lässt sich im Verlauf rückgängig machen.',
   'tt.shiftTripTitle': 'Fahrt {trip} verschieben',
   'tt.shiftTripText':
     'Addiert einen Versatz mit Vorzeichen zu jeder Zeit dieser Fahrt. Die Reihenfolge der Haltestellen bleibt gleich. Lässt sich im Verlauf rückgängig machen.',
@@ -57,7 +57,7 @@ export const timetable: Translation<typeof en> = {
   'tt.focusStop': 'Diese Haltestelle auf der Karte zeigen',
   'tt.visit': '(Halt {n})',
   'tt.servedBy': 'Bedient von {serves} von {total} Fahrten',
-  'tt.stopShowingTitle': '{field} nicht mehr anzeigen',
+  'tt.stopShowingTitle': '`{field}` nicht mehr anzeigen',
   'tt.stopShowingText':
     'Entfernt die Unterzeile aus jeder Zelle. Werte, die bereits im Feed stehen, bleiben unberührt, und das Feld erscheint von selbst wieder, sobald eine Zelle einen Wert hat.',
   'tt.changeStop': 'Haltestelle ändern',
@@ -87,15 +87,15 @@ export const timetable: Translation<typeof en> = {
   'tt.openTimetable': 'Fahrplan öffnen',
   'tt.feedNoRoutes': 'Dieser Feed hat noch keine Linien.',
   'tt.fromFirstDeparture': '{offset} ab der ersten Abfahrt',
-  'tt.addFieldTitle': 'Weiteres Feld aus {file} anzeigen',
+  'tt.addFieldTitle': 'Weiteres Feld aus `{file}` anzeigen',
   'tt.addFieldText':
     'Wählt ein Feld, das als Unterzeile in jeder Zelle dieser Tabelle erscheint. Es wird erst in den Feed geschrieben, wenn ein Wert eingegeben wird, und verschwindet beim Verlassen des Fahrplans.',
   'tt.earlierThanPrevious': 'Früher als die vorherige Haltestelle ({time})',
   'tt.noStopTimeYet': 'noch keine stop_time bei dieser Fahrt',
   'tt.moreFields':
-    'Die übrigen Felder aus stop_times.txt für diese Haltestelle bearbeiten',
+    'Die übrigen Felder aus `stop_times.txt` für diese Haltestelle bearbeiten',
   'tt.moreFieldsSet':
-    'Hier sind weitere Felder aus stop_times.txt gesetzt: Klicken Sie, um sie anzuzeigen und zu bearbeiten',
+    'Hier sind weitere Felder aus `stop_times.txt` gesetzt: Klicken Sie, um sie anzuzeigen und zu bearbeiten',
   'tt.viewCompact': 'Kompakt',
   'tt.viewExplicit': 'Alle Felder',
   'tt.viewMode': 'Ansicht',
@@ -104,15 +104,16 @@ export const timetable: Translation<typeof en> = {
   'tt.directionN': 'Richtung {id}',
   'tt.routeNotFound': 'Linie {id} nicht gefunden',
   'tt.stopMissing':
-    'Haltestelle {id} fehlt in stops.txt, wird aber in stop_times.txt verwendet',
+    'Haltestelle {id} fehlt in `stops.txt`, wird aber in `stop_times.txt` verwendet',
   'tt.invalidTime': 'Ungültige Zeit {time}: {reason}',
   'sched.offsetError':
     'Der Versatz muss in Minuten mit Vorzeichen, MM:SS oder HH:MM:SS angegeben werden, z. B. -5',
   'sched.offsetLabel': 'Zeitversatz',
   'sched.offsetNote':
     'Minuten mit Vorzeichen, die zu jeder Zeit addiert werden, z. B. <code>-5</code>. <code>MM:SS</code> (<code>1:30</code>) und <code>HH:MM:SS</code> (<code>+01:00:00</code>) funktionieren ebenfalls.',
-  'sched.allFieldsShown': 'Alle Felder von stop_times werden bereits angezeigt',
-  'sched.addFieldTitle': 'Feld von stop_times hinzufügen',
+  'sched.allFieldsShown':
+    'Alle Felder von `stop_times` werden bereits angezeigt',
+  'sched.addFieldTitle': 'Feld von `stop_times` hinzufügen',
   'sched.enterWindowTime':
     'Geben Sie eine Zeit für das Abhol-/Absetzfenster ein, z. B. 9:30 oder 09:30:00',
   'sched.enterTime': 'Geben Sie eine Zeit ein, z. B. 9:30 oder 09:30:00',
@@ -141,7 +142,7 @@ export const timetable: Translation<typeof en> = {
     'Der Beginn des Fensters muss vor dem Ende liegen oder ihm entsprechen',
   'sched.saveWindowFailed':
     'Die Änderung des Fensters konnte nicht gespeichert werden',
-  'sched.saveFieldFailed': '{field} konnte nicht gespeichert werden',
+  'sched.saveFieldFailed': '`{field}` konnte nicht gespeichert werden',
   'sched.labelAddRef': '{kind} {id} zu Fahrt {trip} hinzufügen',
   'sched.addedFlex': 'Bedarfszeile zur Fahrt hinzugefügt',
   'sched.saveFlexFailed': 'Die Bedarfszeile konnte nicht gespeichert werden',
@@ -157,7 +158,7 @@ export const timetable: Translation<typeof en> = {
   'sched.addHeadwayFailed': 'Der Taktzeitraum konnte nicht hinzugefügt werden',
   'sched.removeHeadwayFailed': 'Der Taktzeitraum konnte nicht entfernt werden',
   'sched.tripPropFailed':
-    '{field} für Fahrt {trip} konnte nicht aktualisiert werden',
+    '`{field}` für Fahrt {trip} konnte nicht aktualisiert werden',
   'sched.renderFailed': 'Die Fahrplanansicht konnte nicht erzeugt werden',
   'sched.routePickerTitle': 'Linie des Fahrplans',
   'sched.routeNoTrips':
@@ -207,7 +208,7 @@ export const timetable: Translation<typeof en> = {
   'sched.flipLabel':
     'Reihenfolge der Haltestellen umkehren und Richtung wechseln',
   'sched.flipNote':
-    'Spiegelt die Zeiten, sodass die Kopie weiterhin vorwärts läuft. Leert shape_id und shape_dist_traveled.',
+    'Spiegelt die Zeiten, sodass die Kopie weiterhin vorwärts läuft. Leert `shape_id` und `shape_dist_traveled`.',
   'sched.labelCopy': 'Fahrt {trip} nach {id} kopieren',
   'sched.copied': 'Fahrt {trip} nach {id} kopiert',
   'sched.copiedFlipped':

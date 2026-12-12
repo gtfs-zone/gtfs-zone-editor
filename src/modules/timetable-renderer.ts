@@ -23,6 +23,7 @@ import {
 import {
   fieldLabel,
   fieldTooltip,
+  fileNameLink,
   gtfsField,
 } from 'gtfs-zone-web-common/gtfs/field';
 import { tooltipContentAttr } from 'gtfs-zone-web-common/ui/field-label';
@@ -76,7 +77,8 @@ import {
 import { RouteSequence } from 'gtfs-zone-web-common/gtfs/route-sequence';
 import { RouteGraph } from 'gtfs-zone-web-common/gtfs/route-graph';
 import type { StopTimeRef } from 'gtfs-zone-web-common/gtfs/types';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
+import { fillHtml } from '../utils/html-text';
 import { buildBrouterUrl } from '../utils/brouter';
 
 /** Width of one trip column, and of the field-label sub-column, in rem. */
@@ -504,7 +506,7 @@ export class TimetableRenderer {
 
         const uploadTip =
           `<div>${t('tt.uploadTitle')}</div>` +
-          `<div class="opacity-70">${t('tt.uploadText')}</div>`;
+          `<div class="opacity-70">${tHtml('tt.uploadText')}</div>`;
         const uploadBtn = `
           <button
             type="button"
@@ -572,7 +574,7 @@ export class TimetableRenderer {
 
     const addTip = (trip: AlignedTrip): string =>
       `<div>${t('tt.addHeadwayTitle', { trip: `<code>${escapeHtml(trip.trip_id)}</code>` })}</div>` +
-      `<div class="opacity-70">${t('tt.addHeadwayText')}</div>` +
+      `<div class="opacity-70">${tHtml('tt.addHeadwayText')}</div>` +
       fieldTooltip(gtfsField('frequencies.txt', 'headway_secs'));
 
     const addButton = (trip: AlignedTrip, label: string): string => `
@@ -594,7 +596,7 @@ export class TimetableRenderer {
         .join('');
       return `
         <tr class="frequency-row" data-freq-index="empty">
-          ${labelCell('frequencies')}
+          ${labelCell(fileNameLink('frequencies.txt'))}
           ${cells}
           ${spacerCell}
         </tr>
@@ -679,7 +681,7 @@ export class TimetableRenderer {
         <div class="flex items-start gap-2 min-w-0">
           <div class="min-w-0 flex-1 self-center stop-name-text truncate">${t('tt.frequencyN', { n: index + 1 })}</div>
           <div
-            class="shrink-0 py-2 text-right font-mono text-xs opacity-60"
+            class="shrink-0 py-2 text-right text-xs opacity-60"
             style="width:${LABEL_COLUMN_REM}rem"
           >${labels}</div>
         </div>
@@ -694,7 +696,7 @@ export class TimetableRenderer {
   private frequencyDeleteTip(period: TripFrequency): string {
     return (
       `<div>${t('tt.deleteHeadwayTitle')}</div>` +
-      `<div class="opacity-70">${t('tt.deleteHeadwayText', {
+      `<div class="opacity-70">${fillHtml(tHtml('tt.deleteHeadwayText'), {
         trip: `<code>${escapeHtml(period.trip_id)}</code>`,
         start: `<code>${escapeHtml(period.start_time)}</code>`,
         period: escapeHtml(
@@ -857,7 +859,7 @@ export class TimetableRenderer {
   private frequencyBadgeTip(trip: AlignedTrip): string {
     return (
       `<div>${t('tt.frequencyTripTitle')}</div>` +
-      `<div class="opacity-70">${t('tt.frequencyTripText')}</div>` +
+      `<div class="opacity-70">${tHtml('tt.frequencyTripText')}</div>` +
       trip.frequencies
         .map(
           (f) =>
@@ -898,7 +900,7 @@ export class TimetableRenderer {
       .map((trip) => {
         const deleteTip =
           `<div>${t('tt.deleteTripTitle', { trip: `<code>${escapeHtml(trip.trip_id)}</code>` })}</div>` +
-          `<div class="opacity-70">${t('tt.deleteTripText')}</div>`;
+          `<div class="opacity-70">${tHtml('tt.deleteTripText')}</div>`;
         // Sorting is offered, never applied on its own: renumbering rows can
         // move them to different strip columns, so the user asks for it and
         // then looks at the result.
@@ -906,13 +908,13 @@ export class TimetableRenderer {
         // be discovered by pressing sort and seeing whether anything moves.
         const resortTip =
           (trip.timesOutOfOrder
-            ? `<div class="font-semibold">${t('tt.outOfOrder')}</div>`
+            ? `<div class="font-semibold">${tHtml('tt.outOfOrder')}</div>`
             : '') +
           `<div>${t('tt.sortTripTitle', { trip: `<code>${escapeHtml(trip.trip_id)}</code>` })}</div>` +
-          `<div class="opacity-70">${t('tt.sortTripText')}</div>`;
+          `<div class="opacity-70">${tHtml('tt.sortTripText')}</div>`;
         const copyTip =
           `<div>${t('tt.copyTripTitle', { trip: `<code>${escapeHtml(trip.trip_id)}</code>` })}</div>` +
-          `<div class="opacity-70">${t('tt.copyTripText')}</div>`;
+          `<div class="opacity-70">${tHtml('tt.copyTripText')}</div>`;
         return `
           <td class="trip-header text-center p-2 text-xs" style="${columnStyle}">
             <div class="flex items-center justify-center gap-1">
@@ -929,7 +931,7 @@ export class TimetableRenderer {
       .map((trip) => {
         const reverseTip =
           `<div>${t('tt.reverseTripTitle', { trip: `<code>${escapeHtml(trip.trip_id)}</code>` })}</div>` +
-          `<div class="opacity-70">${t('tt.reverseTripText')}</div>`;
+          `<div class="opacity-70">${tHtml('tt.reverseTripText')}</div>`;
         const shiftTip =
           `<div>${t('tt.shiftTripTitle', { trip: `<code>${escapeHtml(trip.trip_id)}</code>` })}</div>` +
           `<div class="opacity-70">${t('tt.shiftTripText')}</div>`;
@@ -1074,7 +1076,7 @@ export class TimetableRenderer {
    */
   private renderRemoveFieldButton(field: string): string {
     const tip =
-      `<div>${t('tt.stopShowingTitle', { field: `<code>${escapeHtml(field)}</code>` })}</div>` +
+      `<div>${tHtml('tt.stopShowingTitle', { field })}</div>` +
       `<div class="opacity-70">${t('tt.stopShowingText')}</div>` +
       fieldTooltip(gtfsField('stop_times.txt', field));
     return `<button
@@ -1114,7 +1116,7 @@ export class TimetableRenderer {
       .join('');
     return `
       <div
-        class="stop-time-field-labels shrink-0 py-2 text-right font-mono text-xs opacity-60"
+        class="stop-time-field-labels shrink-0 py-2 text-right text-xs opacity-60"
         style="width:${LABEL_COLUMN_REM}rem"
       >${labels}</div>
     `;

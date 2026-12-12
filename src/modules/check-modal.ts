@@ -1,17 +1,19 @@
 /**
  * The Check modal: every feed issue in one place, in two levels.
  *
- * Level 1 lists the issue groups by severity (`ui/issue-list`); a click opens
+ * Level 1 lists the issue groups in one list, by severity (`ui/issue-list`); a click opens
  * level 2, that group's instances (`ui/instance-list`), where the group's
  * actions run on the selected instances only. The open group lives in
  * `modal_table` and an optional row in `modal_row` (an entity page's issue
  * marker opens its whole group scrolled to that row, selected), so
  * Back/Forward moves between the levels. The modal follows
  * every publish of the issues, so a fix drops its rows and the counts update.
- * Under the issues sits the Storage section (`check-storage`), whose two rows
- * open their own level 2 the same way.
  *
- * Also owns the navbar Check badge (open errors plus warnings).
+ * Until the loaded feed's first pass publishes, level 1 shows that pass's
+ * progress; later passes show only a thin bar above the last result.
+ *
+ * Also owns the navbar Check badge (open errors plus warnings, a spinner until
+ * the first result).
  */
 
 import {
@@ -21,8 +23,9 @@ import {
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import type { NavigationEvent } from 'gtfs-zone-web-common/ui/page-state-manager';
+import { NAVBAR_BADGE_CLASS } from 'gtfs-zone-web-common/ui/navbar-actions';
 import {
-  issueBadgeCount,
+  setIssueNavbarBadge,
   renderIssueList,
 } from 'gtfs-zone-web-common/ui/issue-list';
 import {
@@ -34,28 +37,28 @@ import {
   feedIssueInstances,
   feedIssueGroupLabel,
   feedIssueListRow,
+  feedIssueRule,
+  feedIssuePassGateOpen,
+  feedIssuesFromLoadedFeed,
   feedIssuesNeedRefresh,
   getFeedIssueGroup,
   getFeedIssueGroups,
+  getFeedIssuePassProgress,
   getIssueAction,
   getIssueActions,
   groupKey,
+  onFeedIssuePassProgress,
   onFeedIssuesPublished,
   refreshFeedIssuesIfStale,
   type IssueGroup,
 } from './feed-issues';
+import {
+  onDeepValidationChange,
+  renderDeepControls,
+  runDeepValidation,
+} from './check-deep';
 import { openModal } from './navigation-actions';
 import { getPageStateManager } from './page-state-manager';
-import {
-  exportSizeList,
-  isStorageKey,
-  loadStorageSummary,
-  savedFeedsList,
-  STORAGE_KEYS,
-  storageListRows,
-  storageSummaryIsCurrent,
-  type StorageSummary,
-} from './check-storage';
 import type { PageState } from '../types/page-state';
 import { renderModalLoading } from '../utils/modal-loading';
 import { formatDistance } from '../utils/shape-simplify';
@@ -65,14 +68,14 @@ import {
   setShapeTolerance,
   shapeToleranceLevel,
 } from '../utils/shape-tolerance';
-import { t } from '../i18n/messages';
-import { validatorRuleUrl } from '../utils/issue-codes';
+import { t, tHtml } from '../i18n/messages';
 
 const BODY_ID = 'check-modal-body';
 
 /**
  * Where Check was when an instance link took the user to its page: the issue,
- * the row scope, the list's filter and selection, and how far it was scrolled.
+ * the row scope, the list's filter, selection and chosen fix, and how far it
+ * was scrolled.
  * Kept in memory across navigation; the "Back to Check" chip in the sidebar
  * reopens Check there.
  */
@@ -81,6 +84,7 @@ interface CheckReturn {
   row?: string;
   needle: string;
   selected: string[];
+  action?: string;
   /** Rows drawn when it was left, so the scroll position can be reached. */
   rows: number;
   scrollTop: number;
@@ -191,25 +195,63 @@ function navigateToHref(href: string): void {
   void getPageStateManager().navigateTo(state);
 }
 
-/** Set the navbar badge: red with errors open, amber with warnings only. */
+const CHECK_BADGE_ID = 'check-count-badge';
+
+/**
+ * Set the navbar badge: a spinner until the loaded feed's first result, then
+ * red with errors open, amber with warnings only.
+ */
 function updateCheckBadge(): void {
-  const el = document.getElementById('check-count-badge');
-  if (!el) {
+  if (!feedIssuesFromLoadedFeed()) {
+    const el = document.getElementById(CHECK_BADGE_ID);
+    if (el) {
+      el.className = `${NAVBAR_BADGE_CLASS} badge-ghost`;
+      el.innerHTML = '<span class="loading loading-spinner loading-xs"></span>';
+      el.title = t('check.pass.starting');
+    }
     return;
   }
-  const groups = getFeedIssueGroups();
-  const count = issueBadgeCount(groups.map(feedIssueListRow));
-  const errors = groups.some((group) => group.severity === 'error');
-  el.textContent = String(count);
-  el.classList.toggle('hidden', count === 0);
-  el.classList.toggle('badge-error', errors);
-  el.classList.toggle('badge-warning', !errors);
+  setIssueNavbarBadge(
+    CHECK_BADGE_ID,
+    getFeedIssueGroups().map(feedIssueListRow)
+  );
 }
 
 /** Keep the navbar badge on the last published issues. */
 export function initCheckBadge(): void {
   onFeedIssuesPublished(updateCheckBadge);
+  onFeedIssuePassProgress(updateCheckBadge);
   updateCheckBadge();
+}
+
+/**
+ * The pass's progress: before the loaded feed's first result, a bar with the
+ * pass name (or "Waiting for the map" while the map holds passes); after it, a
+ * thin bar while a pass runs, else an empty placeholder.
+ */
+function renderPassProgress(): string {
+  const progress = getFeedIssuePassProgress();
+  const value = Math.round((progress?.value ?? 0) * 100);
+  if (feedIssuesFromLoadedFeed()) {
+    return progress && !progress.waiting
+      ? `<progress class="progress progress-primary w-full h-1 block mb-2" value="${value}" max="100" data-check-progress></progress>`
+      : '<div class="hidden" data-check-progress></div>';
+  }
+  let text: string;
+  if (progress?.waiting) {
+    text = t('check.pass.waiting');
+  } else if (progress?.pass) {
+    text = t('check.pass.running', {
+      pass: t(`check.pass.${progress.pass}` as 'check.pass.routes'),
+    });
+  } else {
+    text = t('check.pass.starting');
+  }
+  return `
+    <div class="flex flex-col gap-1 py-6" data-check-progress>
+      <progress class="progress progress-primary w-full" value="${value}" max="100"></progress>
+      <p class="text-xs opacity-60">${escapeHtml(text)}</p>
+    </div>`;
 }
 
 /**
@@ -219,11 +261,11 @@ export function initCheckBadge(): void {
  */
 function shapeToleranceControls(): HTMLElement {
   const note = (metres: number): string =>
-    t('issues.shapesSimplifyNote', { distance: formatDistance(metres) });
+    tHtml('issues.shapesSimplifyNote', { distance: formatDistance(metres) });
   const el = document.createElement('div');
   el.className = 'flex flex-col gap-1';
   el.innerHTML = `
-    <p class="text-xs opacity-60" data-tolerance-note>${escapeHtml(note(getShapeTolerance()))}</p>
+    <p class="text-xs opacity-60" data-tolerance-note>${note(getShapeTolerance())}</p>
     <label class="text-xs font-medium" for="check-shape-tolerance">${escapeHtml(t('issues.simplifyTolerance'))}</label>
     <input id="check-shape-tolerance" class="range range-primary range-xs w-full" type="range" min="0" max="${SIMPLIFY_LEVELS.length - 1}" step="1" value="${shapeToleranceLevel()}" />
     <div class="flex justify-between text-xs text-base-content/60 px-1">
@@ -234,7 +276,7 @@ function shapeToleranceControls(): HTMLElement {
   const noteEl = el.querySelector<HTMLElement>('[data-tolerance-note]')!;
   const chosen = (): number => SIMPLIFY_LEVELS[Number(slider.value)];
   slider.addEventListener('input', () => {
-    noteEl.textContent = note(chosen());
+    noteEl.innerHTML = note(chosen());
   });
   slider.addEventListener('change', () => {
     const metres = chosen();
@@ -243,7 +285,7 @@ function shapeToleranceControls(): HTMLElement {
     }
     setShapeTolerance(metres);
     slider.disabled = true;
-    noteEl.textContent = t('issues.simplifyChecking', {
+    noteEl.innerHTML = tHtml('issues.simplifyChecking', {
       distance: formatDistance(metres),
     });
     refreshFeedIssuesIfStale()
@@ -255,7 +297,7 @@ function shapeToleranceControls(): HTMLElement {
         slider.disabled = false;
         // Back to the stored stop, which a failed pass may not match.
         slider.value = String(shapeToleranceLevel());
-        noteEl.textContent = note(getShapeTolerance());
+        noteEl.innerHTML = note(getShapeTolerance());
       });
   });
   return el;
@@ -282,26 +324,26 @@ async function runCheckAction(
     return;
   }
   const wanted = new Set(ids);
-  const entities = feedIssueInstances(group)
-    .filter(
-      (item) =>
-        item.entity && item.instance.change && wanted.has(item.instance.id)
-    )
-    .map((item) => item.entity!);
+  const items = feedIssueInstances(group).filter(
+    (item) =>
+      item.entity && item.instance.change && wanted.has(item.instance.id)
+  );
+  const entities = items.map((item) => item.entity!);
   if (entities.length === 0) {
     console.warn(`[CheckModal] ${actionId} on ${key}: selection is gone`);
     notify.warning(t('issues.gone'));
     return;
   }
 
+  const applyText = action.apply(items.map((item) => item.instance));
   let confirmed = false;
   await showModal({
-    title: t('issues.confirmTitle', { label: escapeHtml(action.label) }),
-    body: `<p>${escapeHtml(action.confirm(entities))}</p>`,
+    title: t('issues.confirmTitle', { label: escapeHtml(applyText) }),
+    body: `<p>${action.confirm(entities)}</p>`,
     actions: [
       { label: t('common.cancel'), className: 'btn-ghost', onClick: () => {} },
       {
-        label: escapeHtml(action.label),
+        label: escapeHtml(applyText),
         className: action.destructive ? 'btn-error' : 'btn-primary',
         onClick: () => {
           confirmed = true;
@@ -349,14 +391,6 @@ export async function showCheckModal(
   let instanceList: InstanceListHandle | null = null;
   /** Re-reads the open group's instances after a publish (level 2 only). */
   let refreshItems: (() => void) | null = null;
-  /** The last Storage read; null until the first one lands. */
-  let storage: StorageSummary | null = null;
-  /** The Storage read in flight, so draws share it. */
-  let storageLoad: Promise<void> | null = null;
-  /** The last Storage read failed; shown until one succeeds. */
-  let storageFailed = false;
-  const storageError = (): string =>
-    `<p class="text-error text-sm">${escapeHtml(t('page.loadFailed'))}</p>`;
 
   const body = (): HTMLElement | null => document.getElementById(BODY_ID);
 
@@ -367,69 +401,13 @@ export async function showCheckModal(
 
   const renderLevel1 = (root: HTMLElement): void => {
     const rows = getFeedIssueGroups().map(feedIssueListRow);
-    const storageRows = storage
-      ? renderIssueList(storageListRows(storage))
-      : storageFailed
-        ? storageError()
-        : renderModalLoading();
-    root.innerHTML = `<div class="flex-1 min-h-0 overflow-y-auto space-y-4">${renderIssueList(rows)}${storageRows}</div>`;
-  };
-
-  /**
-   * Read Storage again (the export is measured once per feed version), then
-   * redraw whichever level shows it.
-   */
-  const refreshStorage = (): Promise<void> => {
-    storageLoad ??= loadStorageSummary(deps.feed)
-      .then(
-        (summary) => {
-          storageFailed = false;
-          return summary;
-        },
-        (error: unknown) => {
-          // The last good read stays on screen; without one the error shows.
-          console.error('[CheckModal] reading storage failed:', error);
-          storageFailed = true;
-          return storage;
-        }
-      )
-      .then((summary) => {
-        storage = summary;
-        const root = body();
-        if (!root) {
-          return;
-        }
-        if (openKey === undefined) {
-          renderLevel1(root);
-        } else if (isStorageKey(openKey)) {
-          renderStorage(root, openKey);
-        }
-      })
-      .finally(() => {
-        storageLoad = null;
-      });
-    return storageLoad;
-  };
-
-  /** Level 2 of a Storage row, from the last Storage read. */
-  const renderStorage = (root: HTMLElement, key: string): void => {
-    dropInstanceList();
-    if (!storage) {
-      root.innerHTML = storageFailed ? storageError() : renderModalLoading();
-      return;
-    }
-    const options =
-      key === STORAGE_KEYS.export
-        ? exportSizeList(storage, (issue) => openCheck(issue))
-        : savedFeedsList(storage, deps.feed.feedId, () => {
-            // A read already in flight may predate the delete.
-            void (storageLoad ?? Promise.resolve()).then(refreshStorage);
-          });
-    root.innerHTML = `<div class="flex flex-col flex-1 min-h-0" data-check-instances></div>`;
-    instanceList = mountInstanceList(
-      root.querySelector<HTMLElement>('[data-check-instances]')!,
-      { ...options, onBack: () => openCheck() }
-    );
+    root.innerHTML = `
+      <div class="flex-1 min-h-0 overflow-y-auto">
+        ${renderPassProgress()}
+        ${renderDeepControls(deps.feed)}
+        ${renderIssueList(rows)}
+      </div>
+    `;
   };
 
   const renderLevel2 = (
@@ -440,7 +418,7 @@ export async function showCheckModal(
     const key = groupKey(group);
     const { label, note } = feedIssueGroupLabel(group);
     const items = feedIssueInstances(group);
-    const ruleUrl = validatorRuleUrl(group.code);
+    const rule = feedIssueRule(group.code);
     const restore =
       pendingRestore?.key === key && pendingRestore.row === row
         ? pendingRestore
@@ -459,17 +437,19 @@ export async function showCheckModal(
     instanceList = mountInstanceList(
       root.querySelector<HTMLElement>('[data-check-instances]')!,
       {
-        title: label,
+        titleHtml: label,
         severity: group.severity,
         ...(group.code === 'shape_simplifiable'
           ? { controls: shapeToleranceControls() }
-          : { why: note }),
-        ...(ruleUrl && {
-          rule: { href: ruleUrl, text: t('issues.validatorRule') },
-        }),
+          : { whyHtml: note }),
+        ...(rule && { rule }),
         instances: items.map((item) => item.instance),
         ...(restore && {
-          initial: { needle: restore.needle, selected: restore.selected },
+          initial: {
+            needle: restore.needle,
+            selected: restore.selected,
+            action: restore.action,
+          },
           initialRows: restore.rows,
         }),
         ...(ofRow.length > 0 && {
@@ -483,6 +463,7 @@ export async function showCheckModal(
         actions: getIssueActions(group).map((action) => ({
           id: action.id,
           label: action.label,
+          apply: action.apply,
           destructive: action.destructive,
         })),
         onBack: () => openCheck(),
@@ -499,6 +480,7 @@ export async function showCheckModal(
             row,
             needle: state?.needle ?? '',
             selected: state?.selected ?? [],
+            action: state?.action,
             rows:
               listRoot?.querySelectorAll('[data-instance-list] > li').length ??
               0,
@@ -537,16 +519,6 @@ export async function showCheckModal(
     }
     dropInstanceList();
     refreshItems = null;
-    if (key !== undefined && isStorageKey(key)) {
-      openKey = key;
-      openRow = undefined;
-      console.log(`[CheckModal] showing ${key}`);
-      renderStorage(root, key);
-      if (!storageSummaryIsCurrent(deps.feed, storage)) {
-        void refreshStorage();
-      }
-      return;
-    }
     const group = key === undefined ? undefined : getFeedIssueGroup(key);
     if (key !== undefined && !group) {
       console.warn(`[CheckModal] no issue ${key}, showing the list`);
@@ -560,27 +532,34 @@ export async function showCheckModal(
       renderLevel2(root, group, openRow);
     } else {
       renderLevel1(root);
-      if (!storageSummaryIsCurrent(deps.feed, storage)) {
-        void refreshStorage();
-      }
     }
   };
 
-  /** Waits for a pass that describes the feed as it is, then draws. */
+  /**
+   * Draws from the last result while a pass catches up with edits, and
+   * follows its publish. Before the loaded feed's first result it shows that
+   * pass's progress, waits for the map to release passes, then draws.
+   */
   const showWhenCurrent = async (
     key: string | undefined,
     row: string | undefined
   ): Promise<void> => {
+    const fromLoadedFeed = feedIssuesFromLoadedFeed();
     const root = body();
-    if (root && feedIssuesNeedRefresh()) {
+    if (fromLoadedFeed) {
+      show(key, row);
+    } else if (root) {
       dropInstanceList();
-      root.innerHTML = renderModalLoading();
+      root.innerHTML = renderPassProgress();
+      await feedIssuePassGateOpen();
     }
     // A pass discarded because the feed moved on leaves the issues stale.
-    do {
+    while (body() && feedIssuesNeedRefresh()) {
       await refreshFeedIssuesIfStale();
-    } while (body() && feedIssuesNeedRefresh());
-    show(key, row);
+    }
+    if (!fromLoadedFeed && body()) {
+      show(key, row);
+    }
   };
 
   const onNavigate = (event: NavigationEvent<PageState>): void => {
@@ -598,17 +577,37 @@ export async function showCheckModal(
       const root = body();
       if (root) {
         renderLevel1(root);
-        if (!storageSummaryIsCurrent(deps.feed, storage)) {
-          void refreshStorage();
-        }
       }
     } else {
       refreshItems?.();
     }
   };
 
+  /** Redraws the pass's progress in place, where the level shows it. */
+  const onPassProgress = (): void => {
+    const el = body()?.querySelector('[data-check-progress]');
+    if (el) {
+      el.outerHTML = renderPassProgress();
+    }
+  };
+
+  /** Redraws the deeper validation's controls in place on level 1. */
+  const onDeepChange = (): void => {
+    const el = body()?.querySelector('[data-check-deep]');
+    if (el) {
+      el.outerHTML = renderDeepControls(deps.feed);
+    }
+  };
+
   const onClick = (event: Event): void => {
     const target = event.target as Element;
+    if (target.closest('[data-check-deep-run]')) {
+      runDeepValidation(deps.feed).catch((error: unknown) => {
+        console.error('[CheckModal] deeper validation failed:', error);
+        notify.error(t('check.deep.failed'));
+      });
+      return;
+    }
     const row = target.closest<HTMLElement>('[data-issue-open]');
     if (row?.dataset.issueOpen) {
       openCheck(row.dataset.issueOpen);
@@ -617,6 +616,8 @@ export async function showCheckModal(
 
   getPageStateManager().addNavigationHandler(onNavigate);
   const unsubscribe = onFeedIssuesPublished(onPublished);
+  const unsubscribeDeep = onDeepValidationChange(onDeepChange);
+  const unsubscribeProgress = onFeedIssuePassProgress(onPassProgress);
   try {
     await showModal({
       title: t('check.title'),
@@ -639,6 +640,8 @@ export async function showCheckModal(
   } finally {
     dropInstanceList();
     unsubscribe();
+    unsubscribeDeep();
+    unsubscribeProgress();
     getPageStateManager().removeNavigationHandler(onNavigate);
   }
 }
