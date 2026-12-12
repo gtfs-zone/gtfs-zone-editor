@@ -65,6 +65,14 @@ exception: when the feed also has the network files, Check's
 `route_networks_specified_in_more_than_one_file` fixes clear it (after moving
 it into `route_networks`, or on its own), since import left it in place.
 
+## Import and export
+
+A feed imported and exported with no edits comes back with the same tables,
+columns and rows (row order aside) and its other entries byte for byte. Import
+trims values; export leaves out tables with no rows and writes the networks
+form described above. `tests/round-trip.test.ts` holds this over every feed in
+`fixtures/`.
+
 ## Spec overlays
 
 `baseGtfsSpec` in web-common's `gtfs/spec/gtfs-spec.ts` is the MobilityData spec, verbatim.

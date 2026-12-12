@@ -1,7 +1,7 @@
 /**
  * Whole-row issues are marked on the row's key field, not beside the page
  * title: a duplicate_service lands on calendar.txt's service_id.
- * docs/architecture.md#check-issues
+ * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#check-issues
  */
 
 import { strToU8, zipSync } from 'fflate';
