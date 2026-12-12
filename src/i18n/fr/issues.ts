@@ -423,9 +423,6 @@ export const issues: Translation<typeof en> = {
     'Le poids du zip exporté, fichier par fichier, et les flux conservés dans ce navigateur',
   'storage.open': 'Ouvrir le stockage',
   'storage.export': "Taille de l'export : {size}",
-  'storage.exportNote': 'Chaque fichier du zip exporté et sa part',
-  'storage.exportNoteSaves':
-    'Chaque fichier du zip exporté et sa part ; les nettoyages économisent environ {size}',
   'storage.exportWhy':
     '{zipped} en zip, {bytes} non compressé. Les économies des nettoyages sont estimées à partir des octets compressés par ligne de chaque fichier.',
   'storage.seeBrowserStorage': 'Voir le stockage total du navigateur',
@@ -437,7 +434,6 @@ export const issues: Translation<typeof en> = {
   'storage.fileSize': '{zipped} compressé ({share}), {bytes} non compressé',
   'storage.saves': 'Économise environ {size} : {rows} lignes de `{file}`',
   'storage.feeds': 'Flux enregistrés',
-  'storage.feedsUsage': 'Flux enregistrés : {usage} utilisés sur {quota}',
   'storage.feedsNote':
     "Flux conservés dans ce navigateur. Exportez-en un d'abord pour garder ses modifications.",
   'storage.feedsWhy':

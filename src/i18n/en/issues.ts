@@ -403,9 +403,6 @@ export const issues = {
     'What the exported zip weighs, file by file, and the feeds this browser keeps',
   'storage.open': 'Open Storage',
   'storage.export': 'Export size: {size}',
-  'storage.exportNote': 'Each file of the exported zip and its share',
-  'storage.exportNoteSaves':
-    'Each file of the exported zip and its share; cleanups save about {size}',
   'storage.exportWhy':
     "{zipped} as a zip, {bytes} uncompressed. Cleanup savings are estimated from each file's zipped bytes per row.",
   'storage.seeBrowserStorage': 'See total browser storage',
@@ -417,7 +414,6 @@ export const issues = {
   'storage.fileSize': '{zipped} zipped ({share}), {bytes} uncompressed',
   'storage.saves': 'Saves about {size}: {rows} rows of `{file}`',
   'storage.feeds': 'Saved feeds',
-  'storage.feedsUsage': 'Saved feeds: {usage} of {quota} used',
   'storage.feedsNote':
     'Feeds kept in this browser. Export one first to keep its edits.',
   'storage.feedsWhy':
