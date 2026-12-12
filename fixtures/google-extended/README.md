@@ -2,7 +2,8 @@
 
 A hand-written minimal feed using the Google Transit additions: extended
 route types, the extension fields and the ticketing and vehicle files. It
-exists to be loaded by hand and looked at: nothing automated reads it.
+exists to be loaded by hand and looked at; `tests/round-trip.test.ts`
+also imports and exports it.
 
 ```bash
 ./fixtures/google-extended/build.sh   # writes fixtures/google-extended/dist/google-extended.zip

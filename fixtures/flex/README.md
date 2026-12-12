@@ -2,7 +2,7 @@
 
 Four hand-written minimal feeds, one per worked example in the official
 demand-responsive service documentation. They exist to be loaded by hand and
-looked at: nothing automated reads them.
+looked at; `tests/round-trip.test.ts` also imports and exports them.
 
 Build the zips (the Load dialog only accepts `.zip`), then drag one in:
 
