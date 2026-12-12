@@ -74,6 +74,17 @@ form described above, and adds an empty `routes.route_short_name` column when
 the feed has none (Google requires it). `tests/round-trip.test.ts` holds this
 over every feed in `fixtures/`.
 
+## Reference file
+
+Import saves the feed's first base file and records its name as both
+`baseName` and `referenceName` in the feed state. `referenceName` is the diff
+reference ([ADR 0001](adr/0001-diff-mode.md)) and never changes: compaction
+moves `baseName` to a new file but keeps the reference file, and the base file
+sweep keeps every file a stored feed names as base or reference (`feedFiles`
+in `src/feed/feed-log.ts`). Deleting the feed, evicting it as unedited, or
+Settings -> Reset deletes the reference with the base.
+`tests/reference-file.test.ts` holds this.
+
 ## Spec overlays
 
 `baseGtfsSpec` in web-common's `gtfs/spec/gtfs-spec.ts` is the MobilityData spec, verbatim.
