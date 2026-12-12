@@ -1,23 +1,23 @@
 /**
  * Reference file: compaction and the base file sweep keep the file named by
- * `referenceName`, and deleting the stored feed deletes it with the base.
- * Node has no IndexedDB or OPFS, so the feed database and the base files are
- * in-memory stand-ins; the worker and boot code run unchanged.
+ * `referenceName`, and deleting or evicting the stored feed deletes it with
+ * the base.
+ * The feed database runs on fake-indexeddb, a fresh one per test. Node has no
+ * OPFS, so the base files are an in-memory stand-in.
  * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#reference-file
  */
 
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FeedStore } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import type { StoreContext } from 'gtfs-zone-web-common/gtfs/store/store-worker-core';
-import type { FeedLog, FeedState } from '../src/feed/feed-log';
-import type { FeedPatch } from '../src/types/patch';
+import { FeedDb } from '../src/feed/feed-log';
 import { importZip, zipCsvs } from './feed-io';
 
-const { files, stored } = vi.hoisted(() => ({
+const { files } = vi.hoisted(() => ({
   /** Base file names on "disk". */
   files: new Set<string>(),
-  /** Stored feed states by id. */
-  stored: new Map<string, FeedState>(),
 }));
 
 vi.mock('gtfs-zone-web-common/gtfs/store/opfs-base', () => ({
@@ -36,67 +36,6 @@ vi.mock('gtfs-zone-web-common/gtfs/store/opfs-base', () => ({
   clearBaseFiles: async () => files.clear(),
 }));
 
-vi.mock('../src/feed/feed-log', async (importOriginal) => {
-  const orig = await importOriginal<typeof import('../src/feed/feed-log')>();
-
-  /** The feed database over `stored`. */
-  class FeedDb {
-    async open(): Promise<void> {}
-    close(): void {}
-    async list(): Promise<FeedState[]> {
-      return [...stored.values()];
-    }
-    async get(id: string): Promise<FeedState | null> {
-      return stored.get(id) ?? null;
-    }
-    async delete(id: string): Promise<FeedState | null> {
-      const rec = stored.get(id) ?? null;
-      stored.delete(id);
-      return rec;
-    }
-    async fileNames(): Promise<string[]> {
-      return (await this.list()).flatMap(orig.feedFiles);
-    }
-  }
-
-  /** A persistent log: `MemoryFeedLog` for patches, `stored` for state. */
-  class IdbFeedLog implements FeedLog {
-    readonly persistent = true;
-    private readonly mem: InstanceType<typeof orig.MemoryFeedLog>;
-    constructor(readonly feedId: string) {
-      this.mem = new orig.MemoryFeedLog(feedId);
-    }
-    async state(): Promise<FeedState | null> {
-      return stored.get(this.feedId) ?? null;
-    }
-    patches(from: number, to: number) {
-      return this.mem.patches(from, to);
-    }
-    bridge() {
-      return this.mem.bridge();
-    }
-    async append(state: FeedState, patch: FeedPatch): Promise<FeedState> {
-      const next = await this.mem.append(state, patch);
-      stored.set(next.id, next);
-      return next;
-    }
-    async saveState(state: FeedState): Promise<void> {
-      stored.set(state.id, state);
-    }
-    async commitBase(state: FeedState, clearPatches: boolean): Promise<void> {
-      await this.mem.commitBase(state, clearPatches);
-      stored.set(state.id, state);
-    }
-    async activate(state: FeedState) {
-      const next = { ...state, lastOpened: Date.now() };
-      stored.set(next.id, next);
-      return { state: next, evicted: [] as string[] };
-    }
-  }
-
-  return { ...orig, FeedDb, IdbFeedLog };
-});
-
 const { feedWorkerApi } = await import('../src/feed/feed-worker-api');
 const { deleteStoredFeed } = await import('../src/feed/feed-boot');
 
@@ -113,6 +52,16 @@ const FEED = zipCsvs({
     'trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT1,08:00:00,08:00:00,S1,1\nT1,08:10:00,08:10:00,S2,2\n',
 });
 
+/** The stored feeds, read through a fresh connection. */
+async function storedFeeds() {
+  const db = new FeedDb();
+  try {
+    return await db.list();
+  } finally {
+    db.close();
+  }
+}
+
 /** A worker context over a freshly imported store. */
 async function context(): Promise<StoreContext> {
   let store: FeedStore = (await importZip(FEED)).store;
@@ -127,7 +76,7 @@ async function context(): Promise<StoreContext> {
 
 beforeEach(() => {
   files.clear();
-  stored.clear();
+  vi.stubGlobal('indexedDB', new IDBFactory());
   vi.stubGlobal('navigator', { storage: { getDirectory: async () => ({}) } });
 });
 
@@ -151,8 +100,9 @@ describe('reference file', () => {
     await api.editFile('notes.txt', 'two');
     const third = await api.compact();
     expect(new Set(files)).toEqual(new Set([ref, third]));
-    expect(stored.get(state.id)?.referenceName).toBe(ref);
-    expect(stored.get(state.id)?.baseName).toBe(third);
+    const [rec] = await storedFeeds();
+    expect(rec.referenceName).toBe(ref);
+    expect(rec.baseName).toBe(third);
 
     // Opening the feed again sweeps files no feed keeps.
     files.add('base-stray.bin');
@@ -173,6 +123,26 @@ describe('reference file', () => {
 
     await deleteStoredFeed(state.id);
     expect(files.size).toBe(0);
-    expect(stored.size).toBe(0);
+    expect(await storedFeeds()).toEqual([]);
+  });
+
+  it('is deleted when an unedited feed is evicted', async () => {
+    const first = feedWorkerApi(await context());
+    const { state } = await first.commitImport('First', {
+      url: null,
+      modified: null,
+    });
+    // Compacting with no edits gives a second file, but no edits to keep.
+    await first.compact();
+    expect(files.size).toBe(2);
+
+    const second = feedWorkerApi(await context());
+    const { state: next } = await second.commitImport('Second', {
+      url: null,
+      modified: null,
+    });
+    expect([...files]).toEqual([next.baseName]);
+    expect((await storedFeeds()).map((f) => f.id)).toEqual([next.id]);
+    expect(next.id).not.toBe(state.id);
   });
 });
