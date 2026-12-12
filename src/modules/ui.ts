@@ -23,6 +23,7 @@ import {
   listStoredFeeds,
   readActiveFeedState,
 } from '../feed/feed-boot';
+import { storedBytes } from '../feed/feed-log';
 import { updateOp } from '../feed/patch-build';
 import { GTFS_FILES } from '../types/gtfs';
 import { ALL_GTFS_FILES } from './gtfs-file-registry';
@@ -455,7 +456,7 @@ export class UIController {
         name: s.label,
         ...s.counts,
         edits: s.currentVersion,
-        bytes: s.baseBytes || undefined,
+        bytes: storedBytes(s) || undefined,
         lastOpened: s.lastOpened,
         active: s.id === openId,
         sourceUrl: s.sourceUrl ?? undefined,

@@ -21,7 +21,12 @@ import { LoadCancelledError } from 'gtfs-zone-web-common/gtfs/feed-download';
 import { CONFIG } from '../config';
 import { ALL_GTFS_FILES } from '../modules/gtfs-file-registry';
 import { deleteDatabaseWithTimeout } from '../utils/idb-request';
-import { FeedDb, StoredFormatError, type FeedState } from './feed-log';
+import {
+  FeedDb,
+  StoredFormatError,
+  feedFiles,
+  type FeedState,
+} from './feed-log';
 import type { ExportFileSize, ExportStep } from './feed-export';
 import type {
   FeedWorkerApi,
@@ -114,14 +119,18 @@ export async function listStoredFeeds(): Promise<FeedState[]> {
   }
 }
 
-/** Delete a stored feed and its base file. The caller releases it first. */
+/**
+ * Delete a stored feed and its files (base and reference). The caller
+ * releases it first.
+ */
 export async function deleteStoredFeed(id: string): Promise<void> {
-  const baseName = await withDb((db) => db.delete(id));
-  if (baseName) {
-    await deleteBaseFile(baseName);
+  const deleted = await withDb((db) => db.delete(id));
+  const files = deleted ? feedFiles(deleted) : [];
+  for (const name of files) {
+    await deleteBaseFile(name);
   }
   console.log(
-    `[FeedBoot] deleted stored feed ${id} (${baseName ?? 'no base'})`
+    `[FeedBoot] deleted stored feed ${id} (${files.join(', ') || 'no files'})`
   );
 }
 
@@ -314,8 +323,9 @@ export async function recoverStoredFeedZip(
 }
 
 /**
- * Delete every stored feed (Settings -> Reset). Release the client first:
- * an open connection or file handle blocks the delete.
+ * Delete every stored feed (Settings -> Reset), bases and references with
+ * the whole base directory. Release the client first: an open connection
+ * or file handle blocks the delete.
  */
 export async function resetFeedStorage(): Promise<
   'deleted' | 'blocked' | 'error'
