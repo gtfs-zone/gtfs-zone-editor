@@ -425,11 +425,9 @@ export const issues: Translation<typeof en> = {
   'check.back': 'Zurück zur Prüfung',
   'storage.title': 'Speicher',
   'storage.export': 'Exportgröße: {size}',
-  'storage.exportNote': 'Jede Datei des exportierten Zips und ihr Anteil',
-  'storage.exportNoteSaves':
-    'Jede Datei des exportierten Zips und ihr Anteil; Bereinigungen sparen etwa {size}',
   'storage.exportWhy':
     '{zipped} als Zip, {bytes} unkomprimiert. Einsparungen der Bereinigungen sind aus den komprimierten Bytes pro Zeile jeder Datei geschätzt.',
+  'storage.seeBrowserStorage': 'Gesamten Browserspeicher anzeigen',
   'storage.chartSegment': '`{file}`: {size} ({share})',
   'storage.chartOther_one': 'Sonstige ({count} Datei): {size} ({share})',
   'storage.chartOther_other': 'Sonstige ({count} Dateien): {size} ({share})',
@@ -438,7 +436,6 @@ export const issues: Translation<typeof en> = {
   'storage.fileSize': '{zipped} komprimiert ({share}), {bytes} unkomprimiert',
   'storage.saves': 'Spart etwa {size}: {rows} Zeilen von `{file}`',
   'storage.feeds': 'Gespeicherte Feeds',
-  'storage.feedsUsage': 'Gespeicherte Feeds: {usage} von {quota} belegt',
   'storage.feedsNote':
     'Feeds in diesem Browser. Exportieren Sie einen zuerst, um seine Änderungen zu behalten.',
   'storage.feedsWhy':

@@ -400,11 +400,9 @@ export const issues = {
   'check.back': 'Back to Check',
   'storage.title': 'Storage',
   'storage.export': 'Export size: {size}',
-  'storage.exportNote': 'Each file of the exported zip and its share',
-  'storage.exportNoteSaves':
-    'Each file of the exported zip and its share; cleanups save about {size}',
   'storage.exportWhy':
     "{zipped} as a zip, {bytes} uncompressed. Cleanup savings are estimated from each file's zipped bytes per row.",
+  'storage.seeBrowserStorage': 'See total browser storage',
   'storage.chartSegment': '`{file}`: {size} ({share})',
   'storage.chartOther_one': 'Other ({count} file): {size} ({share})',
   'storage.chartOther_other': 'Other ({count} files): {size} ({share})',
@@ -413,7 +411,6 @@ export const issues = {
   'storage.fileSize': '{zipped} zipped ({share}), {bytes} uncompressed',
   'storage.saves': 'Saves about {size}: {rows} rows of `{file}`',
   'storage.feeds': 'Saved feeds',
-  'storage.feedsUsage': 'Saved feeds: {usage} of {quota} used',
   'storage.feedsNote':
     'Feeds kept in this browser. Export one first to keep its edits.',
   'storage.feedsWhy':
