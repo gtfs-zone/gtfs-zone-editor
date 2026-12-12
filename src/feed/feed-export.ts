@@ -11,6 +11,9 @@
  * or a `routes.network_id` column built from route_networks. A named network
  * forces the files form; otherwise the feed keeps the form it came in.
  *
+ * routes.txt always has a `route_short_name` column, empty when the feed has
+ * none, since Google rejects a routes.txt without it.
+ *
  * The finished step also lists each entry's rows and sizes (`ExportFileSize`),
  * which the Storage modal shows.
  */
@@ -228,6 +231,15 @@ function* writeFeed(
     const inline = routes && !networkFiles && networkByRoute.size > 0;
     if (routes) {
       cols = cols.filter((c) => c !== 'network_id');
+      // Google requires the route_short_name column; write it empty when missing.
+      if (!cols.includes('route_short_name')) {
+        const at = cols.indexOf('route_long_name');
+        cols =
+          at === -1
+            ? [...cols, 'route_short_name']
+            : [...cols.slice(0, at), 'route_short_name', ...cols.slice(at)];
+        console.log('[FeedExport] adding empty route_short_name column');
+      }
     }
     const routeIdCol = cols.indexOf('route_id');
     const header = inline ? [...cols, 'network_id'] : cols;
