@@ -204,4 +204,20 @@ describe('missing_recommended_field', () => {
       'feed_info.txt:missing_recommended_field:feed_version',
     ]);
   });
+
+  it('links each feed_info instance to the home page', async () => {
+    const results = await sweep(FEED);
+    await publish(results, SOURCE);
+
+    const groups = getFeedIssueGroups().filter(
+      (g) =>
+        g.code === 'missing_recommended_field' && g.file === 'feed_info.txt'
+    );
+    expect(groups).toHaveLength(3);
+    for (const group of groups) {
+      expect(
+        feedIssueInstances(group).map(({ instance }) => instance.href)
+      ).toEqual([pageStateHref({ type: 'home' })]);
+    }
+  });
 });

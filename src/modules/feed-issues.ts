@@ -1603,6 +1603,10 @@ function describeEntity(
       }),
     };
   }
+  if (entity.file === 'feed_info.txt') {
+    // Feed info is edited on the home page.
+    return { label, href: pageStateHref({ type: 'home' }) };
+  }
   return { label };
 }
 
