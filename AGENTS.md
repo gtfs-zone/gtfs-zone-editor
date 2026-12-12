@@ -70,8 +70,9 @@ run `mani run sync-agents`; CI fails while this block differs from that copy.
   ([ADR 0005](https://github.com/gtfs-zone/.github/blob/main/docs/adr/0005-pr-flow.md)).
   Branch from `main` (never an `agent/` prefix), push, open it with
   `gh pr create`. The description lists the changes made, nothing else.
-  Merge with a merge commit once the required checks and Argos (where
-  present) pass. Renovate PRs follow the same flow. Never push to `main`.
+  Merge with a merge commit once the required checks pass; Argos runs on
+  version tags, not on PRs. Renovate PRs follow the same flow. Never push
+  to `main`.
 - **Commits**: Conventional Commits on every commit. Never add
   Co-Authored-By trailers.
 - **Plans**: `CURRENT_PLAN.md` at the repo root follows the
