@@ -438,8 +438,16 @@ export async function showTranslationsModal(
       committing = true;
       const next =
         move === 'stay' ? null : neighbourCell(paneEl, td, move === 'prev');
-      const result = await writeCell(deps, view, key, lang, input.value);
-      committing = false;
+      let result: string | 'unchanged' | null;
+      try {
+        result = await writeCell(deps, view, key, lang, input.value);
+      } catch (error) {
+        // A failed write is shown like a rejection, so the cell stays open.
+        console.error(`[Translations] write failed ${key} ${lang}`, error);
+        result = error instanceof Error ? error.message : String(error);
+      } finally {
+        committing = false;
+      }
       if (result !== null && result !== 'unchanged') {
         done = false;
         pendingFocus = null;
