@@ -39,7 +39,7 @@ import { FeedValidator, type ValidateStep } from './feed-validate';
 import { DeepValidator, type DeepStep } from './feed-validate-deep';
 import { FeedExporter, type ExportStep } from './feed-export';
 import { normalizeNetworks } from './feed-networks';
-import { FeedReference } from './feed-reference';
+import { FeedReference, type ReferenceStore } from './feed-reference';
 import { MapTiles, type MapRoutesBuilt, type MapTileLayer } from './map-tiles';
 import {
   FeedDb,
@@ -109,7 +109,7 @@ function matcher(conds: Cond[]): (get: (col: string) => string) => boolean {
 }
 
 /** stop_times rows matching `conds`, using the trip or stop index when one applies. */
-function stopTimesWhere(s: FeedStore, conds: Cond[]): Row[] {
+function stopTimesWhere(s: ReferenceStore, conds: Cond[]): Row[] {
   const match = matcher(conds);
   // The values a column is limited to, or null when no condition limits it.
   const valuesOf = (col: string): string[] | null => {
@@ -135,7 +135,7 @@ function stopTimesWhere(s: FeedStore, conds: Cond[]): Row[] {
 }
 
 /** Rows of `table` matching `conds`, in table order. */
-function where(s: FeedStore, table: string, conds: Cond[]): Row[] {
+function where(s: ReferenceStore, table: string, conds: Cond[]): Row[] {
   if (!s.hasTable(table)) {
     return [];
   }
@@ -175,7 +175,7 @@ function where(s: FeedStore, table: string, conds: Cond[]): Row[] {
 }
 
 /** The first `limit` rows of `table`, in table order (per trip / shape for the grouped ones). */
-function head(s: FeedStore, table: string, limit: number): Row[] {
+function head(s: ReferenceStore, table: string, limit: number): Row[] {
   if (!s.hasTable(table)) {
     return [];
   }
@@ -198,7 +198,7 @@ function head(s: FeedStore, table: string, limit: number): Row[] {
 }
 
 /** Distinct non-empty values of `col` in `table`. */
-function distinct(s: FeedStore, table: string, col: string): string[] {
+function distinct(s: ReferenceStore, table: string, col: string): string[] {
   const out = new Set<string>();
   if (!s.hasTable(table)) {
     return [];

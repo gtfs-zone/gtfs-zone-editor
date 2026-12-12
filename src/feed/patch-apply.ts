@@ -20,6 +20,7 @@ import type {
 import type { FeedPatch, PatchData, SingleGTFSPatch } from '../types/patch';
 import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import { generateCompositeKeyFromRecord } from '../utils/gtfs-primary-keys';
+import type { ReferenceStore } from './feed-reference';
 
 export type Direction = 'forward' | 'inverse';
 
@@ -227,7 +228,11 @@ function matches(table: string, row: Row, look: Lookup): boolean {
  * The row a primary key string names, or null. Same lookup an update or a
  * delete uses.
  */
-export function rowByKey(s: FeedStore, table: string, key: string): Row | null {
+export function rowByKey(
+  s: ReferenceStore,
+  table: string,
+  key: string
+): Row | null {
   if (!s.hasTable(table)) {
     return null;
   }
