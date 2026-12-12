@@ -14,6 +14,7 @@ pnpm vuln         # osv-scanner vulnerability gate
 ## Architecture
 
 `GTFSEditor` in `src/index.ts` instantiates every module in `src/modules/` and wires them together via constructor injection and callbacks (no DI framework). There is no central store: GTFS data lives in the feed worker (`EditorFeed` in `src/feed/`), navigation in the URL hash (`PageStateManager`), and everything else in the controller that owns it. Module groups and the state model are in [docs/architecture.md](docs/architecture.md).
+Decisions behind the design are recorded in [docs/adr/](docs/adr/README.md).
 
 App-wide tunables live in `CONFIG` in `src/config.ts`. GTFS types and their Zod schemas are in `src/types/`; use Zod for any new field validation.
 
