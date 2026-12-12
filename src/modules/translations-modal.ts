@@ -425,8 +425,6 @@ export async function showTranslationsModal(
     input.focus();
 
     let done = false;
-    // The toast of the last rejection, replaced by the next one.
-    let errorToast: number | null = null;
     const commit = async (
       move: 'stay' | 'next' | 'prev',
       fromBlur = false
@@ -454,10 +452,7 @@ export async function showTranslationsModal(
         input.classList.add('input-error');
         input.title = result;
         console.warn(`[Translations] rejected ${key} ${lang}: ${result}`);
-        if (errorToast !== null) {
-          notify.removeNotification(errorToast);
-        }
-        errorToast = notify.error(result, { duration: 4000 });
+        notify.error(result, { duration: 4000 });
         // Refocusing on blur fights the element that took focus, in a loop.
         if (!fromBlur) {
           input.focus();
