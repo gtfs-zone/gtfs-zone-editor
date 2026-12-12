@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   release:
-    uses: gtfs-zone/.github/.github/workflows/release.yml@64c0fe038f5f8d278eca5bcf9d7219f4848220a3 # main
+    uses: gtfs-zone/.github/.github/workflows/release.yml@d97d014c46e5b6e2028a7121c541758967870687 # main
     with:
       prerelease: ${{ inputs.track == 'beta' && 'beta' || '' }}
     secrets:
