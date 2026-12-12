@@ -1,12 +1,12 @@
 /**
  * The Storage modal: what the export weighs and what this browser keeps.
  *
- * Level 1 lists two rows; a click opens that row's level 2, named in
- * `modal_table`, so Back/Forward moves between the levels. "Export size" opens every zip
- * entry with its rows, bytes and share of the zip, then what each cleanup
- * group would save (its deleted rows at that file's zipped bytes per row).
- * "Saved feeds" opens the feeds this browser stores with their sizes, the
- * origin's usage against its quota, and deletes the selected ones.
+ * It opens on "Export size": every zip entry of the current feed with its
+ * rows, bytes and share of the zip, then what each cleanup group would save
+ * (its deleted rows at that file's zipped bytes per row). "Saved feeds" lists
+ * the feeds this browser stores with their sizes, the origin's usage against
+ * its quota, and deletes the selected ones; Back returns to "Export size".
+ * `modal_table` names the view, so Back/Forward moves between the two.
  *
  * The sizes come from a full export in the worker whose zip is dropped, run
  * once per feed version (`feedGeneration` plus the patch version) while the
@@ -17,10 +17,6 @@
 
 import { formatBytes } from 'gtfs-zone-web-common/gtfs/feed-download';
 import { formatDate, formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
-import {
-  renderIssueList,
-  type IssueListRow,
-} from 'gtfs-zone-web-common/ui/issue-list';
 import {
   mountInstanceList,
   type InstanceListHandle,
@@ -56,8 +52,17 @@ const STORAGE_KEYS = {
   feeds: 'feeds',
 } as const;
 
-function isStorageKey(key: string): boolean {
-  return key === STORAGE_KEYS.export || key === STORAGE_KEYS.feeds;
+type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];
+
+/** The view `modal_table` names; "Export size" when it names none. */
+function storageView(table: string | undefined): StorageKey {
+  if (table === STORAGE_KEYS.feeds) {
+    return STORAGE_KEYS.feeds;
+  }
+  if (table !== undefined && table !== STORAGE_KEYS.export) {
+    console.warn(`[StorageModal] no view ${table}, showing the export size`);
+  }
+  return STORAGE_KEYS.export;
 }
 
 const BODY_ID = 'storage-modal-body';
@@ -144,45 +149,6 @@ function cleanupSavings(files: ExportFileSize[]): Saving[] {
     });
   }
   return savings.sort((a, b) => b.bytes - a.bytes);
-}
-
-/** The two rows of level 1. */
-function storageListRows(summary: StorageSummary): IssueListRow[] {
-  const saved = cleanupSavings(summary.files).reduce(
-    (sum, saving) => sum + saving.bytes,
-    0
-  );
-  return [
-    {
-      key: STORAGE_KEYS.export,
-      severity: 'storage',
-      labelHtml: escapeHtml(
-        t('storage.export', {
-          size: formatBytes(zippedTotal(summary.files)),
-        })
-      ),
-      count: summary.files.length,
-      whyHtml: escapeHtml(
-        saved > 0
-          ? t('storage.exportNoteSaves', { size: formatBytes(saved) })
-          : t('storage.exportNote')
-      ),
-    },
-    {
-      key: STORAGE_KEYS.feeds,
-      severity: 'storage',
-      labelHtml: escapeHtml(
-        summary.estimate
-          ? t('storage.feedsUsage', {
-              usage: formatBytes(summary.estimate.usage),
-              quota: formatBytes(summary.estimate.quota),
-            })
-          : t('storage.feeds')
-      ),
-      count: summary.feeds.length,
-      whyHtml: escapeHtml(t('storage.feedsNote')),
-    },
-  ];
 }
 
 /** A share of the zip, as a percentage. */
@@ -273,7 +239,7 @@ function exportSizeChart(
   return chart;
 }
 
-/** Level 2 of "Export size": the bar, the savings, then every entry, largest first. */
+/** "Export size": the bar, the savings, then every entry, largest first. */
 function exportSizeList(
   summary: StorageSummary,
   onOpenIssue: (key: string) => void
@@ -349,7 +315,7 @@ function feedDetail(state: FeedState, open: boolean): string {
 }
 
 /**
- * Level 2 of "Saved feeds": every stored feed, largest first. The open feed
+ * "Saved feeds": every stored feed, largest first. The open feed
  * cannot be selected; the others delete after a confirm. `onDeleted` runs
  * after a delete so the host can redraw.
  */
@@ -450,22 +416,22 @@ async function deleteFeeds(feeds: FeedState[]): Promise<boolean> {
   return deleted > 0;
 }
 
-/** Open the Storage modal, on one row's level 2 when `key` is given. */
-export function openStorage(key?: string): void {
+/** Open the Storage modal, on "Export size" or the view `key` names. */
+export function openStorage(key?: StorageKey): void {
   void openModal({ type: 'storage', ...(key && { table: key }) });
 }
 
 /**
  * The Storage modal, opened by the modal router on `modal=storage`.
- * `initialKey` is the row `modal_table` names, if any. Opening it starts the
+ * `initialKey` is the view `modal_table` names, if any. Opening it starts the
  * export measure for the feed as it is.
  */
 export async function showStorageModal(
   deps: { feed: EditorFeed },
   initialKey?: string
 ): Promise<void> {
-  /** The row level 2 shows; undefined on level 1. */
-  let openKey: string | undefined;
+  /** The view on screen; null before the first draw. */
+  let openKey: StorageKey | null = null;
   let instanceList: InstanceListHandle | null = null;
   /** The last read; null until the first one lands. */
   let storage: StorageSummary | null = null;
@@ -487,16 +453,7 @@ export async function showStorageModal(
       : renderModalLoading();
   };
 
-  const renderLevel1 = (root: HTMLElement): void => {
-    dropInstanceList();
-    if (!storage) {
-      renderPending(root);
-      return;
-    }
-    root.innerHTML = `<div class="flex-1 min-h-0 overflow-y-auto">${renderIssueList(storageListRows(storage))}</div>`;
-  };
-
-  const renderLevel2 = (root: HTMLElement, key: string): void => {
+  const renderView = (root: HTMLElement, key: StorageKey): void => {
     dropInstanceList();
     if (!storage) {
       renderPending(root);
@@ -505,28 +462,27 @@ export async function showStorageModal(
     const options =
       key === STORAGE_KEYS.export
         ? exportSizeList(storage, (issue) => openCheck(issue))
-        : savedFeedsList(storage, deps.feed.feedId, () => {
-            // A read already in flight may predate the delete.
-            void (storageLoad ?? Promise.resolve()).then(refresh);
-          });
+        : {
+            ...savedFeedsList(storage, deps.feed.feedId, () => {
+              // A read already in flight may predate the delete.
+              void (storageLoad ?? Promise.resolve()).then(refresh);
+            }),
+            onBack: () => openStorage(),
+          };
     root.innerHTML = `<div class="flex flex-col flex-1 min-h-0" data-storage-instances></div>`;
     instanceList = mountInstanceList(
       root.querySelector<HTMLElement>('[data-storage-instances]')!,
-      { ...options, onBack: () => openStorage() }
+      options
     );
   };
 
-  /** Draws the level `openKey` names from the last read. */
+  /** Draws the view `openKey` names from the last read. */
   const draw = (): void => {
     const root = body();
-    if (!root) {
+    if (!root || openKey === null) {
       return;
     }
-    if (openKey === undefined) {
-      renderLevel1(root);
-    } else {
-      renderLevel2(root, openKey);
-    }
+    renderView(root, openKey);
   };
 
   /** Read again (the export is measured once per feed version), then draw. */
@@ -554,12 +510,9 @@ export async function showStorageModal(
     return storageLoad;
   };
 
-  const show = (key: string | undefined): void => {
-    if (key !== undefined && !isStorageKey(key)) {
-      console.warn(`[StorageModal] no row ${key}, showing the list`);
-    }
-    openKey = key !== undefined && isStorageKey(key) ? key : undefined;
-    console.log(`[StorageModal] showing ${openKey ?? 'the list'}`);
+  const show = (key: StorageKey): void => {
+    openKey = key;
+    console.log(`[StorageModal] showing ${openKey}`);
     draw();
     if (!storageSummaryIsCurrent(deps.feed, storage)) {
       void refresh();
@@ -568,28 +521,23 @@ export async function showStorageModal(
 
   const onNavigate = (event: NavigationEvent<PageState>): void => {
     const modal = event.to.modal;
-    if (modal?.type === 'storage' && modal.table !== openKey) {
-      show(modal.table);
+    if (modal?.type !== 'storage') {
+      return;
+    }
+    const view = storageView(modal.table);
+    if (view !== openKey) {
+      show(view);
     }
   };
 
   // Savings follow the issues: a publish re-reads after an edit, or else
-  // redraws the levels that show them (not Saved feeds, whose selection
+  // redraws the view that shows them (not Saved feeds, whose selection
   // would go).
   const onPublished = (): void => {
     if (!storageSummaryIsCurrent(deps.feed, storage)) {
       void refresh();
     } else if (openKey !== STORAGE_KEYS.feeds) {
       draw();
-    }
-  };
-
-  const onClick = (event: Event): void => {
-    const row = (event.target as Element).closest<HTMLElement>(
-      '[data-issue-open]'
-    );
-    if (row?.dataset.issueOpen) {
-      openStorage(row.dataset.issueOpen);
     }
   };
 
@@ -604,8 +552,7 @@ export async function showStorageModal(
       escapeAction: 0,
       actions: [{ label: t('common.close'), onClick: () => {} }],
       onMount: () => {
-        body()?.addEventListener('click', onClick);
-        show(initialKey);
+        show(storageView(initialKey));
       },
     });
   } finally {
