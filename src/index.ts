@@ -77,7 +77,7 @@ import {
   openCheck,
   showCheckModal,
 } from './modules/check-modal';
-import { showStorageModal } from './modules/storage-modal';
+import { openStorage, showStorageModal } from './modules/storage-modal';
 import { deepRunCount } from './modules/check-deep';
 import { ShapesManager } from './modules/shapes-manager';
 import { DOCK_ICONS, NAVBAR_ACTIONS } from './modules/navbar-action-list';
@@ -479,6 +479,9 @@ export class GTFSEditor {
       document
         .getElementById('check-btn')
         ?.addEventListener('click', () => openCheck());
+      document
+        .getElementById('storage-btn')
+        ?.addEventListener('click', () => openStorage());
       initCheckBadge();
       initCheckLinks();
       // An entity page's issue markers come from the last pass, which lands
