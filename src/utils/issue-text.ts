@@ -7,7 +7,7 @@
 
 import type { MessageKey } from 'gtfs-zone-web-common/i18n/index';
 import type { en } from '../i18n/catalog.en';
-import { t } from '../i18n/messages';
+import { t, tHtml } from '../i18n/messages';
 import { formatDistance, formatSpeed, type Units } from './units';
 
 export interface IssueText {
@@ -41,6 +41,14 @@ function formatParams(
 /** The message as plain text, distances and speeds in `units`. */
 export function issueText(text: IssueText, units: Units): string {
   return t(text.key, formatParams(text.params, units));
+}
+
+/**
+ * The message as HTML, distances and speeds in `units`: params escaped and
+ * each backticked name a `.gtfs-name` code element.
+ */
+export function issueTextHtml(text: IssueText, units: Units): string {
+  return tHtml(text.key, formatParams(text.params, units));
 }
 
 /** A rule problem's `message` (metric) and `text` from one IssueText. */

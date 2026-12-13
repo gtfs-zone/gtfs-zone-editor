@@ -45,7 +45,7 @@ import {
   frequenciesPerTrip,
 } from '../utils/trip-delete';
 import { describeShapeSimplify, simplifyShapes } from '../utils/shape-simplify';
-import { issueText } from '../utils/issue-text';
+import { issueText, issueTextHtml } from '../utils/issue-text';
 import { formatDistance, formatSpeed, getUnits } from '../utils/units';
 import { CHILD_FAR_M, CHILD_TOO_FAR_M } from '../utils/stop-rules';
 import {
@@ -2131,12 +2131,12 @@ function rowIssueDetailHtml(issue: RowIssue): string {
       value: formatIssueValue(entity.value),
     });
   }
+  if (entity.text) {
+    return issueTextHtml(entity.text, getUnits());
+  }
   const kind = issueKind(issue.code);
   if (kind.detail) {
     return instanceSummaryHtml(kind.detail(entity) ?? '');
-  }
-  if (entity.text) {
-    return escapeHtml(issueText(entity.text, getUnits()));
   }
   return entity.field
     ? `${gtfsName(entity.field)}: ${escapeHtml(formatIssueValue(entity.value))}`

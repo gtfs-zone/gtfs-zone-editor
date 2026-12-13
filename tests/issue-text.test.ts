@@ -1,12 +1,12 @@
 /**
  * Issue text: the feed worker stays metric, so a rule sends its message as a
  * key with raw metres and m/s, and Check formats them in the current units.
- * The Units note in docs/architecture.md lands at Verify.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md
+ * The HTML form keeps backticked names as `.gtfs-name` code and escapes params.
+ * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#units
  */
 
 import { describe, expect, it } from 'vitest';
-import { issueText } from '../src/utils/issue-text';
+import { issueText, issueTextHtml } from '../src/utils/issue-text';
 import { stopWarnings } from '../src/utils/stop-rules';
 import { transferInfos, transferStops } from '../src/utils/transfer-rules';
 import type {
@@ -168,5 +168,34 @@ describe('issueText', () => {
         'metric'
       )
     ).toThrow('distance_m');
+  });
+});
+
+describe('issueTextHtml', () => {
+  it('styles backticked names and formats units', () => {
+    expect(
+      issueTextHtml(
+        {
+          key: 'transferRule.walkingSpeed',
+          params: { time: 30, distance_m: 111.2, speed_mps: 2 },
+        },
+        'imperial'
+      )
+    ).toBe(
+      '<code class="gtfs-name">min_transfer_time</code>=30 s is too short to walk 365 ft (111 m) at 4 mph (7 km/h)'
+    );
+  });
+
+  it('escapes params', () => {
+    const html = issueTextHtml(
+      {
+        key: 'stopRule.childFar',
+        params: { distance_m: 600, parent: '<b>&', limit_m: 500 },
+      },
+      'metric'
+    );
+    expect(html).toContain('<code class="gtfs-name">parent_station</code>');
+    expect(html).toContain('&lt;b&gt;&amp;');
+    expect(html).not.toContain('<b>');
   });
 });
