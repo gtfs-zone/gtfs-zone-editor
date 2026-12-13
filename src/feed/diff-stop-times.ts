@@ -114,7 +114,7 @@ class FastPath {
 }
 
 /** Columns with a value in any stop_times row of `s`. */
-function presentStopTimeColumns(s: ReferenceStore): Set<string> {
+export function presentStopTimeColumns(s: ReferenceStore): Set<string> {
   const present = new Set<string>();
   const p = s.patternReader();
   if (p) {
@@ -161,7 +161,7 @@ function presentStopTimeColumns(s: ReferenceStore): Set<string> {
   return present;
 }
 
-function tripsOf(s: ReferenceStore): string[] {
+export function tripsOf(s: ReferenceStore): string[] {
   return s.hasTable(TABLE) ? s.tripsWithStopTimes() : [];
 }
 

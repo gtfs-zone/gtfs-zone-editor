@@ -17,22 +17,41 @@
  * A column with values on one side only is reported once per table (added
  * or removed column). A missing value reads as `""`, so only the rows with
  * a value there differ. A column empty in every row counts as absent.
+ *
+ * `update` follows a patch, undo or redo: it re-diffs only the keys or
+ * groups the patch touched, and the column lists of each touched table.
+ * Tables matched other than by unique key are re-diffed whole.
  */
 
 import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import type { IdRow, Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import { CellComparer, canonFor, presentColumns } from './diff-cells';
 import type { RenameMaps } from './diff-cells';
-import type {
-  DiffGroupRow,
-  DiffRowCounts,
-  GroupComparison,
-  GroupResult,
+import {
+  columnsOf,
+  emptyResult,
+  groupEntry,
+  oneSidedColumns,
+  type DiffGroupRow,
+  type DiffRowCounts,
+  type GroupComparison,
+  type GroupResult,
 } from './diff-groups';
-import { diffShapes, shapeGroup } from './diff-shapes';
-import { diffStopTimes, stopTimesTrip } from './diff-stop-times';
+import {
+  diffShapes,
+  presentShapeColumns,
+  shapeGroup,
+  shapeIdsOf,
+} from './diff-shapes';
+import {
+  diffStopTimes,
+  presentStopTimeColumns,
+  stopTimesTrip,
+  tripsOf,
+} from './diff-stop-times';
 import type { ReferenceStore } from './feed-reference';
-import { keyOf, rowByKey } from './patch-apply';
+import { firstValue, keyOf, rowByKey } from './patch-apply';
+import type { TouchedKeys } from './patch-build';
 
 export type DiffKind = 'added' | 'removed' | 'changed';
 
@@ -98,10 +117,24 @@ const GROUP_DIFFS: Record<
       id: string,
       m: RenameMaps
     ) => GroupComparison;
+    /** Group ids of one side. */
+    ids: (s: ReferenceStore) => string[];
+    /** Columns with a value in any row of one side. */
+    present: (s: ReferenceStore) => Set<string>;
   }
 > = {
-  stop_times: { all: diffStopTimes, one: stopTimesTrip },
-  shapes: { all: diffShapes, one: shapeGroup },
+  stop_times: {
+    all: diffStopTimes,
+    one: stopTimesTrip,
+    ids: tripsOf,
+    present: presentStopTimeColumns,
+  },
+  shapes: {
+    all: diffShapes,
+    one: shapeGroup,
+    ids: shapeIdsOf,
+    present: presentShapeColumns,
+  },
 };
 
 /** No renames yet: each entity's map is empty. */
@@ -164,10 +197,45 @@ function uniqueKeys(table: string, rows: IdRow[]): boolean {
   return true;
 }
 
+/**
+ * The rows of `s` with key `key` (`keyOf` form) in a keyed table. Read
+ * through the index on the first key field when the key string tells its
+ * value, else by a scan.
+ */
+function rowsWithKey(s: ReferenceStore, table: string, key: string): IdRow[] {
+  if (!s.hasTable(table)) {
+    return [];
+  }
+  const pk = getGTFSPrimaryKey(table)!;
+  const first = firstValue(table, key, null);
+  // Agency keys normalize an empty agency_id; composite values may hold `:`.
+  const exact =
+    pk.type === 'natural'
+      ? table !== 'agency'
+      : key.split(':').length === pk.fields.length;
+  const rows =
+    exact && first !== null
+      ? s.find(table, pk.fields[0], first)
+      : s.rows(table);
+  return rows.filter(({ row }) => safeKey(table, row) === key);
+}
+
+/** The one-sided column lists of a table, from each side's present columns. */
+function columnLists(
+  cols: string[],
+  presentA: Set<string>,
+  presentB: Set<string>,
+  bothSides: boolean
+): { addedColumns: string[]; removedColumns: string[] } {
+  const out = { addedColumns: [] as string[], removedColumns: [] as string[] };
+  // A table on one side only is all added or removed rows: no column list.
+  if (bothSides) {
+    oneSidedColumns(out, cols, presentA, presentB);
+  }
+  return out;
+}
+
 class TableDiff {
-  readonly entries = new Map<string, Located>();
-  readonly addedColumns: string[] = [];
-  readonly removedColumns: string[] = [];
   private cmp: CellComparer;
   /** Keep live rows in entries (set for multiset matching). */
   keepRows = false;
@@ -175,22 +243,9 @@ class TableDiff {
   constructor(
     readonly table: string,
     readonly cols: string[],
-    refRows: IdRow[],
-    liveRows: IdRow[]
+    readonly entries = new Map<string, Located>()
   ) {
     this.cmp = new CellComparer(table, cols, noRenames());
-    // A table on one side only is all added or removed rows: no column list.
-    if (refRows.length > 0 && liveRows.length > 0) {
-      const presentA = presentColumns(refRows.map((r) => r.row));
-      const presentB = presentColumns(liveRows.map((r) => r.row));
-      for (const col of cols) {
-        if (presentB.has(col) && !presentA.has(col)) {
-          this.addedColumns.push(col);
-        } else if (presentA.has(col) && !presentB.has(col)) {
-          this.removedColumns.push(col);
-        }
-      }
-    }
   }
 
   /** `key`, or `key#n` when an entry already holds it. */
@@ -349,6 +404,11 @@ interface TableResult {
   entries: Map<string, Located>;
   addedColumns: string[];
   removedColumns: string[];
+  /**
+   * Rows paired by unique raw key on both sides, so a key re-diffs on its
+   * own.
+   */
+  byKey: boolean;
 }
 
 /** True when a table or group result has any difference. */
@@ -369,6 +429,13 @@ export class FeedDiff {
   private tables = new Map<string, TableResult>();
   /** Grouped table name to its entries by group id, when it differs. */
   private groups = new Map<string, GroupResult>();
+  /** Tables whose last diff paired rows by unique raw key. */
+  private byKey = new Set<string>();
+  /** Per reference table: columns with a value, and whether it has rows. */
+  private refPresent = new Map<
+    string,
+    { present: Set<string>; rows: boolean }
+  >();
 
   constructor(private readonly ref: ReferenceStore) {}
 
@@ -379,16 +446,10 @@ export class FeedDiff {
     const names = new Set([...ref.tableNames(), ...live.tableNames()]);
     const tables = [...names].filter((t) => !(t in GROUP_DIFFS)).sort();
     for (const table of tables) {
-      const result = diffTable(ref, live, table);
-      if (differs(result)) {
-        diff.tables.set(table, result);
-      }
+      diff.setTable(table, diffTable(ref, live, table));
     }
     for (const [table, { all }] of Object.entries(GROUP_DIFFS)) {
-      const result = all(ref, live, noRenames());
-      if (differs(result)) {
-        diff.groups.set(table, result);
-      }
+      diff.setGroup(table, all(ref, live, noRenames()));
     }
     const s = diff.summary();
     const counts = Object.values(s);
@@ -404,6 +465,145 @@ export class FeedDiff {
       `[FeedDiff] diffed ${tables.length} table(s), stop_times and shapes in ${Math.round(performance.now() - t0)}ms: ${total} differing row(s), trip(s) or shape(s), ${columns} added or removed column(s)`
     );
     return diff;
+  }
+
+  private setTable(table: string, result: TableResult): void {
+    if (result.byKey) {
+      this.byKey.add(table);
+    } else {
+      this.byKey.delete(table);
+    }
+    if (differs(result)) {
+      this.tables.set(table, result);
+    } else {
+      this.tables.delete(table);
+    }
+  }
+
+  private setGroup(table: string, result: GroupResult): void {
+    if (differs(result)) {
+      this.groups.set(table, result);
+    } else {
+      this.groups.delete(table);
+    }
+  }
+
+  /**
+   * Re-diff what `touched` names after `live` changed there: the keys of a
+   * table paired by unique key, the groups of stop_times and shapes, and
+   * every touched table's column lists. Any other table, or one touched
+   * whole, is re-diffed whole.
+   */
+  update(live: ReferenceStore, touched: TouchedKeys): void {
+    const t0 = performance.now();
+    for (const [table, keys] of touched) {
+      if (table in GROUP_DIFFS) {
+        this.updateGroups(live, table, keys);
+      } else {
+        this.updateTable(live, table, keys);
+      }
+    }
+    const what = [...touched]
+      .map(([t, k]) => `${t} (${k === 'all' ? 'all' : k.size})`)
+      .join(', ');
+    console.log(
+      `[FeedDiff] re-diffed ${what} in ${Math.round(performance.now() - t0)}ms`
+    );
+  }
+
+  private updateTable(
+    live: ReferenceStore,
+    table: string,
+    keys: Set<string> | 'all'
+  ): void {
+    if (keys === 'all' || !this.byKey.has(table)) {
+      this.setTable(table, diffTable(this.ref, live, table));
+      return;
+    }
+    const pairs: [string, IdRow | undefined, IdRow | undefined][] = [];
+    for (const key of keys) {
+      const b = rowsWithKey(live, table, key);
+      if (b.length > 1) {
+        // A duplicate key: the table now pairs as a multiset.
+        this.setTable(table, diffTable(this.ref, live, table));
+        return;
+      }
+      pairs.push([key, rowsWithKey(this.ref, table, key)[0], b[0]]);
+    }
+    const cols = columnsOf(this.ref, live, table);
+    const entries = this.tables.get(table)?.entries ?? new Map();
+    const d = new TableDiff(table, cols, entries);
+    for (const [key, a, b] of pairs) {
+      entries.delete(key);
+      if (a && b) {
+        d.pair(a, b);
+      } else if (a) {
+        d.removed(a);
+      } else if (b) {
+        d.added(b);
+      }
+    }
+    const liveRows = readRows(live, table).map((r) => r.row);
+    const ref = this.refColumns(table);
+    this.setTable(table, {
+      entries,
+      ...columnLists(
+        cols,
+        ref.present,
+        presentColumns(liveRows),
+        ref.rows && liveRows.length > 0
+      ),
+      byKey: true,
+    });
+  }
+
+  private refColumns(table: string): { present: Set<string>; rows: boolean } {
+    let at = this.refPresent.get(table);
+    if (!at) {
+      const rows =
+        table in GROUP_DIFFS
+          ? null
+          : readRows(this.ref, table).map((r) => r.row);
+      at = rows
+        ? { present: presentColumns(rows), rows: rows.length > 0 }
+        : {
+            present: GROUP_DIFFS[table].present(this.ref),
+            rows: GROUP_DIFFS[table].ids(this.ref).length > 0,
+          };
+      this.refPresent.set(table, at);
+    }
+    return at;
+  }
+
+  private updateGroups(
+    live: ReferenceStore,
+    table: string,
+    ids: Set<string> | 'all'
+  ): void {
+    const g = GROUP_DIFFS[table];
+    if (ids === 'all') {
+      this.setGroup(table, g.all(this.ref, live, noRenames()));
+      return;
+    }
+    const result = this.groups.get(table) ?? emptyResult();
+    for (const id of ids) {
+      const entry = groupEntry(g.one(this.ref, live, id, noRenames()));
+      if (entry) {
+        result.entries.set(id, entry);
+      } else {
+        result.entries.delete(id);
+      }
+    }
+    const ref = this.refColumns(table);
+    this.setGroup(table, {
+      entries: result.entries,
+      ...columnLists(
+        columnsOf(this.ref, live, table),
+        ref.present,
+        g.present(live),
+        ref.rows && g.ids(live).length > 0
+      ),
+    });
   }
 
   /** Entries of `table` by key, in a stable order. */
@@ -501,9 +701,10 @@ function diffTable(
   const colsA = ref.hasTable(table) ? ref.columns(table) : [];
   const colsB = live.hasTable(table) ? live.columns(table) : [];
   const cols = [...colsA, ...colsB.filter((c) => !colsA.includes(c))];
-  const d = new TableDiff(table, cols, refRows, liveRows);
+  const d = new TableDiff(table, cols);
   const pk = getGTFSPrimaryKey(table);
   const keyed = pk?.type === 'natural' || pk?.type === 'composite';
+  let byKey = false;
   if (pk?.singleRow) {
     diffByOrder(d, refRows, liveRows);
   } else if (
@@ -512,6 +713,8 @@ function diffTable(
     uniqueKeys(table, liveRows)
   ) {
     diffKeyed(d, refRows, liveRows);
+    // Keys paired again on canonical values need the whole table.
+    byKey = !pk.fields.some((f) => canonFor(table, f));
   } else {
     if (keyed) {
       console.log(
@@ -520,6 +723,14 @@ function diffTable(
     }
     diffMultiset(d, refRows, liveRows);
   }
-  const { entries, addedColumns, removedColumns } = d;
-  return { entries, addedColumns, removedColumns };
+  return {
+    entries: d.entries,
+    ...columnLists(
+      cols,
+      presentColumns(refRows.map((r) => r.row)),
+      presentColumns(liveRows.map((r) => r.row)),
+      refRows.length > 0 && liveRows.length > 0
+    ),
+    byKey,
+  };
 }

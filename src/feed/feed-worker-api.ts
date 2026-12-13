@@ -35,7 +35,7 @@ import { CONFIG } from '../config';
 import { QUOTA_MESSAGE } from './quota';
 import type { FeedPatch, FeedPatchRecord, PatchRename } from '../types/patch';
 import { applyPatch, applyPatches, rowByKey } from './patch-apply';
-import { patchTargets } from './patch-build';
+import { patchTargets, touchedKeys, type TouchedKeys } from './patch-build';
 import { FeedValidator, type ValidateStep } from './feed-validate';
 import { DeepValidator, type DeepStep } from './feed-validate-deep';
 import { FeedExporter, type ExportStep } from './feed-export';
@@ -709,6 +709,11 @@ export function feedWorkerApi(
       throw quotaAware(err);
     }
     state = next;
+    if (diff) {
+      const touched: TouchedKeys = new Map();
+      patches.forEach((p) => touchedKeys(p, touched));
+      diff.update(store, touched);
+    }
     const renames = patches
       .map((p) => renameOf(p, dir))
       .filter((r): r is PatchRename => r !== null);
@@ -774,6 +779,7 @@ export function feedWorkerApi(
       applyPatch(store, patch, 'inverse');
       throw quotaAware(err);
     }
+    diff?.update(store, touchedKeys(patch));
     console.log(`[FeedWorker] recorded patch ${state.currentVersion}`);
     return versions();
   };

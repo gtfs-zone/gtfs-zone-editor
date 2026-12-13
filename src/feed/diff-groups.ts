@@ -231,6 +231,21 @@ export function oneSided(kind: 'added' | 'removed', n: number): GroupEntry {
   };
 }
 
+/**
+ * The entry for a group compared from both stores, which may hold it on one
+ * side only; null when nothing differs or neither side has it.
+ */
+export function groupEntry(c: GroupComparison): GroupEntry | null {
+  const n = c.rows.length;
+  if (n > 0 && c.counts.removed === n) {
+    return oneSided('removed', n);
+  }
+  if (n > 0 && c.counts.added === n) {
+    return oneSided('added', n);
+  }
+  return pairEntry(c);
+}
+
 /** Columns of `table` on either side, reference order first. */
 export function columnsOf(
   ref: ReferenceStore,
@@ -244,7 +259,7 @@ export function columnsOf(
 
 /** Fill `out`'s column lists from each side's present columns. */
 export function oneSidedColumns(
-  out: GroupResult,
+  out: { addedColumns: string[]; removedColumns: string[] },
   cols: string[],
   presentA: Set<string>,
   presentB: Set<string>

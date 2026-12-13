@@ -361,4 +361,45 @@ describe('feed diff', () => {
     await api.openReference();
     expect(api.diffSummary()).toEqual({});
   });
+
+  it('follows an edit, its undo and its redo while the reference is open', async () => {
+    const api = await imported();
+    await api.openReference();
+    const s1 = {
+      stop_id: 'S1',
+      stop_name: 'One',
+      stop_lat: '47.0',
+      stop_lon: '8.0',
+    };
+    const t1 = {
+      trip_id: 'T1',
+      arrival_time: '08:00:00',
+      departure_time: '08:00:00',
+      stop_id: 'S1',
+      stop_sequence: '1',
+    };
+    await api.edit(
+      batch([
+        updateOp('stops', s1, { ...s1, stop_name: 'Uno', platform_code: 'A' }),
+        updateOp('stop_times', t1, { ...t1, arrival_time: '07:59:00' }),
+      ])!
+    );
+    const edited = {
+      stops: { ...NONE, changed: 1, addedColumns: ['platform_code'] },
+      stop_times: { ...NONE, changed: 1 },
+    };
+    expect(api.diffSummary()).toEqual(edited);
+    expect(api.diffList('stops', 0, 10)).toEqual([
+      {
+        key: 'S1',
+        kind: 'changed',
+        changed: ['stop_name', 'platform_code'],
+        formatting: false,
+      },
+    ]);
+    await api.undo();
+    expect(api.diffSummary()).toEqual({});
+    await api.redo();
+    expect(api.diffSummary()).toEqual(edited);
+  });
 });

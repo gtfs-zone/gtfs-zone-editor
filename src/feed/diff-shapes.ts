@@ -25,12 +25,23 @@ import type { ReferenceStore } from './feed-reference';
 const TABLE = 'shapes';
 const SEQ = 'shape_pt_sequence';
 
-function shapeIdsOf(s: ReferenceStore): string[] {
+export function shapeIdsOf(s: ReferenceStore): string[] {
   return s.hasTable(TABLE) ? s.shapeIds() : [];
 }
 
 function rowsOf(s: ReferenceStore, shapeId: string): Row[] {
   return s.hasTable(TABLE) ? s.shapeRows(shapeId) : [];
+}
+
+/** Columns with a value in any shapes row of `s`; reads every shape. */
+export function presentShapeColumns(s: ReferenceStore): Set<string> {
+  const present = new Set<string>();
+  for (const id of shapeIdsOf(s)) {
+    for (const col of presentColumns(s.shapeRows(id))) {
+      present.add(col);
+    }
+  }
+  return present;
 }
 
 /** Diff every shape of the reference against `live`. */
