@@ -9,6 +9,14 @@ import { describe, expect, it } from 'vitest';
 import { issueText } from '../src/utils/issue-text';
 import { stopWarnings } from '../src/utils/stop-rules';
 import { transferInfos, transferStops } from '../src/utils/transfer-rules';
+import type {
+  DeepFeed,
+  DeepIssue,
+  DeepRun,
+  Row,
+} from '../src/utils/deep-rules/deep-feed';
+import { stopDistanceRule } from '../src/utils/deep-rules/stop-distance-rules';
+import { travelSpeedRule } from '../src/utils/deep-rules/trip-rules';
 
 describe('rule problems carry key and raw values', () => {
   it('sends a child stop distance in metres', () => {
@@ -47,6 +55,91 @@ describe('rule problems carry key and raw values', () => {
     expect(problem.text?.key).toBe('transferRule.walkingSpeed');
     expect(problem.text?.params.speed_mps).toBe(2);
     expect(problem.text?.params.distance_m).toBeCloseTo(111.2, 1);
+  });
+});
+
+function deepIssues(
+  rule: (feed: DeepFeed, out: (i: DeepIssue) => void) => DeepRun,
+  tables: { stops: Row[]; routes?: Row[]; trips?: Row[]; stopTimes?: Row[] }
+): DeepIssue[] {
+  const feed: DeepFeed = {
+    stops: tables.stops,
+    levels: [],
+    routes: tables.routes ?? [],
+    trips: tables.trips ?? [],
+    calendar: [],
+    calendarDates: [],
+    stopTimes: (tripId) =>
+      (tables.stopTimes ?? []).filter((r) => r.trip_id === tripId),
+    shapeIds: () => [],
+    shapeRows: () => [],
+  };
+  const out: DeepIssue[] = [];
+  const run = rule(feed, (i) => out.push(i));
+  while (!run.next().done) {
+    // Drain.
+  }
+  return out;
+}
+
+describe('deep issues carry key and raw values', () => {
+  it('sends a stop distance and its limit in metres', () => {
+    const [issue] = deepIssues(stopDistanceRule, {
+      stops: [
+        {
+          stop_id: 'A',
+          location_type: '0',
+          stop_lat: '45.5',
+          stop_lon: '-73.5',
+        },
+        {
+          stop_id: 'B',
+          location_type: '0',
+          stop_lat: '45.50001',
+          stop_lon: '-73.5',
+        },
+      ],
+    });
+    expect(issue.text?.key).toBe('deepRule.stopsTooClose');
+    expect(issue.text?.params.limit_m).toBe(2);
+    expect(issue.text?.params.distance_m).toBeCloseTo(1.11, 2);
+    expect(issue.message).toBe(
+      "stop 'B' is 1.1 m from stop 'A', less than 2 m"
+    );
+  });
+
+  it('sends a fast travel speed in m/s and its distance in metres', () => {
+    const [issue] = deepIssues(travelSpeedRule, {
+      stops: [
+        { stop_id: 's0', stop_lat: '47.457962', stop_lon: '8.555991' },
+        { stop_id: 's1', stop_lat: '47.414149', stop_lon: '8.540938' },
+      ],
+      routes: [{ route_id: 'r', route_type: '3' }],
+      trips: [{ trip_id: 't', route_id: 'r' }],
+      stopTimes: [
+        {
+          trip_id: 't',
+          stop_id: 's0',
+          stop_sequence: '0',
+          arrival_time: '08:00:00',
+          departure_time: '08:00:00',
+        },
+        {
+          trip_id: 't',
+          stop_id: 's1',
+          stop_sequence: '1',
+          arrival_time: '08:01:40',
+          departure_time: '08:01:40',
+        },
+      ],
+    });
+    expect(issue.text?.key).toBe('deepRule.fastTravel');
+    const speed = issue.text?.params.speed_mps as number;
+    const distance = issue.text?.params.distance_m as number;
+    expect(speed).toBeCloseTo(distance / 100, 6);
+    expect(issueText(issue.text!, 'imperial')).toMatch(
+      / mph \(\d+ km\/h\) over [\d.]+ mi \([\d.]+ km\) /
+    );
   });
 });
 
