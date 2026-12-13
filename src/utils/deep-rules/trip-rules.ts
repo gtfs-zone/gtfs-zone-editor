@@ -353,7 +353,7 @@ export function* blockOverlapRule(feed: DeepFeed, out: Report): DeepRun {
 // ─── fast_travel_between_consecutive_stops / _far_stops ──────────────────────
 
 /** Two stops this far apart (km) may not be crossed over the speed limit. */
-const MAX_DISTANCE_OVER_MAX_SPEED_KM = 10;
+export const MAX_DISTANCE_OVER_MAX_SPEED_KM = 10;
 
 /** The speed limit (km/h) of a route_type. */
 export function maxSpeedKph(routeType: string): number {

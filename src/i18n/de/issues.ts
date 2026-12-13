@@ -131,14 +131,15 @@ export const issues: Translation<typeof en> = {
     'deren Fahrt nicht an der genannten Haltestelle hält',
   'issues.sameNameAndDescription':
     'deren `stop_desc` den `stop_name` wiederholt',
-  'issues.childStopTooFar': 'mehr als 10 km von ihrer Elternstation entfernt',
+  'issues.childStopTooFar':
+    'mehr als {distance} von ihrer Elternstation entfernt',
   'issues.irrelevantMaxSlope':
     'mit `max_slope` bei einem `pathway_mode` außer Gehweg oder Fahrsteig',
   'issues.pathwayLoop': 'die am selben Ort beginnen und enden',
   'issues.pathwayDanglingNode':
     'die generische Knoten sind und nur mit einem Ort verbunden',
   'issues.transferTooFar':
-    'zwischen Haltestellen, die mehr als 10 km auseinanderliegen',
+    'zwischen Haltestellen, die mehr als {distance} auseinanderliegen',
   'issues.transferMidTripInSeat':
     'bei denen man mitten in der Fahrt sitzen bleibt',
   'issues.transferInSeatRouteType':
@@ -147,10 +148,10 @@ export const issues: Translation<typeof en> = {
     'mit `platform_code`, aber ohne `parent_station`',
   'issues.parentMissingTimezone':
     'deren `stop_timezone` ignoriert wird: die Elternstation hat keine',
-  'issues.childStopFar': '1 bis 10 km von ihrer Elternstation entfernt',
+  'issues.childStopFar': '{min} bis {max} von ihrer Elternstation entfernt',
   'issues.stopWithoutZone': 'ohne `zone_id` an einer Linie mit Zonentarifen',
   'issues.transferAbove2Km':
-    'zwischen Haltestellen, die 2 bis 10 km auseinanderliegen',
+    'zwischen Haltestellen, die {min} bis {max} auseinanderliegen',
   'issues.transferWalkingSpeed':
     'deren `min_transfer_time` einen Fußweg schneller als 2 m/s verlangt',
   'issues.noActiveDay': 'deren Dienst an keinem Wochentag fährt',
@@ -332,7 +333,7 @@ export const issues: Translation<typeof en> = {
     'Diese Services haben dieselbe calendar-Zeile (Wochentage und Zeitraum, oder keine) und dieselben `calendar_dates`-Zeilen. Zusammenführen verweist ihre Fahrten und Timeframes auf den ersten Service jeder Gruppe und löscht die anderen, jede Fahrt verkehrt also an denselben Tagen.',
   'issues.duplicateStops': 'Nahe Haltestellen mit gleichem Namen',
   'issues.duplicateStopsNote':
-    'Diese Haltestellen haben dieselben `stop_name`, `location_type`, `parent_station`, `platform_code`, `stop_code` und `level_id` und liegen höchstens {radius} m auseinander. Zusammenführen verweist ihre `stop_times`, transfers und Unterhaltestellen auf die erste Haltestelle jeder Gruppe und löscht die anderen. Prüfen Sie jede Gruppe: Haltestellen für entgegengesetzte Richtungen können denselben Namen tragen.',
+    'Diese Haltestellen haben dieselben `stop_name`, `location_type`, `parent_station`, `platform_code`, `stop_code` und `level_id` und liegen höchstens {distance} auseinander. Zusammenführen verweist ihre `stop_times`, transfers und Unterhaltestellen auf die erste Haltestelle jeder Gruppe und löscht die anderen. Prüfen Sie jede Gruppe: Haltestellen für entgegengesetzte Richtungen können denselben Namen tragen.',
   'issues.copies': 'Kopien: {ids}',
   'issues.mergeInto_one': '{count} Kopie in {keep} zusammenführen',
   'issues.mergeInto_other': '{count} Kopien in {keep} zusammenführen',
@@ -356,7 +357,7 @@ export const issues: Translation<typeof en> = {
     'die sich an einem gemeinsamen Datum mit einer anderen Fahrt ihrer `block_id` überschneiden',
   'issues.fastTravel': 'zu schnell von der vorigen Haltestelle erreicht',
   'issues.fastTravelFar':
-    'zu schnell von einer über 10 km entfernten Haltestelle erreicht',
+    'zu schnell von einer über {distance} entfernten Haltestelle erreicht',
   'issues.stopTooFarFromShape':
     'mehr als 100 m vom Linienverlauf ihrer Fahrt entfernt',
   'issues.stopTooFarFromShapeUserDistance':

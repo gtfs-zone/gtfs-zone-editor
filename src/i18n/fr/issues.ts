@@ -129,13 +129,13 @@ export const issues: Translation<typeof en> = {
   'issues.transferTripAndRoute': "dont le trajet n'est pas sur la ligne nommée",
   'issues.transferTripAndStop': "dont le trajet ne dessert pas l'arrêt nommé",
   'issues.sameNameAndDescription': 'dont `stop_desc` répète `stop_name`',
-  'issues.childStopTooFar': 'à plus de 10 km de leur station parente',
+  'issues.childStopTooFar': 'à plus de {distance} de leur station parente',
   'issues.irrelevantMaxSlope':
     'avec `max_slope` sur un `pathway_mode` autre que couloir ou trottoir roulant',
   'issues.pathwayLoop': 'qui partent et arrivent au même lieu',
   'issues.pathwayDanglingNode':
     'qui sont des nœuds génériques reliés à un seul lieu',
-  'issues.transferTooFar': 'entre des arrêts distants de plus de 10 km',
+  'issues.transferTooFar': 'entre des arrêts distants de plus de {distance}',
   'issues.transferMidTripInSeat': 'qui restent à bord en milieu de trajet',
   'issues.transferInSeatRouteType':
     'qui restent à bord entre des lignes de `route_type` différents',
@@ -143,9 +143,9 @@ export const issues: Translation<typeof en> = {
     'avec un `platform_code` mais sans `parent_station`',
   'issues.parentMissingTimezone':
     "dont `stop_timezone` est ignoré : la station parente n'en a pas",
-  'issues.childStopFar': 'à 1 à 10 km de leur station parente',
+  'issues.childStopFar': 'entre {min} et {max} de leur station parente',
   'issues.stopWithoutZone': 'sans `zone_id` sur une ligne tarifée par zones',
-  'issues.transferAbove2Km': 'entre des arrêts distants de 2 à 10 km',
+  'issues.transferAbove2Km': 'entre des arrêts distants de {min} à {max}',
   'issues.transferWalkingSpeed':
     'dont `min_transfer_time` impose de marcher à plus de 2 m/s',
   'issues.noActiveDay': 'dont le service ne circule aucun jour de la semaine',
@@ -330,7 +330,7 @@ export const issues: Translation<typeof en> = {
     'Ces services ont la même ligne calendar (jours et période, ou aucune) et les mêmes lignes `calendar_dates`. Fusionner fait pointer leurs trajets et timeframes vers le premier service de chaque groupe et supprime les autres : chaque trajet circule aux mêmes dates.',
   'issues.duplicateStops': 'Arrêts de même nom très proches',
   'issues.duplicateStopsNote':
-    "Ces arrêts ont les mêmes `stop_name`, `location_type`, `parent_station`, `platform_code`, `stop_code` et `level_id` et sont à moins de {radius} m l'un de l'autre. Fusionner fait pointer leurs `stop_times`, transfers et arrêts enfants vers le premier arrêt de chaque groupe et supprime les autres. Vérifiez chaque groupe : des arrêts de sens opposés peuvent porter le même nom.",
+    "Ces arrêts ont les mêmes `stop_name`, `location_type`, `parent_station`, `platform_code`, `stop_code` et `level_id` et sont à moins de {distance} l'un de l'autre. Fusionner fait pointer leurs `stop_times`, transfers et arrêts enfants vers le premier arrêt de chaque groupe et supprime les autres. Vérifiez chaque groupe : des arrêts de sens opposés peuvent porter le même nom.",
   'issues.copies': 'Copies : {ids}',
   'issues.mergeInto_one': 'Fusionner {count} copie dans {keep}',
   'issues.mergeInto_other': 'Fusionner {count} copies dans {keep}',
@@ -352,7 +352,8 @@ export const issues: Translation<typeof en> = {
   'issues.blockOverlap':
     'qui chevauchent un autre trajet de leur `block_id` à une date commune',
   'issues.fastTravel': "atteints trop vite depuis l'arrêt précédent",
-  'issues.fastTravelFar': 'atteints trop vite depuis un arrêt à plus de 10 km',
+  'issues.fastTravelFar':
+    'atteints trop vite depuis un arrêt à plus de {distance}',
   'issues.stopTooFarFromShape': 'à plus de 100 m du tracé de leur trajet',
   'issues.stopTooFarFromShapeUserDistance':
     'à plus de 100 m du tracé de leur trajet à leur `shape_dist_traveled`',

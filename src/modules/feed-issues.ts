@@ -46,6 +46,9 @@ import {
 } from '../utils/trip-delete';
 import { describeShapeSimplify, simplifyShapes } from '../utils/shape-simplify';
 import { formatDistance, getUnits } from '../utils/units';
+import { CHILD_FAR_M, CHILD_TOO_FAR_M } from '../utils/stop-rules';
+import { TRANSFER_FAR_M, TRANSFER_TOO_FAR_M } from '../utils/transfer-rules';
+import { MAX_DISTANCE_OVER_MAX_SPEED_KM } from '../utils/deep-rules/trip-rules';
 import {
   applyCleanupValues,
   type CleanupValuesResult,
@@ -154,6 +157,11 @@ const WHOLE_SHAPE_CODES: ReadonlySet<IssueCode> = new Set<IssueCode>([
   'duplicate_shape',
   'unused_shape',
 ]);
+
+/** A distance for a Check label, in the current units. */
+function distanceLabel(metres: number): string {
+  return formatDistance(metres, getUnits());
+}
 
 /** The href of an id's page, or undefined when its file has no page. */
 function idHref(file: string, id: string): string | undefined {
@@ -603,7 +611,11 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     label: rowsLabel(tHtml('issues.sameNameAndDescription')),
   },
   child_stop_too_far_from_parent_station: {
-    label: rowsLabel(tHtml('issues.childStopTooFar')),
+    label: rowsLabel(
+      tHtml('issues.childStopTooFar', {
+        distance: distanceLabel(CHILD_TOO_FAR_M),
+      })
+    ),
   },
   irrelevant_max_slope_set_for_pathway_mode: {
     label: rowsLabel(tHtml('issues.irrelevantMaxSlope')),
@@ -613,7 +625,11 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     label: rowsLabel(tHtml('issues.pathwayDanglingNode')),
   },
   transfer_distance_too_large: {
-    label: rowsLabel(tHtml('issues.transferTooFar')),
+    label: rowsLabel(
+      tHtml('issues.transferTooFar', {
+        distance: distanceLabel(TRANSFER_TOO_FAR_M),
+      })
+    ),
   },
   transfer_with_suspicious_mid_trip_in_seat: {
     label: rowsLabel(tHtml('issues.transferMidTripInSeat')),
@@ -628,11 +644,21 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     label: rowsLabel(tHtml('issues.parentMissingTimezone')),
   },
   child_stop_far_from_parent_station: {
-    label: rowsLabel(tHtml('issues.childStopFar')),
+    label: rowsLabel(
+      tHtml('issues.childStopFar', {
+        min: distanceLabel(CHILD_FAR_M),
+        max: distanceLabel(CHILD_TOO_FAR_M),
+      })
+    ),
   },
   stop_without_zone_id: { label: rowsLabel(tHtml('issues.stopWithoutZone')) },
   transfer_distance_above_2_km: {
-    label: rowsLabel(tHtml('issues.transferAbove2Km')),
+    label: rowsLabel(
+      tHtml('issues.transferAbove2Km', {
+        min: distanceLabel(TRANSFER_FAR_M),
+        max: distanceLabel(TRANSFER_TOO_FAR_M),
+      })
+    ),
   },
   transfer_walking_speed_too_fast: {
     label: rowsLabel(tHtml('issues.transferWalkingSpeed')),
@@ -677,7 +703,11 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     tHtml('issues.blockOverlap')
   ),
   fast_travel_between_consecutive_stops: deepKind(tHtml('issues.fastTravel')),
-  fast_travel_between_far_stops: deepKind(tHtml('issues.fastTravelFar')),
+  fast_travel_between_far_stops: deepKind(
+    tHtml('issues.fastTravelFar', {
+      distance: distanceLabel(MAX_DISTANCE_OVER_MAX_SPEED_KM * 1000),
+    })
+  ),
   stop_too_far_from_shape: deepKind(tHtml('issues.stopTooFarFromShape')),
   stop_too_far_from_shape_using_user_distance: deepKind(
     tHtml('issues.stopTooFarFromShapeUserDistance')
@@ -1233,7 +1263,7 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     () => tHtml('issues.duplicateStops'),
     () =>
       tHtml('issues.duplicateStopsNote', {
-        radius: CONFIG.DUPLICATE_STOP_RADIUS_M,
+        distance: formatDistance(CONFIG.DUPLICATE_STOP_RADIUS_M, getUnits()),
       }),
     'stops.txt'
   ),
