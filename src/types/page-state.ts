@@ -60,6 +60,26 @@ export interface TimetableModalState {
   trip_id?: string;
 }
 
+/**
+ * The timetable modal state for a route, service, direction and trip. An
+ * empty or missing direction or trip is left out, so a call without a trip
+ * (the selector bar retargeting the modal) drops any focused trip.
+ */
+export function timetableModalState(
+  route_id: string,
+  service_id: string,
+  direction_id?: string,
+  trip_id?: string
+): TimetableModalState {
+  return {
+    type: 'timetable',
+    route_id,
+    service_id,
+    ...(direction_id && { direction_id }),
+    ...(trip_id && { trip_id }),
+  };
+}
+
 /** Every content modal but the timetable: a single optional pane selector. */
 export type PaneModalType = Exclude<ModalType, 'timetable'>;
 
