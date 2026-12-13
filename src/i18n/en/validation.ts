@@ -15,9 +15,9 @@ export const validation = {
   'deepRule.fastTravelFar':
     "{speed} km/h over {distance} km from stop '{from}' to the far stop '{to}' on trip '{trip}'",
   'deepRule.stopTooFarFromShape':
-    "stop '{stop}' is {distance} m from shape '{shape}' of trip '{trip}', closest at {match}",
+    "stop '{stop}' is {distance} from shape '{shape}' of trip '{trip}', closest at {match}",
   'deepRule.stopTooFarFromShapeUserDistance':
-    "stop '{stop}' is {distance} m from shape '{shape}' of trip '{trip}' at its `shape_dist_traveled` ({match})",
+    "stop '{stop}' is {distance} from shape '{shape}' of trip '{trip}' at its `shape_dist_traveled` ({match})",
   'deepRule.stopTooManyMatches':
     "stop '{stop}' matches shape '{shape}' of trip '{trip}' in {count} places, closest at {match}",
   'deepRule.stopsOutOfOrder':

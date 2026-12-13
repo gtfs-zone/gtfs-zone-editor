@@ -18,9 +18,9 @@ export const validation: Translation<typeof en> = {
   'deepRule.fastTravelFar':
     "{speed} km/h sur {distance} km de l'arrêt '{from}' à l'arrêt lointain '{to}' du trajet '{trip}'",
   'deepRule.stopTooFarFromShape':
-    "l'arrêt '{stop}' est à {distance} m du tracé '{shape}' du trajet '{trip}', au plus près en {match}",
+    "l'arrêt '{stop}' est à {distance} du tracé '{shape}' du trajet '{trip}', au plus près en {match}",
   'deepRule.stopTooFarFromShapeUserDistance':
-    "l'arrêt '{stop}' est à {distance} m du tracé '{shape}' du trajet '{trip}' à sa `shape_dist_traveled` ({match})",
+    "l'arrêt '{stop}' est à {distance} du tracé '{shape}' du trajet '{trip}' à sa `shape_dist_traveled` ({match})",
   'deepRule.stopTooManyMatches':
     "l'arrêt '{stop}' correspond au tracé '{shape}' du trajet '{trip}' à {count} endroits, au plus près en {match}",
   'deepRule.stopsOutOfOrder':

@@ -767,7 +767,8 @@ describe('stops against shapes', () => {
     expect(brief(issues)).toEqual([
       ['stop_too_far_from_shape', 'trip1:1', 'stop_id'],
     ]);
-    expect(issues[0].message).toContain('150.6 m');
+    expect(issues[0].message).toContain('151 m');
+    expect(issues[0].text?.params.distance_m).toBeCloseTo(150.6, 1);
   });
 
   it('reports too many matches and stops out of order', () => {
