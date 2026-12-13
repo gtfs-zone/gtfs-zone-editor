@@ -367,7 +367,7 @@ export class TimetableRenderer {
     // declares, and that first row is what sizes every column below it.
     const tableStyle = `width:${this.tableWidthRem(data)}rem`;
     return `
-      <div class="flex-1 overflow-x-auto">
+      <div class="relative flex-1 overflow-x-auto">
         <table class="table table-xs table-fixed table-pin-rows table-pin-cols" style="${tableStyle}" role="grid">
           ${this.renderTimetableHeader(data)}
           ${this.renderTimetableBody(data, ctx, pendingRef)}

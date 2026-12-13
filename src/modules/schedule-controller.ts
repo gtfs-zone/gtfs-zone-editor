@@ -28,6 +28,7 @@ import {
 } from './timetable-data-processor';
 import { TimetableRenderer } from './timetable-renderer';
 import { contentLeft, tripColumnScrollLeft } from '../utils/timetable-trip';
+import { CONFIG } from '../config';
 import {
   TimetableDatabase,
   StopTimeEditPlan,
@@ -1578,14 +1579,15 @@ export class ScheduleController {
       container.offsetWidth > 0
         ? containerRect.width / container.offsetWidth
         : 1;
+    const columnLeft = contentLeft({
+      elementRectLeft: column.getBoundingClientRect().left,
+      containerRectLeft: containerRect.left,
+      containerClientLeft: container.clientLeft,
+      containerScrollLeft: container.scrollLeft,
+      scale,
+    });
     const scrollLeft = tripColumnScrollLeft({
-      columnLeft: contentLeft({
-        elementRectLeft: column.getBoundingClientRect().left,
-        containerRectLeft: containerRect.left,
-        containerClientLeft: container.clientLeft,
-        containerScrollLeft: container.scrollLeft,
-        scale,
-      }),
+      columnLeft,
       columnWidth: column.offsetWidth,
       frozenWidth: frozen?.offsetWidth ?? 0,
       viewportWidth: container.clientWidth,
@@ -1596,6 +1598,43 @@ export class ScheduleController {
     console.log(
       `[ScheduleController] focused trip ${tripId} at scrollLeft ${this.timetableScrollLeft}`
     );
+    this.highlightTripColumn(container, columnLeft, column.offsetWidth);
+  }
+
+  /**
+   * Lay a highlight over a trip column in the grid wrapper, hold it for
+   * `TRIP_HIGHLIGHT_MS`, fade it out, then remove it. With reduced motion it
+   * is a static outline, removed after the same hold without a fade.
+   */
+  private highlightTripColumn(
+    container: HTMLElement,
+    left: number,
+    width: number
+  ): void {
+    container.querySelector('[data-trip-highlight]')?.remove();
+
+    const reduced = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
+    const overlay = document.createElement('div');
+    overlay.dataset.tripHighlight = '';
+    overlay.className = reduced
+      ? 'pointer-events-none absolute top-0 z-[2] outline-2 -outline-offset-2 outline-primary'
+      : 'pointer-events-none absolute top-0 z-[2] bg-primary/20 transition-opacity ease-out';
+    overlay.style.left = `${left}px`;
+    overlay.style.width = `${width}px`;
+    overlay.style.height = `${container.querySelector('table')?.offsetHeight ?? container.scrollHeight}px`;
+    overlay.style.transitionDuration = `${CONFIG.TRIP_HIGHLIGHT_FADE_MS}ms`;
+    container.appendChild(overlay);
+
+    window.setTimeout(() => {
+      if (reduced) {
+        overlay.remove();
+        return;
+      }
+      overlay.classList.add('opacity-0');
+      window.setTimeout(() => overlay.remove(), CONFIG.TRIP_HIGHLIGHT_FADE_MS);
+    }, CONFIG.TRIP_HIGHLIGHT_MS);
   }
 
   /**
