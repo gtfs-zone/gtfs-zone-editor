@@ -584,7 +584,7 @@ export class Editor {
     }
   }
 
-  /** Drop the unsaved edit of a cell and restore its value at focus. */
+  /** Drop the unsaved edit of a cell, restore its value at focus and unmark it. */
   private revertTableCell(
     input: HTMLInputElement,
     rowIndex: number,
@@ -605,7 +605,13 @@ export class Editor {
       }
     }
     input.value = String(this.tableData[rowIndex][col] || '');
-    input.classList.remove('pending-save');
+    input.classList.remove(
+      'pending-save',
+      'text-error',
+      'underline',
+      'decoration-error'
+    );
+    input.removeAttribute('title');
   }
 
   async saveCurrentFileChanges() {
