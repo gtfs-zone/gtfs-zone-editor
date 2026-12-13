@@ -9,7 +9,8 @@
  * Single-row tables pair by position.
  *
  * Entries are keyed by key string, never by row id: live row ids change on
- * every fold. Unchanged rows are not stored. stop_times and shapes are
+ * every fold. Multiset-matched entries keep their live row, since their key
+ * may name several rows. Unchanged rows are not stored. stop_times and shapes are
  * diffed per trip / per shape, not here.
  */
 
@@ -50,6 +51,8 @@ interface Located {
   refId: number;
   /** Live row key, null for removed rows. */
   liveKey: string | null;
+  /** The matched live row, kept for multiset-matched tables only. */
+  liveRow?: Row;
 }
 
 /** No renames yet: each entity's map is empty. */
@@ -115,6 +118,8 @@ function uniqueKeys(table: string, rows: IdRow[]): boolean {
 class TableDiff {
   readonly entries = new Map<string, Located>();
   private cmp: CellComparer;
+  /** Keep live rows in entries (set for multiset matching). */
+  keepRows = false;
 
   constructor(
     readonly table: string,
@@ -161,6 +166,7 @@ class TableDiff {
       entry: { kind: 'added', changed: [], formatting: false },
       refId: -1,
       liveKey,
+      ...(this.keepRows && { liveRow: r.row }),
     });
   }
 
@@ -187,6 +193,7 @@ class TableDiff {
       entry: { kind: 'changed', changed, formatting: !real },
       refId: a.id,
       liveKey,
+      ...(this.keepRows && { liveRow: b.row }),
     });
   }
 
@@ -253,6 +260,7 @@ function diffKeyed(d: TableDiff, refRows: IdRow[], liveRows: IdRow[]): void {
 }
 
 function diffMultiset(d: TableDiff, refRows: IdRow[], liveRows: IdRow[]): void {
+  d.keepRows = true;
   const raw = (row: Row): string =>
     JSON.stringify(d.cols.map((c) => row[c] ?? ''));
   const pool = groupBy(liveRows, raw);
@@ -336,7 +344,10 @@ export class FeedDiff {
       .map(([key, { entry }]) => ({ key, ...entry }));
   }
 
-  /** One entry with both rows, the live one read from `live` now; null when unchanged. */
+  /**
+   * One entry with both rows; null when unchanged. The live row is the kept
+   * one for multiset-matched tables, else read from `live` now by key.
+   */
   entity(live: ReferenceStore, table: string, key: string): DiffEntity | null {
     const at = this.tables.get(table)?.get(key);
     if (!at) {
@@ -346,7 +357,9 @@ export class FeedDiff {
       key,
       ...at.entry,
       reference: at.refId < 0 ? null : this.ref.row(table, at.refId),
-      live: at.liveKey === null ? null : rowByKey(live, table, at.liveKey),
+      live:
+        at.liveRow ??
+        (at.liveKey === null ? null : rowByKey(live, table, at.liveKey)),
     };
   }
 }

@@ -2,7 +2,8 @@
  * Full diff of the ordinary tables: with no edits the diff is empty; a
  * reference that differs only in formatting gives only formatting-flagged
  * changes, none hidden; an added, removed and changed row each show with
- * the right kind and columns.
+ * the right kind and columns; with duplicate keys an entry shows the live
+ * row it was matched with, not the first row with that key.
  * The feed database runs on fake-indexeddb, a fresh one per test. Node has no
  * OPFS, so base files are bytes in memory, written and read by the real
  * base file format.
@@ -233,5 +234,45 @@ describe('feed diff', () => {
 
     api.closeReference();
     expect(() => api.diffSummary()).toThrow(/no diff/);
+  });
+
+  it('shows the matched live row when keys are duplicated', async () => {
+    const ref = (
+      await importZip(
+        zipCsvs({
+          ...CSVS,
+          stops:
+            'stop_id,stop_name,stop_lat,stop_lon\nS1,One,47.0,8.0\nS1,Two,47.1,8.1\nS1,Three,47.2,8.2\n',
+        })
+      )
+    ).store;
+    const live = (
+      await importZip(
+        zipCsvs({
+          ...CSVS,
+          stops:
+            'stop_id,stop_name,stop_lat,stop_lon\nS1,One,47.0,8.0\nS1,Two,47.10,8.1\nS1,Drei,47.2,8.2\n',
+        })
+      )
+    ).store;
+    const diff = FeedDiff.compute(ref, live);
+
+    expect(diff.list('stops', 0, 10)).toEqual([
+      { key: 'S1', kind: 'changed', changed: ['stop_lat'], formatting: true },
+      { key: 'S1#2', kind: 'removed', changed: [], formatting: false },
+      { key: 'S1#3', kind: 'added', changed: [], formatting: false },
+    ]);
+    expect(diff.entity(live, 'stops', 'S1')).toMatchObject({
+      reference: { stop_name: 'Two', stop_lat: '47.1' },
+      live: { stop_name: 'Two', stop_lat: '47.10' },
+    });
+    expect(diff.entity(live, 'stops', 'S1#2')).toMatchObject({
+      reference: { stop_name: 'Three' },
+      live: null,
+    });
+    expect(diff.entity(live, 'stops', 'S1#3')).toMatchObject({
+      reference: null,
+      live: { stop_name: 'Drei' },
+    });
   });
 });
