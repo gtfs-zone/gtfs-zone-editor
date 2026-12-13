@@ -97,6 +97,12 @@ Opening an open reference or closing a closed one does nothing. The worker
 lives as long as its feed, so replacing the feed drops the reference with it.
 `tests/reference-store.test.ts` holds this.
 
+`openReference()` also diffs the reference against the live store
+(`FeedDiff` in `src/feed/feed-diff.ts`), and `closeReference()` drops the
+diff. Differing rows are kept per table by key string, never by row id;
+formatting-only changes are flagged, not hidden. `tests/feed-diff.test.ts`
+holds this.
+
 ## Spec overlays
 
 `baseGtfsSpec` in web-common's `gtfs/spec/gtfs-spec.ts` is the MobilityData spec, verbatim.

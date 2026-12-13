@@ -15,7 +15,8 @@
  * Making a feed active deletes every other unedited stored feed.
  *
  * Diff mode: `openReference()` loads the reference file as a second,
- * read-only store and `closeReference()` drops it.
+ * read-only store and diffs it against the live one; `closeReference()`
+ * drops both. `diffSummary`, `diffList` and `diffEntity` read the diff.
  */
 
 import type {
@@ -39,6 +40,12 @@ import { FeedValidator, type ValidateStep } from './feed-validate';
 import { DeepValidator, type DeepStep } from './feed-validate-deep';
 import { FeedExporter, type ExportStep } from './feed-export';
 import { normalizeNetworks } from './feed-networks';
+import {
+  FeedDiff,
+  type DiffCounts,
+  type DiffEntity,
+  type DiffEntry,
+} from './feed-diff';
 import { FeedReference, type ReferenceStore } from './feed-reference';
 import { MapTiles, type MapRoutesBuilt, type MapTileLayer } from './map-tiles';
 import {
@@ -608,6 +615,14 @@ export function feedWorkerApi(
   const deep = new DeepValidator();
   const exporter = new FeedExporter();
   const mapTiles = new MapTiles();
+  /** The full diff while the reference is open. */
+  let diff: FeedDiff | null = null;
+  const requireDiff = (): FeedDiff => {
+    if (!diff) {
+      throw new Error('[FeedWorker] no diff; call openReference');
+    }
+    return diff;
+  };
 
   const bindLog = async (feedId: string): Promise<FeedLog> => {
     if (log) {
@@ -1007,7 +1022,9 @@ export function feedWorkerApi(
         );
       }
       try {
-        return (await reference.open(s.referenceName)).counts();
+        const ref = await reference.open(s.referenceName);
+        diff ??= FeedDiff.compute(ref, ctx.store());
+        return ref.counts();
       } catch (err) {
         console.error(
           `[FeedWorker] could not open the reference ${s.referenceName}`,
@@ -1017,8 +1034,26 @@ export function feedWorkerApi(
       }
     },
 
-    /** Drop the reference store. Does nothing when none is open. */
-    closeReference: (): void => reference.close(),
+    /** Drop the reference store and its diff. Does nothing when none is open. */
+    closeReference: (): void => {
+      diff = null;
+      reference.close();
+    },
+
+    /** Per table: added, removed and changed rows, and formatting-only changes. */
+    diffSummary: (): Record<string, DiffCounts> => requireDiff().summary(),
+
+    /** Differing rows of `table`, keyed, in a stable order. */
+    diffList: (
+      table: string,
+      offset: number,
+      limit: number
+    ): (DiffEntry & { key: string })[] =>
+      requireDiff().list(table, offset, limit),
+
+    /** One differing row with its reference and live rows; null when unchanged. */
+    diffEntity: (table: string, key: string): DiffEntity | null =>
+      requireDiff().entity(ctx.store(), table, key),
 
     state: (): FeedState => ({ ...requireState() }),
     versions,
