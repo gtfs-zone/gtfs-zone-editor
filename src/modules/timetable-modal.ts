@@ -81,6 +81,8 @@ export async function showTimetableModal(
     notify.warning(t('tt.noTrips'));
     return;
   }
+  // Scrolled to by applyTimetableSelection in onMount.
+  scheduleController.pendingTripFocus = resolved.trip_id ?? null;
 
   const body = await scheduleController.renderSchedule(
     target.route_id,

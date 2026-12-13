@@ -80,6 +80,8 @@ export const timetable: Translation<typeof en> = {
   'tt.tripNotFound': "Le voyage {trip} n'existe pas dans ce flux.",
   'tt.tripNotInRoute':
     "Le voyage {trip} figure dans un autre horaire : c'est celui-ci qui est ouvert.",
+  'tt.tripNotInTimetable':
+    "Le voyage {trip} n'a pas de colonne dans cet horaire.",
   'tt.title': 'Horaires',
   'tt.browserTitle': 'Horaires',
   'tt.noAgency': 'Aucune agence',

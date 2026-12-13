@@ -74,6 +74,7 @@ export const timetable = {
   'tt.tripNotFound': 'Trip {trip} is not in this feed.',
   'tt.tripNotInRoute':
     'Trip {trip} runs in another timetable, so that one is open instead.',
+  'tt.tripNotInTimetable': 'Trip {trip} has no column in this timetable.',
   'tt.title': 'Timetable',
   'tt.browserTitle': 'Timetables',
   'tt.noAgency': 'No agency',

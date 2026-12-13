@@ -80,6 +80,8 @@ export const timetable: Translation<typeof en> = {
   'tt.tripNotFound': 'Die Fahrt {trip} gibt es in diesem Feed nicht.',
   'tt.tripNotInRoute':
     'Die Fahrt {trip} gehört zu einem anderen Fahrplan, daher ist dieser geöffnet.',
+  'tt.tripNotInTimetable':
+    'Die Fahrt {trip} hat keine Spalte in diesem Fahrplan.',
   'tt.title': 'Fahrplan',
   'tt.browserTitle': 'Fahrpläne',
   'tt.noAgency': 'Kein Verkehrsunternehmen',
