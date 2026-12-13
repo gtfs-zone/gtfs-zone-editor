@@ -61,7 +61,7 @@ import { openModal } from './navigation-actions';
 import { getPageStateManager } from './page-state-manager';
 import type { PageState } from '../types/page-state';
 import { renderModalLoading } from '../utils/modal-loading';
-import { formatDistance } from '../utils/shape-simplify';
+import { formatDistance, getUnits } from '../utils/units';
 import {
   SIMPLIFY_LEVELS,
   getShapeTolerance,
@@ -261,7 +261,9 @@ function renderPassProgress(): string {
  */
 function shapeToleranceControls(): HTMLElement {
   const note = (metres: number): string =>
-    tHtml('issues.shapesSimplifyNote', { distance: formatDistance(metres) });
+    tHtml('issues.shapesSimplifyNote', {
+      distance: formatDistance(metres, getUnits()),
+    });
   const el = document.createElement('div');
   el.className = 'flex flex-col gap-1';
   el.innerHTML = `
@@ -269,7 +271,7 @@ function shapeToleranceControls(): HTMLElement {
     <label class="text-xs font-medium" for="check-shape-tolerance">${escapeHtml(t('issues.simplifyTolerance'))}</label>
     <input id="check-shape-tolerance" class="range range-primary range-xs w-full" type="range" min="0" max="${SIMPLIFY_LEVELS.length - 1}" step="1" value="${shapeToleranceLevel()}" />
     <div class="flex justify-between text-xs text-base-content/60 px-1">
-      ${SIMPLIFY_LEVELS.map((metres) => `<span>${escapeHtml(formatDistance(metres))}</span>`).join('')}
+      ${SIMPLIFY_LEVELS.map((metres) => `<span>${escapeHtml(formatDistance(metres, getUnits()))}</span>`).join('')}
     </div>
   `;
   const slider = el.querySelector<HTMLInputElement>('input')!;
@@ -286,7 +288,7 @@ function shapeToleranceControls(): HTMLElement {
     setShapeTolerance(metres);
     slider.disabled = true;
     noteEl.innerHTML = tHtml('issues.simplifyChecking', {
-      distance: formatDistance(metres),
+      distance: formatDistance(metres, getUnits()),
     });
     refreshFeedIssuesIfStale()
       .catch((error: unknown) => {
