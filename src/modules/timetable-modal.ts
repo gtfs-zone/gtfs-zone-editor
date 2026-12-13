@@ -24,7 +24,7 @@ import { getPageStateManager } from './page-state-manager';
 import { showModal } from 'gtfs-zone-web-common/ui/modal-utils';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { t } from '../i18n/messages';
-import { resolveTripTarget } from '../utils/timetable-trip';
+import { dropTripInState, resolveTripTarget } from '../utils/timetable-trip';
 
 export interface TimetableModalDeps {
   scheduleController: ScheduleController;
@@ -61,6 +61,35 @@ async function resolveHashTrip(
     );
   }
   return state;
+}
+
+/**
+ * Drop `modal_trip` from the hash (no history entry) when an edit that
+ * wrote `trips` left the feed without the trip it names.
+ */
+async function dropDeletedHashTrip(
+  feed: EditorFeed,
+  tables: string[]
+): Promise<void> {
+  const modal = getPageStateManager().getPageState().modal;
+  if (
+    modal?.type !== 'timetable' ||
+    modal.trip_id === undefined ||
+    !tables.includes('trips')
+  ) {
+    return;
+  }
+  const trip_id = modal.trip_id;
+  const [trip] = await feed.byKeys('trips', [trip_id]);
+  if (trip) {
+    return;
+  }
+  const dropped = getPageStateManager().rewrite((state) =>
+    dropTripInState(state, trip_id)
+  );
+  if (dropped) {
+    console.log(`[TimetableModal] trip ${trip_id} deleted, dropped from hash`);
+  }
 }
 
 /**
@@ -116,7 +145,12 @@ export async function showTimetableModal(
   };
   getPageStateManager().addNavigationHandler(onNavigate);
 
-  const offEdit = feed.onEdit(() => rebuild());
+  const offEdit = feed.onEdit((e) => {
+    rebuild();
+    dropDeletedHashTrip(feed, e.tables).catch((err: unknown) =>
+      console.error('[TimetableModal] dropping deleted trip failed:', err)
+    );
+  });
 
   try {
     await showModal({

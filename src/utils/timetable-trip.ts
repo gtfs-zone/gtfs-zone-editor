@@ -1,5 +1,6 @@
 import {
   timetableModalState,
+  type PageState,
   type TimetableModalState,
 } from '../types/page-state';
 
@@ -133,4 +134,26 @@ export function contentLeft({
     containerClientLeft +
     containerScrollLeft
   );
+}
+
+/**
+ * The same page state with `trip_id` dropped from its timetable modal, or
+ * null when the modal does not name that trip.
+ */
+export function dropTripInState(
+  state: PageState,
+  trip_id: string
+): PageState | null {
+  const modal = state.modal;
+  if (modal?.type !== 'timetable' || modal.trip_id !== trip_id) {
+    return null;
+  }
+  return {
+    ...state,
+    modal: timetableModalState(
+      modal.route_id,
+      modal.service_id,
+      modal.direction_id
+    ),
+  };
 }
