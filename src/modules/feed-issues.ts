@@ -375,12 +375,17 @@ function fieldLabel(
 }
 
 /** The unclean-value notices: one fix for all three. */
-/** A deep pass notice: its detail is the message the rule wrote. */
+/**
+ * A deep pass notice: its detail is the message the rule wrote, formatted in
+ * the current units when it carries `text`.
+ */
 function deepKind(text: string, wholeRow = false): IssueKind {
   return {
     label: rowsLabel(text),
     detail: (entity) =>
-      entity.detail ?? [{ name: entity.field }, `: ${entity.value}`],
+      entity.text
+        ? issueText(entity.text, getUnits())
+        : (entity.detail ?? [{ name: entity.field }, `: ${entity.value}`]),
     ...(wholeRow && { wholeRow }),
   };
 }
