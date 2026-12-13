@@ -8,7 +8,10 @@
  * since later signatures read earlier maps.
  */
 
+import { greatCircleM, ownLatLon } from '../utils/stop-rules';
 import type { EntityKind } from './diff-cells';
+import { Hasher } from './diff-hash';
+import { shapeIdsOf } from './diff-shapes';
 import type { ReferenceStore } from './feed-reference';
 
 /** Reference id -> live id, per entity. */
@@ -71,22 +74,32 @@ function onlyIn(a: Set<string>, b: Set<string>, taken: Set<string>): string[] {
   return [...a].filter((id) => !b.has(id) && !taken.has(id));
 }
 
-/**
- * Pair the one-sided ids of `kind` in `table` by equal signature. Groups
- * with more than one id on either side stay unmatched.
- */
-function matchBySig(
+/** Reference-only and live-only ids of `kind`, seed ids left out. */
+function churn(
   ctx: RenameContext,
   kind: EntityKind,
-  table: string,
+  refIds: Set<string>,
+  liveIds: Set<string>
+): { removed: string[]; added: string[] } {
+  return {
+    removed: onlyIn(refIds, liveIds, ctx.seeded[kind].ref),
+    added: onlyIn(liveIds, refIds, ctx.seeded[kind].live),
+  };
+}
+
+interface SigGroup {
+  ref: string[];
+  live: string[];
+}
+
+/** Removed and added ids grouped by signature; added ids only join groups. */
+function groupBySig(
+  removed: string[],
+  added: string[],
   sigRef: (id: string) => Sig,
   sigLive: (id: string) => Sig
-): void {
-  const refIds = idsOf(ctx.ref, table, kind);
-  const liveIds = idsOf(ctx.live, table, kind);
-  const removed = onlyIn(refIds, liveIds, ctx.seeded[kind].ref);
-  const added = onlyIn(liveIds, refIds, ctx.seeded[kind].live);
-  const groups = new Map<Sig, { ref: string[]; live: string[] }>();
+): Map<Sig, SigGroup> {
+  const groups = new Map<Sig, SigGroup>();
   for (const id of removed) {
     const sig = sigRef(id);
     let g = groups.get(sig);
@@ -98,6 +111,23 @@ function matchBySig(
   for (const id of added) {
     groups.get(sigLive(id))?.live.push(id);
   }
+  return groups;
+}
+
+/**
+ * Pair the one-sided ids of `kind` by equal signature. Groups with more
+ * than one id on either side stay unmatched.
+ */
+function matchBySig(
+  ctx: RenameContext,
+  kind: EntityKind,
+  refIds: Set<string>,
+  liveIds: Set<string>,
+  sigRef: (id: string) => Sig,
+  sigLive: (id: string) => Sig
+): void {
+  const { removed, added } = churn(ctx, kind, refIds, liveIds);
+  const groups = groupBySig(removed, added, sigRef, sigLive);
   let matched = 0;
   let ambiguous = 0;
   let ambiguousRef = 0;
@@ -129,6 +159,120 @@ const ROUTE_COLS = [
   'route_type',
 ];
 
+/** Max metres between a removed and an added stop to pair them. */
+const STOP_MATCH_M = 100;
+/** Larger stop groups (reference x live ids) are skipped. */
+const MAX_STOP_GROUP = 500;
+
+const STOP_COLS = ['stop_name', 'location_type', 'stop_lat', 'stop_lon'];
+
+interface StopInfo {
+  sig: string;
+  /** [lat, lon], or null when either is empty or not a coordinate. */
+  at: [number, number] | null;
+}
+
+function stopInfo(store: ReferenceStore): Map<string, StopInfo> {
+  const out = new Map<string, StopInfo>();
+  for (const [id, [name, type, lat, lon]] of rowsById(
+    store,
+    'stops',
+    'stop_id',
+    STOP_COLS
+  )) {
+    out.set(id, {
+      sig: `${name}\x1f${type || '0'}`,
+      at: ownLatLon({ stop_lat: lat, stop_lon: lon }),
+    });
+  }
+  return out;
+}
+
+/** Both stops have coordinates, at most STOP_MATCH_M apart. */
+function near(a: StopInfo, b: StopInfo): boolean {
+  return (
+    a.at !== null &&
+    b.at !== null &&
+    greatCircleM(a.at[0], a.at[1], b.at[0], b.at[1]) <= STOP_MATCH_M
+  );
+}
+
+/**
+ * Pair the one-sided stop_ids by name and location_type, within
+ * STOP_MATCH_M. A pair needs each stop to be the other's only near
+ * candidate; ties and stops without coordinates stay unmatched.
+ */
+function matchStops(ctx: RenameContext): void {
+  const kind = 'stop_id';
+  const ref = stopInfo(ctx.ref);
+  const live = stopInfo(ctx.live);
+  const { removed, added } = churn(
+    ctx,
+    kind,
+    new Set(ref.keys()),
+    new Set(live.keys())
+  );
+  const groups = groupBySig(
+    removed,
+    added,
+    (id) => ref.get(id)!.sig,
+    (id) => live.get(id)!.sig
+  );
+  let matched = 0;
+  let skipped = 0;
+  const tiedRef = new Set<string>();
+  const tiedLive = new Set<string>();
+  for (const g of groups.values()) {
+    if (g.live.length === 0) {
+      continue;
+    }
+    if (g.ref.length * g.live.length > MAX_STOP_GROUP * MAX_STOP_GROUP) {
+      skipped++;
+      continue;
+    }
+    const candRef = new Map<string, string[]>();
+    const candLive = new Map<string, string[]>();
+    for (const x of g.ref) {
+      for (const y of g.live) {
+        if (near(ref.get(x)!, live.get(y)!)) {
+          (candRef.get(x) ?? candRef.set(x, []).get(x)!).push(y);
+          (candLive.get(y) ?? candLive.set(y, []).get(y)!).push(x);
+        }
+      }
+    }
+    for (const [x, ys] of candRef) {
+      if (ys.length === 1 && candLive.get(ys[0])!.length === 1) {
+        ctx.maps[kind].set(x, ys[0]);
+        matched++;
+      } else {
+        tiedRef.add(x);
+        ys.forEach((y) => tiedLive.add(y));
+      }
+    }
+  }
+  console.log(
+    `[DiffRenames] ${kind}: ${matched} matched, ${ctx.seeded[kind].ref.size} seeded, ` +
+      `near but ambiguous (${tiedRef.size} reference, ${tiedLive.size} live ids), ` +
+      `${skipped} groups over ${MAX_STOP_GROUP}x${MAX_STOP_GROUP} skipped, ` +
+      `${removed.length} removed, ${added.length} added`
+  );
+}
+
+/** Hash of a shape's exact [lon, lat, ...] coordinates. */
+function shapeSig(store: ReferenceStore, id: string): number {
+  const coords = store.shapeCoords(id);
+  const h = new Hasher().num(coords.length);
+  const words = new Uint32Array(
+    coords.buffer,
+    coords.byteOffset,
+    coords.length * 2
+  );
+  for (const w of words) {
+    h.num(w);
+  }
+  return h.value;
+}
+
 /** Rename matchers in dependency order. */
 export const RENAME_STEPS: RenameStep[] = [
   {
@@ -140,7 +284,8 @@ export const RENAME_STEPS: RenameStep[] = [
       matchBySig(
         ctx,
         'agency_id',
-        'agency',
+        idsOf(ctx.ref, 'agency', 'agency_id'),
+        idsOf(ctx.live, 'agency', 'agency_id'),
         (id) => ref.get(id)!.join('\x1f'),
         (id) => live.get(id)!.join('\x1f')
       );
@@ -156,7 +301,8 @@ export const RENAME_STEPS: RenameStep[] = [
       matchBySig(
         ctx,
         'route_id',
-        'routes',
+        idsOf(ctx.ref, 'routes', 'route_id'),
+        idsOf(ctx.live, 'routes', 'route_id'),
         (id) => {
           const [agency, ...rest] = ref.get(id)!;
           return [mapped(ctx.maps.agency_id, agency), ...rest].join('\x1f');
@@ -164,6 +310,20 @@ export const RENAME_STEPS: RenameStep[] = [
         (id) => live.get(id)!.join('\x1f')
       );
     },
+  },
+  { kind: 'stop_id', tables: ['stops'], run: matchStops },
+  {
+    kind: 'shape_id',
+    tables: ['shapes'],
+    run: (ctx) =>
+      matchBySig(
+        ctx,
+        'shape_id',
+        new Set(shapeIdsOf(ctx.ref)),
+        new Set(shapeIdsOf(ctx.live)),
+        (id) => shapeSig(ctx.ref, id),
+        (id) => shapeSig(ctx.live, id)
+      ),
   },
 ];
 

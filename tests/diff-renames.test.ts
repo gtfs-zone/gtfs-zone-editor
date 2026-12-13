@@ -115,3 +115,74 @@ describe('findRenames', () => {
     }
   });
 });
+
+const STOPS = 'stop_id,stop_name,location_type,stop_lat,stop_lon';
+const SHAPES = 'shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence';
+
+/** Stops as CSV rows (without headers). */
+async function stops(rows: string) {
+  return storeOf({ stops: `${STOPS}\n${rows}` });
+}
+
+/** Shapes as CSV rows (without headers). */
+async function shapes(rows: string) {
+  return storeOf({ shapes: `${SHAPES}\n${rows}` });
+}
+
+describe('findRenames: stops', () => {
+  // 0.0009 degrees of latitude is about 100 m: 0.0005 is about 56 m,
+  // 0.00135 about 150 m.
+  it('pairs a re-keyed stop within 100 m', async () => {
+    const ref = await stops('S1,Main St,0,47.0,8.0\nK,Kept,0,47.1,8.1\n');
+    const live = await stops('X1,Main St,0,47.0005,8.0\nK,Kept,0,47.1,8.1\n');
+    expect([...findRenames(ref, live).stop_id]).toEqual([['S1', 'X1']]);
+  });
+
+  it('leaves a stop 150 m off unmatched', async () => {
+    const ref = await stops('S1,Main St,0,47.0,8.0\n');
+    const live = await stops('X1,Main St,0,47.00135,8.0\n');
+    expect(findRenames(ref, live).stop_id.size).toBe(0);
+  });
+
+  it('leaves a stop with a different location_type unmatched', async () => {
+    const ref = await stops('S1,Main St,0,47.0,8.0\n');
+    const live = await stops('X1,Main St,1,47.0,8.0\n');
+    expect(findRenames(ref, live).stop_id.size).toBe(0);
+  });
+
+  it('leaves two equally near candidates unmatched', async () => {
+    const ref = await stops('S1,Main St,0,47.0,8.0\n');
+    const live = await stops(
+      'X1,Main St,0,47.0003,8.0\nX2,Main St,0,46.9997,8.0\n'
+    );
+    expect(findRenames(ref, live).stop_id.size).toBe(0);
+  });
+
+  it('pairs the near candidate when the other is far', async () => {
+    const ref = await stops('S1,Main St,0,47.0,8.0\n');
+    const live = await stops(
+      'X1,Main St,0,47.0003,8.0\nX2,Main St,0,47.1,8.0\n'
+    );
+    expect([...findRenames(ref, live).stop_id]).toEqual([['S1', 'X1']]);
+  });
+
+  it('never pairs stops without coordinates', async () => {
+    const ref = await stops('S1,Station,1,,\nS2,Main St,0,abc,8.0\n');
+    const live = await stops('X1,Station,1,,\nX2,Main St,0,abc,8.0\n');
+    expect(findRenames(ref, live).stop_id.size).toBe(0);
+  });
+});
+
+describe('findRenames: shapes', () => {
+  it('pairs a re-keyed shape with identical points', async () => {
+    const ref = await shapes('A,47.0,8.0,1\nA,47.1,8.1,2\nK,46.0,7.0,1\n');
+    const live = await shapes('B,47.0,8.0,1\nB,47.1,8.1,2\nK,46.0,7.0,1\n');
+    expect([...findRenames(ref, live).shape_id]).toEqual([['A', 'B']]);
+  });
+
+  it('leaves a shape with one point moved unmatched', async () => {
+    const ref = await shapes('A,47.0,8.0,1\nA,47.1,8.1,2\n');
+    const live = await shapes('B,47.0,8.0,1\nB,47.1,8.10001,2\n');
+    expect(findRenames(ref, live).shape_id.size).toBe(0);
+  });
+});
