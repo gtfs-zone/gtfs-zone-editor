@@ -352,6 +352,7 @@ above. The `editor` codes have no matching notice:
 | `fare_product_without_default_rider_category` | error | a fare product with several rider categories and no default |
 | `shape_simplifiable` | info | shapes the simplifier would drop points from |
 | `route_text_contrast` | info | near `route_color_contrast`, on a different metric |
+| `missing_suggested_field` | info | an empty optional field worth filling: `agency_fare_url`, `wheelchair_boarding` (stops and stations without a parent), `wheelchair_accessible`, `bikes_allowed`, `route_color`, `route_text_color` |
 | `unused_row` | info | unused services, routes, agencies and levels (shapes, stations and stops report as `unused_shape`, `unused_station` and `stop_without_stop_time`) |
 | `redundant_exception` | info | calendar_dates rows that repeat the calendar |
 | `duplicate_shape` | info | identical shapes |

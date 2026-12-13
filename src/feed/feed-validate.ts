@@ -78,6 +78,7 @@ import {
   isNearOrigin,
   isNearPole,
   parseGtfsTime,
+  suggestedFieldProblems,
 } from '../utils/field-rules';
 import type {
   FeedLevelCode,
@@ -2735,6 +2736,7 @@ function* fieldValues(c: Sweep): Pass {
     yield* eachRow(c.s, table, (row, index) => {
       const line = index + 1;
       const problems = fieldProblems(rules, row);
+      problems.push(...suggestedFieldProblems(file, row));
       const duplicate = keys.check(row, line);
       if (duplicate) {
         problems.push(duplicate);

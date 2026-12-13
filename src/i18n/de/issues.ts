@@ -472,6 +472,11 @@ export const issues: Translation<typeof en> = {
   'issues.moreThanOne': 'über die eine Zeile hinaus, die die Datei erlaubt',
   'issues.mixedCase':
     'deren `{field}` nicht in Groß- und Kleinschreibung steht',
+  'issues.missingRecommendedNote':
+    'Routenplaner und Fahrgast-Apps zeigen empfohlene Felder an, und der GTFS-Validator meldet sie, wenn sie leer sind.',
+  'issues.missingSuggestedField': 'ohne ein vorgeschlagenes Feld',
+  'issues.missingSuggestedNote':
+    'In GTFS optional, aber Routenplaner und Fahrgast-Apps zeigen damit Tarife, Barrierefreiheit, Fahrradmitnahme und Linienfarben an.',
   'issues.unknownColumn': 'Unbekannte Spalten',
   'issues.unknownColumnNote':
     'Als Erweiterungsspalte behalten und exportiert; GTFS-Verbraucher ignorieren sie.',

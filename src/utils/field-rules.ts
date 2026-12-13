@@ -112,6 +112,14 @@ const NO_BOUND = new Set(['fare_transfer_rules.txt:transfer_count']);
 /** Fields the validator recommends beyond the spec's Recommended ones. */
 const RECOMMENDED = new Set(['trips.txt:trip_headsign']);
 
+/** Optional fields worth filling, raised as missing_suggested_field. */
+const SUGGESTED: Record<string, readonly string[]> = {
+  'agency.txt': ['agency_fare_url'],
+  'stops.txt': ['wheelchair_boarding'],
+  'trips.txt': ['wheelchair_accessible', 'bikes_allowed'],
+  'routes.txt': ['route_color', 'route_text_color'],
+};
+
 /** The validator's `@MixedCase` fields. */
 const MIXED_CASE = new Set([
   'agency.txt:agency_name',
@@ -744,6 +752,49 @@ export function fieldProblems(
         );
       }
     }
+  }
+  return out;
+}
+
+/**
+ * True when a stops.txt row's wheelchair_boarding is its own: a stop or
+ * station without a parent. A child stop or entrance with an empty value
+ * inherits its parent station's; nodes and boarding areas have no value.
+ */
+function ownsWheelchairBoarding(row: Row): boolean {
+  const type = (row.location_type ?? '').trim();
+  return (
+    (row.parent_station ?? '').trim() === '' &&
+    (type === '' || type === '0' || type === '1')
+  );
+}
+
+/**
+ * Empty optional fields worth filling (`SUGGESTED`), as
+ * missing_suggested_field infos. A missing column counts as empty.
+ *
+ * @param file - File name, e.g. "trips.txt"
+ * @param row - The row
+ */
+export function suggestedFieldProblems(file: string, row: Row): FieldProblem[] {
+  const out: FieldProblem[] = [];
+  for (const field of SUGGESTED[file] ?? []) {
+    const raw = row[field];
+    if ((raw ?? '').trim() !== '') {
+      continue;
+    }
+    if (field === 'wheelchair_boarding' && !ownsWheelchairBoarding(row)) {
+      continue;
+    }
+    out.push(
+      problem(
+        'info',
+        'missing_suggested_field',
+        field,
+        raw ?? '',
+        t('fieldRule.suggested', { field })
+      )
+    );
   }
   return out;
 }

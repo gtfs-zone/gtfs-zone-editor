@@ -234,6 +234,7 @@ export const validation: Translation<typeof en> = {
   'fieldRule.duplicateKey':
     'wiederholt den Primärschlüssel von Zeile {line} ({key})',
   'fieldRule.recommended': '`{field}` wird empfohlen',
+  'fieldRule.suggested': '`{field}` sollte ausgefüllt werden',
   'fieldRule.enum':
     "`{field}` '{value}' ist kein Wert, den die GTFS-Referenz definiert",
   'fieldRule.nonAscii':

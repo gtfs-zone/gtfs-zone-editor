@@ -219,6 +219,7 @@ export const validation = {
     '`{file}` has no `{field}` column, which is required',
   'fieldRule.duplicateKey': 'repeats the primary key of row {line} ({key})',
   'fieldRule.recommended': '`{field}` is recommended',
+  'fieldRule.suggested': '`{field}` is worth filling',
   'fieldRule.enum':
     "`{field}` '{value}' is not a value the GTFS reference defines",
   'fieldRule.nonAscii':

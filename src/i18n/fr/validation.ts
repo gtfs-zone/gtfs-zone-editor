@@ -232,6 +232,7 @@ export const validation: Translation<typeof en> = {
     "`{file}` n'a pas de colonne `{field}`, qui est obligatoire",
   'fieldRule.duplicateKey': 'répète la clé primaire de la ligne {line} ({key})',
   'fieldRule.recommended': '`{field}` est recommandé',
+  'fieldRule.suggested': "`{field}` mérite d'être renseigné",
   'fieldRule.enum':
     "`{field}` « {value} » n'est pas une valeur définie par la référence GTFS",
   'fieldRule.nonAscii':
