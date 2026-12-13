@@ -101,7 +101,10 @@ lives as long as its feed, so replacing the feed drops the reference with it.
 (`FeedDiff` in `src/feed/feed-diff.ts`), and `closeReference()` drops the
 diff. Differing rows are kept per table by key string, never by row id;
 formatting-only changes are flagged, not hidden. `tests/feed-diff.test.ts`
-holds this.
+holds this. While the reference is open, every edit, undo and redo re-diffs
+only the keys, trips and shapes its patches touch (`touchedKeys` in
+`src/feed/patch-build.ts`), so the diff always equals a fresh full diff;
+`tests/feed-diff-incremental.test.ts` holds this.
 
 ## Spec overlays
 
