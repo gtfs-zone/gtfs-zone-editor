@@ -24,6 +24,7 @@ import { getPageStateManager } from './page-state-manager';
 import { showModal } from 'gtfs-zone-web-common/ui/modal-utils';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { t } from '../i18n/messages';
+import { resolveTripTarget } from '../utils/timetable-trip';
 
 export interface TimetableModalDeps {
   scheduleController: ScheduleController;
@@ -32,6 +33,35 @@ export interface TimetableModalDeps {
 
 /** Room for a wide grid: the modal is the timetable, not a dialog about it. */
 const BOX_CLASS = 'max-w-none w-[98vw] h-[95vh] max-h-none';
+
+/**
+ * Point `modal` at the timetable its trip runs in, warning when the trip is
+ * missing or elsewhere, and rewrite the hash (no history entry) when that
+ * changed the state. The result names a trip only when it is to be focused.
+ */
+async function resolveHashTrip(
+  feed: EditorFeed,
+  modal: TimetableModalState
+): Promise<TimetableModalState> {
+  if (modal.trip_id === undefined) {
+    return modal;
+  }
+  const [trip] = await feed.byKeys('trips', [modal.trip_id]);
+  const { state, warning } = resolveTripTarget(modal, trip ?? null);
+  if (warning) {
+    console.warn(
+      `[TimetableModal] ${warning.key} for trip ${warning.params.trip}`,
+      state
+    );
+    notify.warning(t(warning.key, warning.params));
+  }
+  if (JSON.stringify(state) !== JSON.stringify(modal)) {
+    getPageStateManager().rewrite((current) =>
+      current.modal?.type === 'timetable' ? { ...current, modal: state } : null
+    );
+  }
+  return state;
+}
 
 /**
  * Open the timetable modal and resolve once it closes.
@@ -45,7 +75,8 @@ export async function showTimetableModal(
 ): Promise<void> {
   const { scheduleController, feed } = deps;
 
-  const target = await scheduleController.resolveTimetableTarget(modal);
+  const resolved = await resolveHashTrip(feed, modal);
+  const target = await scheduleController.resolveTimetableTarget(resolved);
   if (!target) {
     notify.warning(t('tt.noTrips'));
     return;
