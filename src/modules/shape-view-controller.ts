@@ -26,6 +26,7 @@ import {
 import { getRouteDisplay } from '../utils/entity-display';
 import { buildBrouterUrl } from '../utils/brouter';
 import { pageStateHref } from './page-state-manager';
+import { timetableModalState } from '../types/page-state';
 import { rowTitleIssueMarker } from './feed-issues';
 import {
   attachGeojsonExchangeHandlers,
@@ -169,17 +170,18 @@ function renderSequence(
     const href = pageStateHref({
       type: 'shape',
       shape_id,
-      modal: {
-        type: 'timetable',
-        route_id: trip.route_id,
-        service_id: trip.service_id,
-        ...(trip.direction_id !== '' && { direction_id: trip.direction_id }),
-      },
+      modal: timetableModalState(
+        trip.route_id,
+        trip.service_id,
+        trip.direction_id,
+        trip.trip_id
+      ),
     });
     return `<li>${navLink(href, label, {
       route: trip.route_id,
       service: trip.service_id,
       direction: trip.direction_id,
+      trip: trip.trip_id,
     })}</li>`;
   });
 
@@ -363,13 +365,18 @@ export class ShapeViewController {
         return;
       }
       event.preventDefault();
-      const { route, service, direction } = link.dataset;
+      const { route, service, direction, trip } = link.dataset;
       if (route === undefined) {
         return;
       }
       void (service === undefined
         ? navigateToRoute(route)
-        : openTimetable(route, service, direction || undefined));
+        : openTimetable(
+            route,
+            service,
+            direction || undefined,
+            trip || undefined
+          ));
     });
 
     page

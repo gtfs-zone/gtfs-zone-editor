@@ -77,6 +77,11 @@ export const timetable: Translation<typeof en> = {
   'tt.error': 'Fehler',
   'tt.noTrips':
     'Dieser Feed hat noch keine Fahrten, daher gibt es keinen Fahrplan.',
+  'tt.tripNotFound': 'Die Fahrt {trip} gibt es in diesem Feed nicht.',
+  'tt.tripNotInRoute':
+    'Die Fahrt {trip} gehört zu einem anderen Fahrplan, daher ist dieser geöffnet.',
+  'tt.tripNotInTimetable':
+    'Die Fahrt {trip} hat keine Spalte in diesem Fahrplan.',
   'tt.title': 'Fahrplan',
   'tt.browserTitle': 'Fahrpläne',
   'tt.noAgency': 'Kein Verkehrsunternehmen',

@@ -2,7 +2,8 @@
  * Every issue the Check pass raises names its row (file, key, field, value);
  * only the codes in FEED_LEVEL_CODES, which have no row, are raised without
  * one. The sweep runs over a feed that breaks a rule in every file. A file-level
- * kind (`oneRow`) lists in one Check row, each file an instance.
+ * kind (`oneRow`) lists in one Check row, each file an instance. A trips.txt
+ * row links to its timetable focused on the trip (`modal_trip`).
  * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#check-issues
  */
 
@@ -17,6 +18,10 @@ import {
 import {
   deriveFeedIssueGroups,
   feedIssueInstances,
+  getFeedIssueGroups,
+  refreshFeedIssuesIfStale,
+  setFeedIssueRevalidator,
+  type FeedIssueRowSource,
 } from '../src/modules/feed-issues';
 import { FEED_LEVEL_CODES } from '../src/utils/issue-codes';
 
@@ -194,5 +199,45 @@ describe('Check issue entities', () => {
     expect(
       feedIssueInstances(files[0]).map(({ instance }) => instance.label)
     ).toEqual(['agency.txt', 'trips.txt']);
+  });
+
+  it('links a trips.txt row to its timetable, focused on the trip', async () => {
+    const trip = {
+      route_id: 'R1',
+      service_id: 'SV1',
+      trip_id: 'T1',
+      direction_id: '0',
+      trip_headsign: '  Centre',
+    };
+    const results = await sweep({
+      'trips.txt': [
+        'route_id,service_id,trip_id,direction_id,trip_headsign',
+        Object.values(trip).join(','),
+      ].join('\n'),
+    });
+    // Only the trip row is read back, for its label and href.
+    const source = {
+      isMirrored: (table: string) => table === 'trips',
+      byKey: (table: string, id: string) =>
+        table === 'trips' && id === 'T1' ? trip : null,
+    } as unknown as FeedIssueRowSource;
+    setFeedIssueRevalidator({
+      validate: () => Promise.resolve(results),
+      source,
+      getStalenessKey: () => 'trip-focus',
+      getFeedGeneration: () => 1,
+    });
+    await refreshFeedIssuesIfStale();
+
+    const hrefs = getFeedIssueGroups()
+      .flatMap((group) => feedIssueInstances(group))
+      .filter(({ entity }) => entity?.file === 'trips.txt')
+      .map(({ instance }) => instance.href);
+    expect(hrefs.length).toBeGreaterThan(0);
+    for (const href of hrefs) {
+      const params = new URLSearchParams(String(href).slice(1));
+      expect(params.get('modal_trip')).toBe('T1');
+      expect(params.get('modal_route')).toBe('R1');
+    }
   });
 });

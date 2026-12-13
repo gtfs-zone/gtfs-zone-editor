@@ -24,6 +24,10 @@ export const CONFIG = {
   // Timetable browser: services above which a section lists each route's
   // timetables instead of drawing a route x service matrix.
   TIMETABLE_BROWSER_MAX_COLUMNS: 30,
+  // Timetable opened on a trip: how long its column highlight holds before
+  // fading, and how long the fade takes.
+  TRIP_HIGHLIGHT_MS: 1_200,
+  TRIP_HIGHLIGHT_FADE_MS: 1_000,
   // Calendar month grid: service chips a day appends per page as it scrolls.
   CALENDAR_DAY_CHIPS: 12,
 
