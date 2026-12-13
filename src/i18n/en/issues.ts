@@ -448,6 +448,9 @@ export const issues = {
   'issues.mixedCase': 'whose `{field}` is not in mixed case',
   'issues.missingRecommendedNote':
     'Trip planners and rider apps show recommended fields, and the GTFS validator flags them when they are empty.',
+  'issues.missingSuggestedField': 'missing a suggested field',
+  'issues.missingSuggestedNote':
+    'Optional in GTFS, but trip planners and rider apps use it to show fares, accessibility, bikes on board and route colors.',
   'issues.unknownColumn': 'Unknown columns',
   'issues.unknownColumnNote':
     'Kept and exported as an extension column; GTFS consumers ignore it.',

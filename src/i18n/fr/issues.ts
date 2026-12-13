@@ -468,6 +468,9 @@ export const issues: Translation<typeof en> = {
   'issues.mixedCase': 'dont `{field}` ne mêle pas majuscules et minuscules',
   'issues.missingRecommendedNote':
     "Les calculateurs d'itinéraires et les applications voyageurs affichent les champs recommandés, et le validateur GTFS les signale lorsqu'ils sont vides.",
+  'issues.missingSuggestedField': 'sans un champ suggéré',
+  'issues.missingSuggestedNote':
+    "Facultatif en GTFS, mais les calculateurs d'itinéraires et les applications voyageurs s'en servent pour afficher les tarifs, l'accessibilité, les vélos à bord et les couleurs des lignes.",
   'issues.unknownColumn': 'Colonnes inconnues',
   'issues.unknownColumnNote':
     "Conservée et exportée comme colonne d'extension ; les consommateurs GTFS l'ignorent.",

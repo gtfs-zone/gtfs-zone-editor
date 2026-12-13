@@ -456,6 +456,7 @@ export const ISSUE_CODES = {
   fare_product_without_default_rider_category: { provenance: 'editor' },
   shape_simplifiable: { provenance: 'editor' },
   route_text_contrast: { provenance: 'editor' },
+  missing_suggested_field: { provenance: 'editor' },
   unused_row: { provenance: 'editor' },
   redundant_exception: { provenance: 'editor' },
   duplicate_shape: { provenance: 'editor' },

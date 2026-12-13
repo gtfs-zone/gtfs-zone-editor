@@ -834,6 +834,15 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
       return [{ name: entity.field }, `: ${formatIssueValue(entity.value)}`];
     },
   },
+  missing_suggested_field: {
+    label: fieldLabel(
+      (field) => tHtml('issues.missingNamed', { field }),
+      tHtml('issues.missingSuggestedField')
+    ),
+    note: () => tHtml('issues.missingSuggestedNote'),
+    detail: (entity) =>
+      entity.file === 'trips.txt' ? tripContext(entity.id) : undefined,
+  },
   missing_recommended_file: {
     label: () => tHtml('issues.missingRecommendedFile'),
     oneRow: true,
