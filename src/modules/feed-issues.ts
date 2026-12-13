@@ -44,11 +44,8 @@ import {
   describeTripDelete,
   frequenciesPerTrip,
 } from '../utils/trip-delete';
-import {
-  describeShapeSimplify,
-  formatDistance,
-  simplifyShapes,
-} from '../utils/shape-simplify';
+import { describeShapeSimplify, simplifyShapes } from '../utils/shape-simplify';
+import { formatDistance, getUnits } from '../utils/units';
 import {
   applyCleanupValues,
   type CleanupValuesResult,
@@ -1087,7 +1084,7 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     label: () => tHtml('issues.shapesSimplify'),
     note: () =>
       tHtml('issues.shapesSimplifyNote', {
-        distance: formatDistance(getShapeTolerance()),
+        distance: formatDistance(getShapeTolerance(), getUnits()),
       }),
     detail: () => undefined,
     removes: (entities) => ({
@@ -1117,7 +1114,7 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
           confirm: (entities) =>
             tHtml('issues.simplifyConfirm', {
               shapes: t('shapes.count', { count: entities.length }),
-              distance: formatDistance(getShapeTolerance()),
+              distance: formatDistance(getShapeTolerance(), getUnits()),
             }),
           run: async (entities, deps) =>
             describeShapeSimplify(

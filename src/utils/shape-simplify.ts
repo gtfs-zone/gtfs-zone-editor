@@ -8,22 +8,6 @@ import { deleteOp, insertOp } from '../feed/patch-build';
 import type { Shapes } from '../types/gtfs-entities';
 import { deviationMetres, simplifyIndices } from './simplify-path';
 import { t } from '../i18n/messages';
-import { getLocale } from 'gtfs-zone-web-common/i18n/index';
-import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
-
-/**
- * A distance in feet in English and in metres elsewhere. Metres keep one
- * decimal under 10 m, so the 5 ft stop reads 1.5 m, not 2 m.
- */
-export function formatDistance(metres: number): string {
-  return getLocale() === 'en'
-    ? t('shapes.feet', { n: Math.round(metres * 3.28084) })
-    : t('shapes.metres', {
-        n: formatNumber(metres, {
-          maximumFractionDigits: metres < 10 ? 1 : 0,
-        }),
-      });
-}
 
 /**
  * Drop the points a Douglas-Peucker pass at `toleranceMetres` finds redundant.
