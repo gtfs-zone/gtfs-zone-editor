@@ -7,6 +7,8 @@
  * its severity to a notice in docs/validation-coverage.md.
  */
 
+import type { IssueText } from './issue-text';
+
 export type ValidatorSeverity = 'error' | 'warning' | 'info';
 
 export type IssueCodeInfo =
@@ -495,10 +497,12 @@ export function validatorSeverity(
 
 /**
  * One broken rule: the code it reports under, the field it blames (the
- * issue entity's field) and the message for the row.
+ * issue entity's field) and the message for the row. `text` is the message
+ * by key and raw values, for one Check formats in the current units.
  */
 export interface RuleProblem {
   code: IssueCode;
   field: string;
   message: string;
+  text?: IssueText;
 }
