@@ -374,7 +374,6 @@ function fieldLabel(
     rowsHtml(group.file, group.field ? withField(group.field) : without);
 }
 
-/** The unclean-value notices: one fix for all three. */
 /**
  * A deep pass notice: its detail is the message the rule wrote, formatted in
  * the current units when it carries `text`.
@@ -390,6 +389,7 @@ function deepKind(text: string, wholeRow = false): IssueKind {
   };
 }
 
+/** The unclean-value notices: one fix for all three. */
 function uncleanKind(label: IssueKind['label']): IssueKind {
   return {
     label,
