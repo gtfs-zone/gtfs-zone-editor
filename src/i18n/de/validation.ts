@@ -246,13 +246,13 @@ export const validation: Translation<typeof en> = {
   'stopRule.sameNameAndDescription':
     "`stop_desc` '{desc}' wiederholt `stop_name`; beschreiben Sie stattdessen den Ort",
   'stopRule.childTooFar':
-    "diese Haltestelle liegt {distance} m von ihrer `parent_station` '{parent}' entfernt, mehr als {limit} m",
+    "diese Haltestelle liegt {distance} von ihrer `parent_station` '{parent}' entfernt, mehr als {limit}",
   'stopRule.platformWithoutParent':
     "dieser Bahnsteig (`platform_code` '{code}') hat keine `parent_station`",
   'stopRule.parentMissingTimezone':
     "`stop_timezone` '{timezone}' wird ignoriert: `parent_station` '{parent}' hat keine `stop_timezone`, und ein Ort übernimmt die seines Elternorts",
   'stopRule.childFar':
-    "diese Haltestelle liegt {distance} m von ihrer `parent_station` '{parent}' entfernt, mehr als {limit} m",
+    "diese Haltestelle liegt {distance} von ihrer `parent_station` '{parent}' entfernt, mehr als {limit}",
   'stopRule.withoutZone':
     '`zone_id` ist leer, aber eine Linie, die `fare_rules` nach Zonen bepreist, hält hier',
   'pathwayRule.irrelevantMaxSlope':
@@ -261,7 +261,7 @@ export const validation: Translation<typeof en> = {
   'pathwayRule.danglingNode':
     "die Pathways dieses generischen Knotens führen nur zu einem Ort, '{stop}'",
   'transferRule.distance':
-    "`from_stop_id` '{from}' und `to_stop_id` '{to}' liegen {km} km auseinander",
+    "`from_stop_id` '{from}' und `to_stop_id` '{to}' liegen {distance} auseinander",
   'transferRule.midTripFrom':
     "ein Umstieg mit Sitzenbleiben verlässt `{tripField}` '{trip}' an der letzten Haltestelle, nicht an `{stopField}` '{stop}'",
   'transferRule.midTripTo':
@@ -269,7 +269,7 @@ export const validation: Translation<typeof en> = {
   'transferRule.inSeatRouteType':
     "`from_route_id` '{fromRoute}' hat `route_type`={fromType}, `to_route_id` '{toRoute}' hat `route_type`={toType}",
   'transferRule.walkingSpeed':
-    '`min_transfer_time`={time} s ist zu kurz, um {distance} m mit {speed} m/s zu gehen',
+    '`min_transfer_time`={time} s ist zu kurz, um {distance} mit {speed} zu gehen',
   'calendarRule.noActiveDay': 'monday bis sunday sind alle 0',
   'calendarRule.expired': 'der Dienst fährt zuletzt am {date}, vor heute',
   'calendarRule.feedExpiration':

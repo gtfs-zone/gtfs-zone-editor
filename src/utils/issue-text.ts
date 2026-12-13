@@ -42,3 +42,11 @@ function formatParams(
 export function issueText(text: IssueText, units: Units): string {
   return t(text.key, formatParams(text.params, units));
 }
+
+/** A rule problem's `message` (metric) and `text` from one IssueText. */
+export function withText(text: IssueText): {
+  message: string;
+  text: IssueText;
+} {
+  return { message: issueText(text, 'metric'), text };
+}

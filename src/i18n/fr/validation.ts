@@ -244,13 +244,13 @@ export const validation: Translation<typeof en> = {
   'stopRule.sameNameAndDescription':
     "`stop_desc` '{desc}' répète `stop_name` ; décrivez plutôt le lieu",
   'stopRule.childTooFar':
-    "cet arrêt est à {distance} m de sa `parent_station` '{parent}', plus de {limit} m",
+    "cet arrêt est à {distance} de sa `parent_station` '{parent}', plus de {limit}",
   'stopRule.platformWithoutParent':
     "ce quai (`platform_code` '{code}') n'a pas de `parent_station`",
   'stopRule.parentMissingTimezone':
     "`stop_timezone` '{timezone}' est ignoré : la `parent_station` '{parent}' n'a pas de `stop_timezone`, et un lieu prend celui de son parent",
   'stopRule.childFar':
-    "cet arrêt est à {distance} m de sa `parent_station` '{parent}', plus de {limit} m",
+    "cet arrêt est à {distance} de sa `parent_station` '{parent}', plus de {limit}",
   'stopRule.withoutZone':
     '`zone_id` est vide, mais une ligne que `fare_rules` tarife par zones dessert cet arrêt',
   'pathwayRule.irrelevantMaxSlope':
@@ -260,7 +260,7 @@ export const validation: Translation<typeof en> = {
   'pathwayRule.danglingNode':
     "les pathways de ce nœud générique ne mènent qu'à un seul lieu, '{stop}'",
   'transferRule.distance':
-    "`from_stop_id` '{from}' et `to_stop_id` '{to}' sont à {km} km l'un de l'autre",
+    "`from_stop_id` '{from}' et `to_stop_id` '{to}' sont à {distance} l'un de l'autre",
   'transferRule.midTripFrom':
     "une correspondance à bord quitte `{tripField}` '{trip}' à son dernier arrêt, pas à `{stopField}` '{stop}'",
   'transferRule.midTripTo':
@@ -268,7 +268,7 @@ export const validation: Translation<typeof en> = {
   'transferRule.inSeatRouteType':
     "`from_route_id` '{fromRoute}' a `route_type`={fromType}, `to_route_id` '{toRoute}' a `route_type`={toType}",
   'transferRule.walkingSpeed':
-    '`min_transfer_time`={time} s est trop court pour marcher {distance} m à {speed} m/s',
+    '`min_transfer_time`={time} s est trop court pour marcher {distance} à {speed}',
   'calendarRule.noActiveDay': 'monday à sunday valent tous 0',
   'calendarRule.expired':
     "le service circule pour la dernière fois le {date}, avant aujourd'hui",
