@@ -11,8 +11,8 @@
  * Entries are keyed by key string, never by row id: live row ids change on
  * every fold. Multiset-matched entries keep their live row, since their key
  * may name several rows. Unchanged rows are not stored. stop_times are
- * diffed per trip in `diff-stop-times.ts`: one entry per trip_id with row
- * counts. Shapes are not diffed yet.
+ * diffed per trip in `diff-stop-times.ts` and shapes per shape in
+ * `diff-shapes.ts`: one entry per trip_id or shape_id with row counts.
  *
  * A column with values on one side only is reported once per table (added
  * or removed column). A missing value reads as `""`, so only the rows with
@@ -23,10 +23,16 @@ import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import type { IdRow, Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import { CellComparer, canonFor, presentColumns } from './diff-cells';
 import type { RenameMaps } from './diff-cells';
-import type { DiffGroupRow, DiffRowCounts, GroupResult } from './diff-groups';
+import type {
+  DiffGroupRow,
+  DiffRowCounts,
+  GroupComparison,
+  GroupResult,
+} from './diff-groups';
+import { diffShapes, shapeGroup } from './diff-shapes';
 import { diffStopTimes, stopTimesTrip } from './diff-stop-times';
 import type { ReferenceStore } from './feed-reference';
-import { GROUPED, keyOf, rowByKey } from './patch-apply';
+import { keyOf, rowByKey } from './patch-apply';
 
 export type DiffKind = 'added' | 'removed' | 'changed';
 
@@ -36,7 +42,10 @@ export interface DiffEntry {
   changed: string[];
   /** Every differing column is formatting only. */
   formatting: boolean;
-  /** Rows added, removed and changed, for stop_times (one entry per trip). */
+  /**
+   * Rows added, removed and changed, for stop_times (one entry per trip) and
+   * shapes (one entry per shape).
+   */
   rows?: DiffRowCounts;
 }
 
@@ -58,7 +67,10 @@ export interface DiffEntity extends DiffEntry {
   live: Row | null;
 }
 
-/** One differing trip: every row of both sides, by stop_sequence. */
+/**
+ * One differing trip or shape: every row of both sides, by stop_sequence or
+ * shape_pt_sequence.
+ */
 export interface DiffGroupEntity extends DiffEntry {
   key: string;
   rows: DiffRowCounts;
@@ -74,6 +86,23 @@ interface Located {
   /** The matched live row, kept for multiset-matched tables only. */
   liveRow?: Row;
 }
+
+/** How each grouped table is diffed whole and per group. */
+const GROUP_DIFFS: Record<
+  string,
+  {
+    all: (a: ReferenceStore, b: ReferenceStore, m: RenameMaps) => GroupResult;
+    one: (
+      a: ReferenceStore,
+      b: ReferenceStore,
+      id: string,
+      m: RenameMaps
+    ) => GroupComparison;
+  }
+> = {
+  stop_times: { all: diffStopTimes, one: stopTimesTrip },
+  shapes: { all: diffShapes, one: shapeGroup },
+};
 
 /** No renames yet: each entity's map is empty. */
 function noRenames(): RenameMaps {
@@ -338,8 +367,8 @@ function differs(r: {
 export class FeedDiff {
   /** Table name to its result, for tables with any difference. */
   private tables = new Map<string, TableResult>();
-  /** stop_times entries by trip_id, when stop_times differ. */
-  private stopTimes: GroupResult | null = null;
+  /** Grouped table name to its entries by group id, when it differs. */
+  private groups = new Map<string, GroupResult>();
 
   constructor(private readonly ref: ReferenceStore) {}
 
@@ -348,16 +377,18 @@ export class FeedDiff {
     const t0 = performance.now();
     const diff = new FeedDiff(ref);
     const names = new Set([...ref.tableNames(), ...live.tableNames()]);
-    const tables = [...names].filter((t) => !(t in GROUPED)).sort();
+    const tables = [...names].filter((t) => !(t in GROUP_DIFFS)).sort();
     for (const table of tables) {
       const result = diffTable(ref, live, table);
       if (differs(result)) {
         diff.tables.set(table, result);
       }
     }
-    const stopTimes = diffStopTimes(ref, live, noRenames());
-    if (differs(stopTimes)) {
-      diff.stopTimes = stopTimes;
+    for (const [table, { all }] of Object.entries(GROUP_DIFFS)) {
+      const result = all(ref, live, noRenames());
+      if (differs(result)) {
+        diff.groups.set(table, result);
+      }
     }
     const s = diff.summary();
     const counts = Object.values(s);
@@ -370,15 +401,16 @@ export class FeedDiff {
       0
     );
     console.log(
-      `[FeedDiff] diffed ${tables.length} table(s) and stop_times in ${Math.round(performance.now() - t0)}ms: ${total} differing row(s) or trip(s), ${columns} added or removed column(s)`
+      `[FeedDiff] diffed ${tables.length} table(s), stop_times and shapes in ${Math.round(performance.now() - t0)}ms: ${total} differing row(s), trip(s) or shape(s), ${columns} added or removed column(s)`
     );
     return diff;
   }
 
   /** Entries of `table` by key, in a stable order. */
   private entriesOf(table: string): [string, DiffEntry][] {
-    if (table === 'stop_times') {
-      return [...(this.stopTimes?.entries ?? [])];
+    const group = this.groups.get(table);
+    if (group) {
+      return [...group.entries];
     }
     return [...(this.tables.get(table)?.entries ?? [])].map(
       ([key, { entry }]) => [key, entry]
@@ -387,17 +419,14 @@ export class FeedDiff {
 
   /**
    * Counts per table, for tables with any differing row or column.
-   * stop_times counts trips.
+   * stop_times counts trips, shapes counts shapes.
    */
   summary(): Record<string, DiffCounts> {
     const out: Record<string, DiffCounts> = {};
-    const names = [...this.tables.keys()];
-    if (this.stopTimes) {
-      names.push('stop_times');
-    }
+    const names = [...this.tables.keys(), ...this.groups.keys()];
     for (const table of names) {
       const { addedColumns, removedColumns } =
-        table === 'stop_times' ? this.stopTimes! : this.tables.get(table)!;
+        this.groups.get(table) ?? this.tables.get(table)!;
       const c: DiffCounts = {
         added: 0,
         removed: 0,
@@ -431,20 +460,20 @@ export class FeedDiff {
   /**
    * One entry with both rows; null when unchanged. The live row is the kept
    * one for multiset-matched tables, else read from `live` now by key.
-   * stop_times take a trip_id and give every row of the trip on both sides,
-   * compared again from both stores.
+   * stop_times take a trip_id and shapes a shape_id, and give every row of
+   * the group on both sides, compared again from both stores.
    */
   entity(
     live: ReferenceStore,
     table: string,
     key: string
   ): DiffEntity | DiffGroupEntity | null {
-    if (table === 'stop_times') {
-      const entry = this.stopTimes?.entries.get(key);
+    if (table in GROUP_DIFFS) {
+      const entry = this.groups.get(table)?.entries.get(key);
       if (!entry) {
         return null;
       }
-      const c = stopTimesTrip(this.ref, live, key, noRenames());
+      const c = GROUP_DIFFS[table].one(this.ref, live, key, noRenames());
       return { key, ...entry, pairs: c.rows };
     }
     const at = this.tables.get(table)?.entries.get(key);
