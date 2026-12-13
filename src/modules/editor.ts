@@ -42,6 +42,7 @@ export class Editor {
   private headers: string[] = [];
   private pendingUpdates: Map<string, PendingUpdate> = new Map();
   private pendingBeforeRows: Map<number, CSVRow> = new Map();
+  private savesInFlight: Set<Promise<void>> = new Set();
   private overlayTable: EditableTableConfig | null = null;
 
   initialize(feed: EditorFeed): void {
@@ -291,7 +292,8 @@ export class Editor {
   }
 
   async closeEditor(): Promise<void> {
-    // Flush any pending database updates
+    // Wait for running saves (a failed one requeues), then flush the queue
+    await Promise.all(this.savesInFlight);
     await this.flushPendingUpdates();
 
     // Clean up Clusterize instance
@@ -619,47 +621,77 @@ export class Editor {
       return;
     }
 
+    // Take the queue before the await so edits made meanwhile start a new one
+    const taken = new Map(this.pendingUpdates);
+    const takenBefore = new Map(this.pendingBeforeRows);
+    this.pendingUpdates.clear();
+    this.pendingBeforeRows.clear();
+
+    const save = this.saveTakenUpdates(this.feed, taken, takenBefore);
+    this.savesInFlight.add(save);
     try {
-      const tableName = this.currentFile.replace('.txt', '');
-      const updates = Array.from(this.pendingUpdates.values());
+      await save;
+    } finally {
+      this.savesInFlight.delete(save);
+    }
+  }
 
+  /** Apply taken cell edits as one patch; on failure requeue them. */
+  private async saveTakenUpdates(
+    feed: EditorFeed,
+    taken: Map<string, PendingUpdate>,
+    takenBefore: Map<number, CSVRow>
+  ): Promise<void> {
+    const tableData = this.tableData;
+    if (!tableData || !this.currentFile) {
+      return;
+    }
+    const tableName = this.currentFile.replace('.txt', '');
+
+    try {
       // One update per edited row, all as one undo step.
-      const ops = [...this.pendingBeforeRows].map(([rowIndex, before]) =>
-        this.tableData
-          ? updateOp(tableName, before, this.tableData[rowIndex])
-          : null
+      const ops = [...takenBefore].map(([rowIndex, before]) =>
+        updateOp(tableName, before, { ...tableData[rowIndex] })
       );
-      await this.feed.apply(ops);
+      await feed.apply(ops);
 
-      for (const update of updates) {
-        if (update.originalInput) {
-          update.originalInput.classList.remove('pending-save');
-          update.originalInput.classList.add('saved');
-
-          // Remove saved indicator after a short delay
-          setTimeout(() => {
-            if (update.originalInput) {
-              update.originalInput.classList.remove('saved');
-            }
-          }, 1000);
+      for (const [key, update] of taken) {
+        // A cell edited again during the save keeps its pending mark
+        if (!update.originalInput || this.pendingUpdates.has(key)) {
+          continue;
         }
+        const input = update.originalInput;
+        input.classList.remove('pending-save');
+        input.classList.add('saved');
+
+        // Remove saved indicator after a short delay
+        setTimeout(() => input.classList.remove('saved'), 1000);
       }
 
-      // Clear pending updates
-      this.pendingUpdates.clear();
-      this.pendingBeforeRows.clear();
-
-      console.log(`[Editor] saved ${updates.length} table cell updates`);
+      console.log(`[Editor] saved ${taken.size} table cell updates`);
     } catch (error) {
       console.error('[Editor] saving table updates failed:', error);
 
-      // Mark all pending inputs as having errors
-      this.pendingUpdates.forEach((update) => {
-        if (update.originalInput) {
-          update.originalInput.classList.remove('pending-save');
-          update.originalInput.classList.add('save-error');
+      if (this.tableData !== tableData) {
+        console.warn(
+          `[Editor] ${tableName} closed during the save, ${taken.size} cell updates not requeued`
+        );
+        return;
+      }
+
+      // Requeue the taken cells; a cell edited again keeps its newer entry
+      for (const [key, update] of taken) {
+        if (this.pendingUpdates.has(key)) {
+          continue;
         }
-      });
+        this.pendingUpdates.set(key, update);
+        update.originalInput?.classList.remove('pending-save');
+        update.originalInput?.classList.add('save-error');
+      }
+      // The failed rows were not stored, so their older snapshot is the stored one
+      for (const [rowIndex, before] of takenBefore) {
+        this.pendingBeforeRows.set(rowIndex, before);
+      }
     }
   }
 
