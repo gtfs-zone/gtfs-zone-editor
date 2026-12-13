@@ -45,6 +45,7 @@ import {
   type DiffCounts,
   type DiffEntity,
   type DiffEntry,
+  type DiffGroupEntity,
 } from './feed-diff';
 import { FeedReference, type ReferenceStore } from './feed-reference';
 import { MapTiles, type MapRoutesBuilt, type MapTileLayer } from './map-tiles';
@@ -1051,8 +1052,15 @@ export function feedWorkerApi(
     ): (DiffEntry & { key: string })[] =>
       requireDiff().list(table, offset, limit),
 
-    /** One differing row with its reference and live rows; null when unchanged. */
-    diffEntity: (table: string, key: string): DiffEntity | null =>
+    /**
+     * One differing row with its reference and live rows; null when
+     * unchanged. For stop_times, `key` is a trip_id and the entity holds
+     * every row of the trip on both sides.
+     */
+    diffEntity: (
+      table: string,
+      key: string
+    ): DiffEntity | DiffGroupEntity | null =>
       requireDiff().entity(ctx.store(), table, key),
 
     state: (): FeedState => ({ ...requireState() }),

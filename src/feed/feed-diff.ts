@@ -10,8 +10,9 @@
  *
  * Entries are keyed by key string, never by row id: live row ids change on
  * every fold. Multiset-matched entries keep their live row, since their key
- * may name several rows. Unchanged rows are not stored. stop_times and shapes are
- * diffed per trip / per shape, not here.
+ * may name several rows. Unchanged rows are not stored. stop_times are
+ * diffed per trip in `diff-stop-times.ts`: one entry per trip_id with row
+ * counts. Shapes are not diffed yet.
  *
  * A column with values on one side only is reported once per table (added
  * or removed column). A missing value reads as `""`, so only the rows with
@@ -22,6 +23,13 @@ import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import type { IdRow, Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import { CellComparer, canonFor, presentColumns } from './diff-cells';
 import type { RenameMaps } from './diff-cells';
+import {
+  diffStopTimes,
+  stopTimesTrip,
+  type DiffGroupRow,
+  type DiffRowCounts,
+  type StopTimesResult,
+} from './diff-stop-times';
 import type { ReferenceStore } from './feed-reference';
 import { GROUPED, keyOf, rowByKey } from './patch-apply';
 
@@ -33,6 +41,8 @@ export interface DiffEntry {
   changed: string[];
   /** Every differing column is formatting only. */
   formatting: boolean;
+  /** Rows added, removed and changed, for stop_times (one entry per trip). */
+  rows?: DiffRowCounts;
 }
 
 export interface DiffCounts {
@@ -51,6 +61,13 @@ export interface DiffEntity extends DiffEntry {
   key: string;
   reference: Row | null;
   live: Row | null;
+}
+
+/** One differing trip: every row of both sides, by stop_sequence. */
+export interface DiffGroupEntity extends DiffEntry {
+  key: string;
+  rows: DiffRowCounts;
+  pairs: DiffGroupRow[];
 }
 
 interface Located {
@@ -310,9 +327,24 @@ interface TableResult {
   removedColumns: string[];
 }
 
+/** True when a table or group result has any difference. */
+function differs(r: {
+  entries: { size: number };
+  addedColumns: string[];
+  removedColumns: string[];
+}): boolean {
+  return (
+    r.entries.size > 0 ||
+    r.addedColumns.length > 0 ||
+    r.removedColumns.length > 0
+  );
+}
+
 export class FeedDiff {
   /** Table name to its result, for tables with any difference. */
   private tables = new Map<string, TableResult>();
+  /** stop_times entries by trip_id, when stop_times differ. */
+  private stopTimes: StopTimesResult | null = null;
 
   constructor(private readonly ref: ReferenceStore) {}
 
@@ -324,13 +356,13 @@ export class FeedDiff {
     const tables = [...names].filter((t) => !(t in GROUPED)).sort();
     for (const table of tables) {
       const result = diffTable(ref, live, table);
-      if (
-        result.entries.size > 0 ||
-        result.addedColumns.length > 0 ||
-        result.removedColumns.length > 0
-      ) {
+      if (differs(result)) {
         diff.tables.set(table, result);
       }
+    }
+    const stopTimes = diffStopTimes(ref, live, noRenames());
+    if (differs(stopTimes)) {
+      diff.stopTimes = stopTimes;
     }
     const s = diff.summary();
     const counts = Object.values(s);
@@ -343,16 +375,34 @@ export class FeedDiff {
       0
     );
     console.log(
-      `[FeedDiff] diffed ${tables.length} table(s) in ${Math.round(performance.now() - t0)}ms: ${total} differing row(s), ${columns} added or removed column(s)`
+      `[FeedDiff] diffed ${tables.length} table(s) and stop_times in ${Math.round(performance.now() - t0)}ms: ${total} differing row(s) or trip(s), ${columns} added or removed column(s)`
     );
     return diff;
   }
 
-  /** Counts per table, for tables with any differing row or column. */
+  /** Entries of `table` by key, in a stable order. */
+  private entriesOf(table: string): [string, DiffEntry][] {
+    if (table === 'stop_times') {
+      return [...(this.stopTimes?.entries ?? [])];
+    }
+    return [...(this.tables.get(table)?.entries ?? [])].map(
+      ([key, { entry }]) => [key, entry]
+    );
+  }
+
+  /**
+   * Counts per table, for tables with any differing row or column.
+   * stop_times counts trips.
+   */
   summary(): Record<string, DiffCounts> {
     const out: Record<string, DiffCounts> = {};
-    for (const [table, { entries, addedColumns, removedColumns }] of this
-      .tables) {
+    const names = [...this.tables.keys()];
+    if (this.stopTimes) {
+      names.push('stop_times');
+    }
+    for (const table of names) {
+      const { addedColumns, removedColumns } =
+        table === 'stop_times' ? this.stopTimes! : this.tables.get(table)!;
       const c: DiffCounts = {
         added: 0,
         removed: 0,
@@ -361,7 +411,7 @@ export class FeedDiff {
         addedColumns,
         removedColumns,
       };
-      for (const { entry } of entries.values()) {
+      for (const [, entry] of this.entriesOf(table)) {
         c[entry.kind]++;
         if (entry.formatting) {
           c.formatting++;
@@ -378,17 +428,30 @@ export class FeedDiff {
     offset: number,
     limit: number
   ): (DiffEntry & { key: string })[] {
-    const entries = [...(this.tables.get(table)?.entries ?? [])];
-    return entries
+    return this.entriesOf(table)
       .slice(offset, offset + limit)
-      .map(([key, { entry }]) => ({ key, ...entry }));
+      .map(([key, entry]) => ({ key, ...entry }));
   }
 
   /**
    * One entry with both rows; null when unchanged. The live row is the kept
    * one for multiset-matched tables, else read from `live` now by key.
+   * stop_times take a trip_id and give every row of the trip on both sides,
+   * compared again from both stores.
    */
-  entity(live: ReferenceStore, table: string, key: string): DiffEntity | null {
+  entity(
+    live: ReferenceStore,
+    table: string,
+    key: string
+  ): DiffEntity | DiffGroupEntity | null {
+    if (table === 'stop_times') {
+      const entry = this.stopTimes?.entries.get(key);
+      if (!entry) {
+        return null;
+      }
+      const c = stopTimesTrip(this.ref, live, key, noRenames());
+      return { key, ...entry, pairs: c.rows };
+    }
     const at = this.tables.get(table)?.entries.get(key);
     if (!at) {
       return null;

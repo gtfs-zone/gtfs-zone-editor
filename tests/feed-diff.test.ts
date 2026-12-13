@@ -177,9 +177,10 @@ describe('feed diff', () => {
         formatting: true,
       },
     ]);
-    const entity = diff.entity(live, 'frequencies', 'T1:8:00:00');
-    expect(entity?.reference?.start_time).toBe('08:00:00');
-    expect(entity?.live?.start_time).toBe('8:00:00');
+    expect(diff.entity(live, 'frequencies', 'T1:8:00:00')).toMatchObject({
+      reference: { start_time: '08:00:00' },
+      live: { start_time: '8:00:00' },
+    });
   });
 
   it('shows an added, a removed and a changed row', async () => {
