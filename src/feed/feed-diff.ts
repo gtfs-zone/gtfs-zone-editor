@@ -26,7 +26,7 @@
 import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import type { IdRow, Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import { CellComparer, canonFor, presentColumns } from './diff-cells';
-import type { RenameMaps } from './diff-cells';
+import { noRenames, type RenameMaps } from './diff-renames';
 import {
   columnsOf,
   emptyResult,
@@ -136,18 +136,6 @@ const GROUP_DIFFS: Record<
     present: presentShapeColumns,
   },
 };
-
-/** No renames yet: each entity's map is empty. */
-function noRenames(): RenameMaps {
-  return {
-    agency_id: new Map(),
-    route_id: new Map(),
-    stop_id: new Map(),
-    service_id: new Map(),
-    shape_id: new Map(),
-    trip_id: new Map(),
-  };
-}
 
 /** The all-fields key form, for rows whose spec key is missing. */
 function allFieldsKey(row: Row): string {

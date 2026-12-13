@@ -9,7 +9,7 @@
 
 import type { Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import { CellComparer, presentColumns } from './diff-cells';
-import type { RenameMaps } from './diff-cells';
+import type { RenameMaps } from './diff-renames';
 import {
   GroupComparer,
   columnsOf,

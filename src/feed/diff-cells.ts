@@ -14,6 +14,7 @@ import {
 } from 'gtfs-zone-web-common/gtfs/spec/field-types';
 import type { Row } from 'gtfs-zone-web-common/gtfs/store/col-table';
 import { GTFS_FIELD_TYPES, GTFS_FOREIGN_KEYS } from '../types/gtfs';
+import type { RenameMaps } from './diff-renames';
 
 /** True when `a` and `b` (already unequal) are the same value. */
 type SameValue = (a: string, b: string) => boolean;
@@ -108,9 +109,6 @@ const KINDS = new Set<string>([
   'shape_id',
   'trip_id',
 ] satisfies EntityKind[]);
-
-/** Reference id -> live id, per entity. */
-export type RenameMaps = Record<EntityKind, Map<string, string>>;
 
 /** `table.col` -> the entity its values name, from the spec's foreign keys. */
 const REFERENCES = new Map<string, EntityKind>();

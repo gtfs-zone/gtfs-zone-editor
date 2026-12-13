@@ -11,17 +11,8 @@ import {
   CellComparer,
   entityOf,
   presentColumns,
-  type RenameMaps,
 } from '../src/feed/diff-cells';
-
-const noRenames = (): RenameMaps => ({
-  agency_id: new Map(),
-  route_id: new Map(),
-  stop_id: new Map(),
-  service_id: new Map(),
-  shape_id: new Map(),
-  trip_id: new Map(),
-});
+import { noRenames } from '../src/feed/diff-renames';
 
 /** Compare one cell of `table.col`. */
 function cell(table: string, col: string, a: string, b: string) {
