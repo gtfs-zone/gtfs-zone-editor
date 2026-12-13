@@ -466,6 +466,8 @@ export const issues: Translation<typeof en> = {
   'issues.missingRecommendedFile': 'Fichiers recommandés absents',
   'issues.moreThanOne': 'au-delà de la seule ligne que le fichier admet',
   'issues.mixedCase': 'dont `{field}` ne mêle pas majuscules et minuscules',
+  'issues.missingRecommendedNote':
+    "Les calculateurs d'itinéraires et les applications voyageurs affichent les champs recommandés, et le validateur GTFS les signale lorsqu'ils sont vides.",
   'issues.unknownColumn': 'Colonnes inconnues',
   'issues.unknownColumnNote':
     "Conservée et exportée comme colonne d'extension ; les consommateurs GTFS l'ignorent.",

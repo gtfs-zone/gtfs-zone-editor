@@ -446,6 +446,8 @@ export const issues = {
   'issues.missingRecommendedFile': 'Recommended files missing',
   'issues.moreThanOne': 'beyond the one row the file allows',
   'issues.mixedCase': 'whose `{field}` is not in mixed case',
+  'issues.missingRecommendedNote':
+    'Trip planners and rider apps show recommended fields, and the GTFS validator flags them when they are empty.',
   'issues.unknownColumn': 'Unknown columns',
   'issues.unknownColumnNote':
     'Kept and exported as an extension column; GTFS consumers ignore it.',

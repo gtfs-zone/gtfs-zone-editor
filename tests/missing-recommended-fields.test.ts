@@ -77,9 +77,9 @@ async function sweep(
   }
 }
 
-/** A row source over the trips and feed_info rows of the fixture. */
+/** A row source over the routes, trips and feed_info rows of the fixture. */
 function rowSource(rows: Record<string, Record<string, string>>): EditorFeed {
-  const mirrored = new Set(['trips', 'feed_info']);
+  const mirrored = new Set(['routes', 'trips', 'feed_info']);
   return {
     isMirrored: (table: string) => mirrored.has(table),
     byKey: (table: string, key: string) =>
@@ -106,6 +106,12 @@ async function publish(
 }
 
 const SOURCE = rowSource({
+  'routes:R1': {
+    route_id: 'R1',
+    agency_id: 'A1',
+    route_short_name: '1',
+    route_type: '3',
+  },
   'trips:T1': {
     route_id: 'R1',
     service_id: 'SV1',
@@ -187,6 +193,22 @@ describe('missing_recommended_field', () => {
     ]);
   });
 
+  it('details a trip by its route and service, with a note', async () => {
+    const results = await sweep(FEED);
+    await publish(results, SOURCE);
+
+    const group = getFeedIssueGroup(
+      'trips.txt:missing_recommended_field:trip_headsign'
+    );
+    expect(group).toBeDefined();
+    expect(
+      feedIssueInstances(group!).map(({ instance }) => instance.detail)
+    ).toEqual(['1 (R1) - SV1', '1 (R1) - SV1']);
+    expect(feedIssueGroupLabel(group!).note).toBe(
+      'Trip planners and rider apps show recommended fields, and the GTFS validator flags them when they are empty.'
+    );
+  });
+
   it('gives each empty feed_info field its own group', async () => {
     const results = await sweep(FEED);
     await publish(results, SOURCE);
@@ -218,6 +240,9 @@ describe('missing_recommended_field', () => {
       expect(
         feedIssueInstances(group).map(({ instance }) => instance.href)
       ).toEqual([pageStateHref({ type: 'home' })]);
+      expect(
+        feedIssueInstances(group).map(({ instance }) => instance.detail)
+      ).toEqual([undefined]);
     }
   });
 });

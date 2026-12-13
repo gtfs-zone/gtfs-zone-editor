@@ -823,6 +823,16 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
       (field) => tHtml('issues.missingNamed', { field }),
       tHtml('issues.missingRecommendedField')
     ),
+    note: () => tHtml('issues.missingRecommendedNote'),
+    detail: (entity) => {
+      if (entity.file === 'feed_info.txt') {
+        return undefined;
+      }
+      if (entity.file === 'trips.txt') {
+        return tripContext(entity.id);
+      }
+      return [{ name: entity.field }, `: ${formatIssueValue(entity.value)}`];
+    },
   },
   missing_recommended_file: {
     label: () => tHtml('issues.missingRecommendedFile'),
@@ -1634,6 +1644,26 @@ function timetableHref(row: Record<string, unknown>): string | undefined {
       ...(direction_id !== '' && { direction_id }),
     },
   });
+}
+
+/** A trip's route label and `service_id`, joined by " - ". */
+function tripContext(trip_id: string): string | undefined {
+  const index = new RowIndex(publishedSource);
+  const trip = index.get('trips.txt', trip_id);
+  if (!trip) {
+    return undefined;
+  }
+  const route_id = String(trip.route_id ?? '');
+  const route = index.get('routes.txt', route_id);
+  const routeLabel = route
+    ? renderOptionLabel(
+        getEntityDisplay('routes', route as Record<string, string>)
+      )
+    : route_id;
+  return (
+    [routeLabel, String(trip.service_id ?? '')].filter(Boolean).join(' - ') ||
+    undefined
+  );
 }
 
 /**
