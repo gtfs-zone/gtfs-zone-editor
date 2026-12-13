@@ -7,7 +7,8 @@
  *
  * Two things keep it in sync while it is open, neither of which reopens it:
  * - a navigation handler, for the selector bar repointing it at another route,
- *   service or direction (the router leaves a modal of the same type alone);
+ *   service or direction, or the hash naming another trip (the router leaves
+ *   a modal of the same type alone);
  * - a patch handler, for every recorded edit, since the browse panel behind
  *   the modal no longer renders the timetable.
  *
@@ -24,7 +25,11 @@ import { getPageStateManager } from './page-state-manager';
 import { showModal } from 'gtfs-zone-web-common/ui/modal-utils';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { t } from '../i18n/messages';
-import { dropTripInState, resolveTripTarget } from '../utils/timetable-trip';
+import {
+  dropTripInState,
+  resolveTripTarget,
+  timetableNavigation,
+} from '../utils/timetable-trip';
 
 export interface TimetableModalDeps {
   scheduleController: ScheduleController;
@@ -120,6 +125,8 @@ export async function showTimetableModal(
   );
 
   const rebuild = (next?: TimetableModalState) => {
+    // Scrolled to by applyTimetableSelection after the rebuild.
+    scheduleController.pendingTripFocus = next?.trip_id ?? null;
     scheduleController
       .refreshCurrentTimetable(
         next && {
@@ -135,12 +142,34 @@ export async function showTimetableModal(
       );
   };
 
-  // A hash change that keeps the modal open but names another timetable: the
-  // selector bar, a link, or a back/forward step between two timetables.
+  // A hash change that keeps the modal open: the selector bar, a link, or a
+  // back/forward step. Another timetable rebuilds; another trip in the one
+  // shown is focused in place.
+  let closed = false;
+  let navigationSeq = 0;
+  const followNavigation = async (next: TimetableModalState) => {
+    const seq = ++navigationSeq;
+    const target = await resolveHashTrip(feed, next);
+    if (closed || seq !== navigationSeq) {
+      return;
+    }
+    const action = timetableNavigation(
+      scheduleController.shownTimetable(),
+      target
+    );
+    console.log(`[TimetableModal] navigation: ${action.kind}`, target);
+    if (action.kind === 'rebuild') {
+      rebuild(target);
+    } else if (action.kind === 'focus') {
+      scheduleController.focusTrip(action.trip_id);
+    }
+  };
   const onNavigate = (event: NavigationEvent<PageState>) => {
     const next = event.to.modal;
     if (next?.type === 'timetable') {
-      rebuild(next);
+      followNavigation(next).catch((e: unknown) =>
+        console.error('[TimetableModal] following navigation failed:', e)
+      );
     }
   };
   getPageStateManager().addNavigationHandler(onNavigate);
@@ -162,6 +191,7 @@ export async function showTimetableModal(
       onMount: () => scheduleController.applyTimetableSelection(),
     });
   } finally {
+    closed = true;
     scheduleController.closeStopTimePopover();
     getPageStateManager().removeNavigationHandler(onNavigate);
     offEdit();

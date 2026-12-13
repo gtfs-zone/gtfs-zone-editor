@@ -1551,6 +1551,31 @@ export class ScheduleController {
     this.selectTimeCell(target, wasFocused);
   }
 
+  /** The route, service and direction on screen, or null when none is. */
+  public shownTimetable(): TimetableTarget | null {
+    if (!this.currentRouteId || !this.currentServiceId) {
+      return null;
+    }
+    return {
+      route_id: this.currentRouteId,
+      service_id: this.currentServiceId,
+      ...(this.currentDirectionId !== undefined && {
+        direction_id: this.currentDirectionId,
+      }),
+    };
+  }
+
+  /** Scroll to and highlight a trip in the timetable on screen. */
+  public focusTrip(tripId: string): void {
+    const view = document.getElementById('schedule-view');
+    if (!view) {
+      console.warn(`[ScheduleController] no timetable to focus trip ${tripId}`);
+      return;
+    }
+    this.pendingTripFocus = tripId;
+    this.applyPendingTripFocus(view);
+  }
+
   /** Scroll the timetable to `pendingTripFocus` and clear it. */
   private applyPendingTripFocus(view: HTMLElement): void {
     const tripId = this.pendingTripFocus;
