@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  contentLeft,
   resolveTripTarget,
   tripColumnScrollLeft,
 } from '../src/utils/timetable-trip';
@@ -19,6 +20,30 @@ const base = {
   viewportWidth: 1000,
   maxScrollLeft: 5000,
 };
+
+describe('contentLeft', () => {
+  const at = {
+    elementRectLeft: 500,
+    containerRectLeft: 100,
+    containerClientLeft: 0,
+    containerScrollLeft: 0,
+    scale: 1,
+  };
+
+  it('is the rect distance when nothing is scrolled', () => {
+    expect(contentLeft(at)).toBe(400);
+  });
+
+  it('adds the current scroll and drops the border', () => {
+    expect(
+      contentLeft({ ...at, containerScrollLeft: 300, containerClientLeft: 2 })
+    ).toBe(698);
+  });
+
+  it('undoes a transform scale', () => {
+    expect(contentLeft({ ...at, scale: 0.8 })).toBe(500);
+  });
+});
 
 describe('tripColumnScrollLeft', () => {
   it('centres the column right of the frozen column', () => {

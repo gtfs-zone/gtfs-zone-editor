@@ -102,3 +102,35 @@ export function tripColumnScrollLeft({
       : columnLeft + columnWidth / 2 - frozenWidth - visibleWidth / 2;
   return Math.min(Math.max(target, 0), Math.max(maxScrollLeft, 0));
 }
+
+/** Rect and scroll readings for placing an element in a scroll container. */
+export interface ContentLeftInput {
+  /** getBoundingClientRect().left of the element. */
+  elementRectLeft: number;
+  /** getBoundingClientRect().left of the scroll container. */
+  containerRectLeft: number;
+  /** Container's left border width (clientLeft). */
+  containerClientLeft: number;
+  containerScrollLeft: number;
+  /** Rendered width over layout width, below 1 while a transform shrinks it. */
+  scale: number;
+}
+
+/**
+ * Element's left edge in the scroll container's content, in layout pixels:
+ * the rect distance undone from any transform scale, less the border, plus
+ * what is already scrolled.
+ */
+export function contentLeft({
+  elementRectLeft,
+  containerRectLeft,
+  containerClientLeft,
+  containerScrollLeft,
+  scale,
+}: ContentLeftInput): number {
+  return (
+    (elementRectLeft - containerRectLeft) / scale -
+    containerClientLeft +
+    containerScrollLeft
+  );
+}
