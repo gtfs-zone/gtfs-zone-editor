@@ -3,7 +3,9 @@
  * reference that differs only in formatting gives only formatting-flagged
  * changes, none hidden; an added, removed and changed row each show with
  * the right kind and columns; with duplicate keys an entry shows the live
- * row it was matched with, not the first row with that key.
+ * row it was matched with, not the first row with that key. A column with
+ * values on one side only is reported once per table and flags only the rows
+ * with a value there; a column empty in every row counts as absent.
  * The feed database runs on fake-indexeddb, a fresh one per test. Node has no
  * OPFS, so base files are bytes in memory, written and read by the real
  * base file format.
@@ -82,6 +84,23 @@ const CSVS: Csvs = {
     'shape_id,shape_pt_lat,shape_pt_lon,shape_pt_sequence\nSH1,47.0,8.0,1\nSH1,47.1,8.1,2\n',
 };
 
+/** A table's summary with no differences. */
+const NONE = {
+  added: 0,
+  removed: 0,
+  changed: 0,
+  formatting: 0,
+  addedColumns: [],
+  removedColumns: [],
+};
+
+/** Stops with a `platform_code` column: a value on S1, `""` on S2. */
+const PLATFORMS: Csvs = {
+  ...CSVS,
+  stops:
+    'stop_id,stop_name,stop_lat,stop_lon,platform_code\nS1,One,47.0,8.0,A\nS2,Two,47.1,8.1,\n',
+};
+
 /** A worker API over an imported, committed feed. */
 async function imported(csvs: Csvs = CSVS) {
   let store: FeedStore = (await importZip(zipCsvs(csvs))).store;
@@ -134,9 +153,9 @@ describe('feed diff', () => {
     const diff = FeedDiff.compute(ref, live);
 
     expect(diff.summary()).toEqual({
-      frequencies: { added: 0, removed: 0, changed: 1, formatting: 1 },
-      routes: { added: 0, removed: 0, changed: 1, formatting: 1 },
-      stops: { added: 0, removed: 0, changed: 1, formatting: 1 },
+      frequencies: { ...NONE, changed: 1, formatting: 1 },
+      routes: { ...NONE, changed: 1, formatting: 1 },
+      stops: { ...NONE, changed: 1, formatting: 1 },
     });
     expect(diff.list('stops', 0, 10)).toEqual([
       { key: 'S1', kind: 'changed', changed: ['stop_lat'], formatting: true },
@@ -192,7 +211,7 @@ describe('feed diff', () => {
     await api.openReference();
 
     expect(api.diffSummary()).toEqual({
-      stops: { added: 1, removed: 1, changed: 1, formatting: 0 },
+      stops: { ...NONE, added: 1, removed: 1, changed: 1 },
     });
     const list = api.diffList('stops', 0, 10);
     expect(list).toHaveLength(3);
@@ -274,5 +293,71 @@ describe('feed diff', () => {
       reference: null,
       live: { stop_name: 'Drei' },
     });
+  });
+
+  it('reports a column added in live once, flagging only rows with a value', async () => {
+    const ref = (await importZip(zipCsvs(CSVS))).store;
+    const live = (await importZip(zipCsvs(PLATFORMS))).store;
+    const diff = FeedDiff.compute(ref, live);
+
+    expect(diff.summary()).toEqual({
+      stops: { ...NONE, changed: 1, addedColumns: ['platform_code'] },
+    });
+    expect(diff.list('stops', 0, 10)).toEqual([
+      {
+        key: 'S1',
+        kind: 'changed',
+        changed: ['platform_code'],
+        formatting: false,
+      },
+    ]);
+  });
+
+  it('reports a column present only in the reference as removed', async () => {
+    const ref = (await importZip(zipCsvs(PLATFORMS))).store;
+    const live = (await importZip(zipCsvs(CSVS))).store;
+    const diff = FeedDiff.compute(ref, live);
+
+    expect(diff.summary()).toEqual({
+      stops: { ...NONE, changed: 1, removedColumns: ['platform_code'] },
+    });
+    expect(diff.list('stops', 0, 10)).toEqual([
+      {
+        key: 'S1',
+        kind: 'changed',
+        changed: ['platform_code'],
+        formatting: false,
+      },
+    ]);
+  });
+
+  it('ignores a column written empty in every row on one side', async () => {
+    const ref = (await importZip(zipCsvs(CSVS))).store;
+    const live = (
+      await importZip(
+        zipCsvs({
+          ...CSVS,
+          stops:
+            'stop_id,stop_name,stop_lat,stop_lon,platform_code\nS1,One,47.0,8.0,\nS2,Two,47.1,8.1,\n',
+        })
+      )
+    ).store;
+    expect(FeedDiff.compute(ref, live).summary()).toEqual({});
+    expect(FeedDiff.compute(live, ref).summary()).toEqual({});
+  });
+
+  it('is empty after an insert that adds a column, then its undo', async () => {
+    const api = await imported();
+    const s3 = {
+      stop_id: 'S3',
+      stop_name: 'Three',
+      stop_lat: '47.2',
+      stop_lon: '8.2',
+      platform_code: 'A',
+    };
+    await api.edit(batch([insertOp('stops', s3)])!);
+    await api.undo();
+    await api.openReference();
+    expect(api.diffSummary()).toEqual({});
   });
 });

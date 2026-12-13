@@ -1,7 +1,7 @@
 /**
  * Diff cells: formatting-only differences are flagged, none hidden. A cell
- * that differs only in formatting (number, time, colour, absent column vs
- * `""`) is "formatting", never "equal"; ids and text never normalize.
+ * that differs only in formatting (number, time, colour) is "formatting",
+ * never "equal"; ids and text never normalize. An absent column equals `""`.
  * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
  */
 
@@ -23,14 +23,9 @@ const noRenames = (): RenameMaps => ({
   trip_id: new Map(),
 });
 
-/** Compare one cell of `table.col`, the column present on both sides. */
+/** Compare one cell of `table.col`. */
 function cell(table: string, col: string, a: string, b: string) {
-  const present = new Set([col]);
-  return new CellComparer(table, [col], noRenames(), present, present).cell(
-    0,
-    a,
-    b
-  );
+  return new CellComparer(table, [col], noRenames()).cell(0, a, b);
 }
 
 describe('CellComparer', () => {
@@ -45,33 +40,15 @@ describe('CellComparer', () => {
     expect(cell('routes', 'route_type', '03', '3')).toBe('formatting');
   });
 
-  it('treats an absent column vs "" as formatting', () => {
-    const cols = ['wheelchair_boarding'];
+  it('treats an absent column vs "" as equal', () => {
     const comparer = new CellComparer(
       'stops',
-      cols,
-      noRenames(),
-      new Set(),
-      presentColumns([
-        { wheelchair_boarding: '' },
-        { wheelchair_boarding: '1' },
-      ])
-    );
-    expect(comparer.cell(0, undefined, '')).toBe('formatting');
-    expect(comparer.cell(0, '', '')).toBe('formatting');
-    expect(comparer.cell(0, undefined, '1')).toBe('changed');
-  });
-
-  it('treats a column absent on both sides as equal', () => {
-    const comparer = new CellComparer(
-      'stops',
-      ['zone_id'],
-      noRenames(),
-      new Set(),
-      new Set()
+      ['wheelchair_boarding'],
+      noRenames()
     );
     expect(comparer.cell(0, undefined, '')).toBe('equal');
-    expect(comparer.cell(0, '', '')).toBe('equal');
+    expect(comparer.cell(0, '', undefined)).toBe('equal');
+    expect(comparer.cell(0, undefined, '1')).toBe('changed');
   });
 
   it('treats enum 0 vs "" as a change', () => {
@@ -90,14 +67,7 @@ describe('CellComparer', () => {
   it('applies renames to id columns', () => {
     const maps = noRenames();
     maps.stop_id.set('A', 'B');
-    const present = new Set(['parent_station']);
-    const comparer = new CellComparer(
-      'stops',
-      ['parent_station'],
-      maps,
-      present,
-      present
-    );
+    const comparer = new CellComparer('stops', ['parent_station'], maps);
     expect(comparer.cell(0, 'A', 'B')).toBe('renamed');
     expect(comparer.mapped(0, 'A')).toBe('B');
   });

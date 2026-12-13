@@ -4,8 +4,8 @@
  *
  * Numbers compare as numbers (`1.50` = `1.5`, `01` = `1`), times as seconds
  * (`8:00:00` = `08:00:00`), colors case-insensitively. Ids and text never
- * normalize: `007` and `7` are different stop_ids. A column that is absent
- * on one side and `""` on the other is formatting only.
+ * normalize: `007` and `7` are different stop_ids. A missing value reads as
+ * `""`, so a row's `""` against a column absent on the other side is equal.
  */
 
 import {
@@ -148,26 +148,17 @@ export type CellKind = 'equal' | 'renamed' | 'formatting' | 'changed';
 export class CellComparer {
   private renames: (Map<string, string> | null)[];
   private same: (SameValue | null)[];
-  /** Column is present on exactly one side. */
-  private oneSided: boolean[];
 
-  /**
-   * `presentA` and `presentB` are the table's present columns on the
-   * reference and live side (`presentColumns`).
-   */
   constructor(
     readonly table: string,
     readonly cols: string[],
-    maps: RenameMaps,
-    presentA: ReadonlySet<string>,
-    presentB: ReadonlySet<string>
+    maps: RenameMaps
   ) {
     this.renames = cols.map((c) => {
       const kind = entityOf(table, c);
       return kind && maps[kind].size > 0 ? maps[kind] : null;
     });
     this.same = cols.map((c) => sameValueFor(table, c));
-    this.oneSided = cols.map((c) => presentA.has(c) !== presentB.has(c));
   }
 
   /** The value a reference cell takes once renames are applied. */
@@ -180,8 +171,7 @@ export class CellComparer {
     const x = a ?? '';
     const y = b ?? '';
     if (x === y) {
-      // Empty here and absent from the other side's table.
-      return x === '' && this.oneSided[i] ? 'formatting' : 'equal';
+      return 'equal';
     }
     if (this.renames[i]?.get(x) === y) {
       return 'renamed';

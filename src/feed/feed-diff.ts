@@ -12,6 +12,10 @@
  * every fold. Multiset-matched entries keep their live row, since their key
  * may name several rows. Unchanged rows are not stored. stop_times and shapes are
  * diffed per trip / per shape, not here.
+ *
+ * A column with values on one side only is reported once per table (added
+ * or removed column). A missing value reads as `""`, so only the rows with
+ * a value there differ. A column empty in every row counts as absent.
  */
 
 import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
@@ -37,6 +41,10 @@ export interface DiffCounts {
   changed: number;
   /** How many of `changed` are formatting only. */
   formatting: number;
+  /** Columns with values in live only. */
+  addedColumns: string[];
+  /** Columns with values in the reference only. */
+  removedColumns: string[];
 }
 
 export interface DiffEntity extends DiffEntry {
@@ -117,6 +125,8 @@ function uniqueKeys(table: string, rows: IdRow[]): boolean {
 
 class TableDiff {
   readonly entries = new Map<string, Located>();
+  readonly addedColumns: string[] = [];
+  readonly removedColumns: string[] = [];
   private cmp: CellComparer;
   /** Keep live rows in entries (set for multiset matching). */
   keepRows = false;
@@ -127,13 +137,19 @@ class TableDiff {
     refRows: IdRow[],
     liveRows: IdRow[]
   ) {
-    this.cmp = new CellComparer(
-      table,
-      cols,
-      noRenames(),
-      presentColumns(refRows.map((r) => r.row)),
-      presentColumns(liveRows.map((r) => r.row))
-    );
+    this.cmp = new CellComparer(table, cols, noRenames());
+    // A table on one side only is all added or removed rows: no column list.
+    if (refRows.length > 0 && liveRows.length > 0) {
+      const presentA = presentColumns(refRows.map((r) => r.row));
+      const presentB = presentColumns(liveRows.map((r) => r.row));
+      for (const col of cols) {
+        if (presentB.has(col) && !presentA.has(col)) {
+          this.addedColumns.push(col);
+        } else if (presentA.has(col) && !presentB.has(col)) {
+          this.removedColumns.push(col);
+        }
+      }
+    }
   }
 
   /** `key`, or `key#n` when an entry already holds it. */
@@ -264,8 +280,8 @@ function diffMultiset(d: TableDiff, refRows: IdRow[], liveRows: IdRow[]): void {
   const raw = (row: Row): string =>
     JSON.stringify(d.cols.map((c) => row[c] ?? ''));
   const pool = groupBy(liveRows, raw);
-  // Equal rows still go through `pair`: a one-sided column is formatting.
-  const left = matchOn(refRows, pool, raw, (a, b) => d.pair(a, b));
+  // Raw-equal rows are unchanged.
+  const left = matchOn(refRows, pool, raw, () => {});
   const canon = d.canonical(d.cols);
   const canonPool = groupBy(rest(pool), canon);
   matchOn(left, canonPool, canon, (a, b) => d.pair(a, b)).forEach((a) =>
@@ -287,9 +303,16 @@ function readRows(s: ReferenceStore, table: string): IdRow[] {
   return s.hasTable(table) ? s.rows(table) : [];
 }
 
+interface TableResult {
+  /** Differing rows, in a stable order. */
+  entries: Map<string, Located>;
+  addedColumns: string[];
+  removedColumns: string[];
+}
+
 export class FeedDiff {
-  /** Table name to its differing rows, in a stable order. */
-  private tables = new Map<string, Map<string, Located>>();
+  /** Table name to its result, for tables with any difference. */
+  private tables = new Map<string, TableResult>();
 
   constructor(private readonly ref: ReferenceStore) {}
 
@@ -300,27 +323,44 @@ export class FeedDiff {
     const names = new Set([...ref.tableNames(), ...live.tableNames()]);
     const tables = [...names].filter((t) => !(t in GROUPED)).sort();
     for (const table of tables) {
-      const entries = diffTable(ref, live, table);
-      if (entries.size > 0) {
-        diff.tables.set(table, entries);
+      const result = diffTable(ref, live, table);
+      if (
+        result.entries.size > 0 ||
+        result.addedColumns.length > 0 ||
+        result.removedColumns.length > 0
+      ) {
+        diff.tables.set(table, result);
       }
     }
     const s = diff.summary();
-    const total = Object.values(s).reduce(
+    const counts = Object.values(s);
+    const total = counts.reduce(
       (n, c) => n + c.added + c.removed + c.changed,
       0
     );
+    const columns = counts.reduce(
+      (n, c) => n + c.addedColumns.length + c.removedColumns.length,
+      0
+    );
     console.log(
-      `[FeedDiff] diffed ${tables.length} table(s) in ${Math.round(performance.now() - t0)}ms: ${total} differing row(s)`
+      `[FeedDiff] diffed ${tables.length} table(s) in ${Math.round(performance.now() - t0)}ms: ${total} differing row(s), ${columns} added or removed column(s)`
     );
     return diff;
   }
 
-  /** Counts per table, for tables with any differing row. */
+  /** Counts per table, for tables with any differing row or column. */
   summary(): Record<string, DiffCounts> {
     const out: Record<string, DiffCounts> = {};
-    for (const [table, entries] of this.tables) {
-      const c: DiffCounts = { added: 0, removed: 0, changed: 0, formatting: 0 };
+    for (const [table, { entries, addedColumns, removedColumns }] of this
+      .tables) {
+      const c: DiffCounts = {
+        added: 0,
+        removed: 0,
+        changed: 0,
+        formatting: 0,
+        addedColumns,
+        removedColumns,
+      };
       for (const { entry } of entries.values()) {
         c[entry.kind]++;
         if (entry.formatting) {
@@ -338,7 +378,7 @@ export class FeedDiff {
     offset: number,
     limit: number
   ): (DiffEntry & { key: string })[] {
-    const entries = [...(this.tables.get(table) ?? [])];
+    const entries = [...(this.tables.get(table)?.entries ?? [])];
     return entries
       .slice(offset, offset + limit)
       .map(([key, { entry }]) => ({ key, ...entry }));
@@ -349,7 +389,7 @@ export class FeedDiff {
    * one for multiset-matched tables, else read from `live` now by key.
    */
   entity(live: ReferenceStore, table: string, key: string): DiffEntity | null {
-    const at = this.tables.get(table)?.get(key);
+    const at = this.tables.get(table)?.entries.get(key);
     if (!at) {
       return null;
     }
@@ -368,7 +408,7 @@ function diffTable(
   ref: ReferenceStore,
   live: ReferenceStore,
   table: string
-): Map<string, Located> {
+): TableResult {
   const refRows = readRows(ref, table);
   const liveRows = readRows(live, table);
   const colsA = ref.hasTable(table) ? ref.columns(table) : [];
@@ -393,5 +433,6 @@ function diffTable(
     }
     diffMultiset(d, refRows, liveRows);
   }
-  return d.entries;
+  const { entries, addedColumns, removedColumns } = d;
+  return { entries, addedColumns, removedColumns };
 }
