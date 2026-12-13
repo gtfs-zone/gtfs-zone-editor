@@ -195,6 +195,7 @@ describe('missing_recommended_field', () => {
             route_id: 'R1',
             service_id: 'SV1',
             direction_id: '1',
+            trip_id: 'T1',
           },
         }),
       ],
@@ -202,7 +203,12 @@ describe('missing_recommended_field', () => {
         'T2',
         pageStateHref({
           type: 'home',
-          modal: { type: 'timetable', route_id: 'R1', service_id: 'SV1' },
+          modal: {
+            type: 'timetable',
+            route_id: 'R1',
+            service_id: 'SV1',
+            trip_id: 'T2',
+          },
         }),
       ],
     ]);
@@ -363,11 +369,17 @@ describe('missing_suggested_field', () => {
           route_id: 'R1',
           service_id: 'SV1',
           direction_id: '1',
+          trip_id: 'T1',
         },
       }),
       pageStateHref({
         type: 'home',
-        modal: { type: 'timetable', route_id: 'R1', service_id: 'SV1' },
+        modal: {
+          type: 'timetable',
+          route_id: 'R1',
+          service_id: 'SV1',
+          trip_id: 'T2',
+        },
       }),
     ]);
   });
