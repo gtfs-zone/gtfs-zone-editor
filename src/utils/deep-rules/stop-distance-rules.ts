@@ -10,7 +10,7 @@
  * unit vectors stands in for its S2 point index.
  */
 
-import { t } from '../../i18n/messages';
+import { withText } from '../issue-text';
 import {
   type DeepFeed,
   type DeepRun,
@@ -84,7 +84,6 @@ function report(
   distanceM: number,
   out: Report
 ): void {
-  const distance = distanceM.toFixed(2);
   if (a.type === '1' && b.type === '1') {
     out({
       code: 'stations_too_close',
@@ -92,10 +91,14 @@ function report(
       id: b.id,
       field: 'stop_id',
       value: b.id,
-      message: t('deepRule.stationsTooClose', {
-        stop: b.id,
-        other: a.id,
-        distance,
+      ...withText({
+        key: 'deepRule.stationsTooClose',
+        params: {
+          stop: b.id,
+          other: a.id,
+          distance_m: distanceM,
+          limit_m: STOP_DISTANCE_THRESHOLD_M,
+        },
       }),
     });
   } else if (a.type === '0' && b.type === '0') {
@@ -105,10 +108,14 @@ function report(
       id: b.id,
       field: 'stop_id',
       value: b.id,
-      message: t('deepRule.stopsTooClose', {
-        stop: b.id,
-        other: a.id,
-        distance,
+      ...withText({
+        key: 'deepRule.stopsTooClose',
+        params: {
+          stop: b.id,
+          other: a.id,
+          distance_m: distanceM,
+          limit_m: STOP_DISTANCE_THRESHOLD_M,
+        },
       }),
     });
   } else {
@@ -122,10 +129,13 @@ function report(
         id: stop.id,
         field: 'parent_station',
         value: parent,
-        message: t('deepRule.stopTooCloseToStation', {
-          stop: stop.id,
-          station: station.id,
-          distance,
+        ...withText({
+          key: 'deepRule.stopTooCloseToStation',
+          params: {
+            stop: stop.id,
+            station: station.id,
+            distance_m: distanceM,
+          },
         }),
       });
     }

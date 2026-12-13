@@ -4,11 +4,11 @@ import type { validation as en } from '../en/validation';
 /** Validation messages, in German. */
 export const validation: Translation<typeof en> = {
   'deepRule.stopsTooClose':
-    "Haltestelle '{stop}' ist {distance} m von Haltestelle '{other}' entfernt, weniger als 2 m",
+    "Haltestelle '{stop}' ist {distance} von Haltestelle '{other}' entfernt, weniger als {limit}",
   'deepRule.stationsTooClose':
-    "Station '{stop}' ist {distance} m von Station '{other}' entfernt, weniger als 2 m",
+    "Station '{stop}' ist {distance} von Station '{other}' entfernt, weniger als {limit}",
   'deepRule.stopTooCloseToStation':
-    "Haltestelle '{stop}' ist {distance} m von Station '{station}' entfernt, die nicht ihre `parent_station` ist",
+    "Haltestelle '{stop}' ist {distance} von Station '{station}' entfernt, die nicht ihre `parent_station` ist",
   'deepRule.duplicateTrips':
     "Fahrt '{trip}' hat dieselbe `service_id`, dieselben Haltestellen und Zeiten wie Fahrt '{other}'",
   'deepRule.blockOverlap':
