@@ -48,12 +48,36 @@ export const MODAL_TYPES = [
 
 export type ModalType = (typeof MODAL_TYPES)[number];
 
-/** Which route, service and direction the timetable modal is showing. */
+/**
+ * Which route, service and direction the timetable modal is showing, and the
+ * trip it focuses, if any.
+ */
 export interface TimetableModalState {
   type: 'timetable';
   route_id: string;
   service_id: string;
   direction_id?: string;
+  trip_id?: string;
+}
+
+/**
+ * The timetable modal state for a route, service, direction and trip. An
+ * empty or missing direction or trip is left out, so a call without a trip
+ * (the selector bar retargeting the modal) drops any focused trip.
+ */
+export function timetableModalState(
+  route_id: string,
+  service_id: string,
+  direction_id?: string,
+  trip_id?: string
+): TimetableModalState {
+  return {
+    type: 'timetable',
+    route_id,
+    service_id,
+    ...(direction_id && { direction_id }),
+    ...(trip_id && { trip_id }),
+  };
 }
 
 /** Every content modal but the timetable: a single optional pane selector. */
@@ -96,6 +120,7 @@ export function isModalState(value: unknown): value is ModalState {
     route_id?: unknown;
     service_id?: unknown;
     direction_id?: unknown;
+    trip_id?: unknown;
   };
   if (!MODAL_TYPES.includes(modal.type as ModalType)) {
     return false;
@@ -114,8 +139,11 @@ export function isModalState(value: unknown): value is ModalState {
     ) {
       return false;
     }
+    if (modal.trip_id !== undefined && typeof modal.trip_id !== 'string') {
+      return false;
+    }
     return Object.keys(modal).every((k) =>
-      ['type', 'route_id', 'service_id', 'direction_id'].includes(k)
+      ['type', 'route_id', 'service_id', 'direction_id', 'trip_id'].includes(k)
     );
   }
 

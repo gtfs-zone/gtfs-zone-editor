@@ -27,6 +27,8 @@ import {
   TimetableData,
 } from './timetable-data-processor';
 import { TimetableRenderer } from './timetable-renderer';
+import { contentLeft, tripColumnScrollLeft } from '../utils/timetable-trip';
+import { CONFIG } from '../config';
 import {
   TimetableDatabase,
   StopTimeEditPlan,
@@ -253,6 +255,10 @@ export class ScheduleController {
     stopSequence: string;
     field: string;
   } | null = null;
+
+  // Trip column to scroll into view on the next applyTimetableSelection.
+  // One-shot: cleared there whether or not the column is rendered.
+  public pendingTripFocus: string | null = null;
 
   // Map wiring for the stop column, injected by index.ts
   private refHover: ((ref: StopTimeRef | null) => void) | null = null;
@@ -1497,14 +1503,19 @@ export class ScheduleController {
    * Call on every timetable render, not just the ones that restore an editor:
    * without a cell carrying tabindex="0" the grid cannot be tabbed into at all.
    * Falls back to the first time cell so a freshly opened timetable still has an
-   * entry point.
+   * entry point. Then scrolls to `pendingTripFocus`, if set.
    */
   public applyTimetableSelection(): void {
     const view = document.getElementById('schedule-view');
     if (!view) {
+      this.pendingTripFocus = null;
       return;
     }
+    this.applySelection(view);
+    this.applyPendingTripFocus(view);
+  }
 
+  private applySelection(view: HTMLElement): void {
     const wasFocused = this.selectionHadFocus;
     this.selectionHadFocus = false;
 
@@ -1538,6 +1549,117 @@ export class ScheduleController {
     }
 
     this.selectTimeCell(target, wasFocused);
+  }
+
+  /** The route, service and direction on screen, or null when none is. */
+  public shownTimetable(): TimetableTarget | null {
+    if (!this.currentRouteId || !this.currentServiceId) {
+      return null;
+    }
+    return {
+      route_id: this.currentRouteId,
+      service_id: this.currentServiceId,
+      ...(this.currentDirectionId !== undefined && {
+        direction_id: this.currentDirectionId,
+      }),
+    };
+  }
+
+  /** Scroll to and highlight a trip in the timetable on screen. */
+  public focusTrip(tripId: string): void {
+    const view = document.getElementById('schedule-view');
+    if (!view) {
+      console.warn(`[ScheduleController] no timetable to focus trip ${tripId}`);
+      return;
+    }
+    this.pendingTripFocus = tripId;
+    this.applyPendingTripFocus(view);
+  }
+
+  /** Scroll the timetable to `pendingTripFocus` and clear it. */
+  private applyPendingTripFocus(view: HTMLElement): void {
+    const tripId = this.pendingTripFocus;
+    this.pendingTripFocus = null;
+    if (tripId === null) {
+      return;
+    }
+
+    const column = view.querySelector<HTMLElement>(
+      `[data-trip-col="${CSS.escape(tripId)}"]`
+    );
+    const container = view.querySelector<HTMLElement>('.overflow-x-auto');
+    const frozen = view.querySelector<HTMLElement>('th.stop-header');
+    if (!column || !container) {
+      console.warn(
+        `[ScheduleController] trip ${tripId} has no column in this timetable`
+      );
+      notify.warning(t('tt.tripNotInTimetable', { trip: tripId }));
+      return;
+    }
+
+    // Rects are read for position only: the modal may still be scaled by its
+    // opening transition, so widths come from offsetWidth.
+    const containerRect = container.getBoundingClientRect();
+    const scale =
+      container.offsetWidth > 0
+        ? containerRect.width / container.offsetWidth
+        : 1;
+    const columnLeft = contentLeft({
+      elementRectLeft: column.getBoundingClientRect().left,
+      containerRectLeft: containerRect.left,
+      containerClientLeft: container.clientLeft,
+      containerScrollLeft: container.scrollLeft,
+      scale,
+    });
+    const scrollLeft = tripColumnScrollLeft({
+      columnLeft,
+      columnWidth: column.offsetWidth,
+      frozenWidth: frozen?.offsetWidth ?? 0,
+      viewportWidth: container.clientWidth,
+      maxScrollLeft: container.scrollWidth - container.clientWidth,
+    });
+    container.scrollLeft = scrollLeft;
+    this.timetableScrollLeft = container.scrollLeft;
+    console.log(
+      `[ScheduleController] focused trip ${tripId} at scrollLeft ${this.timetableScrollLeft}`
+    );
+    this.highlightTripColumn(container, columnLeft, column.offsetWidth);
+  }
+
+  /**
+   * Lay a highlight over a trip column in the grid wrapper, hold it for
+   * `TRIP_HIGHLIGHT_MS`, fade it out, then remove it. With reduced motion it
+   * is a static outline, removed after the same hold without a fade.
+   */
+  private highlightTripColumn(
+    container: HTMLElement,
+    left: number,
+    width: number
+  ): void {
+    container.querySelector('[data-trip-highlight]')?.remove();
+
+    const reduced = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
+    const overlay = document.createElement('div');
+    overlay.dataset.tripHighlight = '';
+    overlay.className = reduced
+      ? 'pointer-events-none absolute top-0 z-[2] outline-2 -outline-offset-2 outline-primary'
+      : 'pointer-events-none absolute top-0 z-[2] bg-primary/20 transition-opacity ease-out';
+    overlay.style.left = `${left}px`;
+    overlay.style.width = `${width}px`;
+    overlay.style.height = `${container.querySelector('table')?.offsetHeight ?? container.scrollHeight}px`;
+    overlay.style.transitionDuration = `${CONFIG.TRIP_HIGHLIGHT_FADE_MS}ms`;
+    container.appendChild(overlay);
+
+    window.setTimeout(() => {
+      if (reduced) {
+        overlay.remove();
+        return;
+      }
+      overlay.classList.add('opacity-0');
+      window.setTimeout(() => overlay.remove(), CONFIG.TRIP_HIGHLIGHT_FADE_MS);
+    }, CONFIG.TRIP_HIGHLIGHT_MS);
   }
 
   /**

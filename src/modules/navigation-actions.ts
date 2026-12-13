@@ -6,7 +6,11 @@
  * Replaces scattered navigation logic across multiple modules.
  */
 
-import { ModalState, PageState } from '../types/page-state';
+import {
+  ModalState,
+  PageState,
+  timetableModalState,
+} from '../types/page-state';
 import { getPageStateManager } from './page-state-manager';
 import {
   ModalTransient,
@@ -51,23 +55,23 @@ export async function navigateToRoute(route_id: string): Promise<void> {
  * The timetable is a modal rather than a page, so this leaves the page
  * underneath alone: closing the modal returns to whatever the user came from.
  * Called again while the modal is open, it just re-points it, because the
- * router leaves a modal of the same type alone.
+ * router leaves a modal of the same type alone. A call without a trip, as
+ * the selector bar makes, drops the focused trip from the hash.
  *
  * @param route_id - The route ID
  * @param service_id - The service ID for the timetable
  * @param direction_id - Optional direction ID; the busiest one when omitted
+ * @param trip_id - Optional trip to focus, written as `modal_trip`
  */
 export async function openTimetable(
   route_id: string,
   service_id: string,
-  direction_id?: string
+  direction_id?: string,
+  trip_id?: string
 ): Promise<void> {
-  await openModal({
-    type: 'timetable',
-    route_id,
-    service_id,
-    ...(direction_id && { direction_id }),
-  });
+  await openModal(
+    timetableModalState(route_id, service_id, direction_id, trip_id)
+  );
 }
 
 /**

@@ -31,7 +31,7 @@ import {
   type IssueInstance,
   type IssueInstanceMember,
 } from 'gtfs-zone-web-common/ui/instance-list';
-import type { PageState } from '../types/page-state';
+import { timetableModalState, type PageState } from '../types/page-state';
 import { pageStateHref } from './page-state-manager';
 import type { EditableTableDeps } from './editable-table';
 import {
@@ -1633,8 +1633,9 @@ function describeEntity(
  * Where a trips.txt row's link goes.
  *
  * A trip has no page of its own: it is shown inside the timetable for its
- * route and service, which takes three fields off the row rather than the one
- * id `ENTITY_PAGES` carries. A trip missing either id has no timetable to open.
+ * route and service, which takes fields off the row rather than the one id
+ * `ENTITY_PAGES` carries. The link focuses the trip's own column. A trip
+ * missing either id has no timetable to open.
  */
 function timetableHref(row: Record<string, unknown>): string | undefined {
   const route_id = String(row.route_id ?? '');
@@ -1642,16 +1643,15 @@ function timetableHref(row: Record<string, unknown>): string | undefined {
   if (route_id === '' || service_id === '') {
     return undefined;
   }
-  const direction_id = String(row.direction_id ?? '');
-  // The timetable is a modal; the link opens it over home.
+  // The timetable is a modal; the link opens it over home, on the trip.
   return pageStateHref({
     type: 'home',
-    modal: {
-      type: 'timetable',
+    modal: timetableModalState(
       route_id,
       service_id,
-      ...(direction_id !== '' && { direction_id }),
-    },
+      String(row.direction_id ?? ''),
+      String(row.trip_id ?? '')
+    ),
   });
 }
 
