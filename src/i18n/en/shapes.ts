@@ -1,6 +1,6 @@
 /** Shapes manager, in English. */
 export const shapes = {
-  'shapes.within': 'Within {distance} ({metres} m) of the original line.',
+  'shapes.within': 'Within {distance} of the original line.',
   'shapes.noShapesTxt': 'No `shapes.txt` in this feed, or it has no rows.',
   'shapes.noUsablePoints': 'No usable shape points found in this feed.',
   'shapes.importFromFeed': 'Import a shape from this feed',

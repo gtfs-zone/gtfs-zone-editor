@@ -56,11 +56,10 @@ import {
   type LazyList,
 } from 'gtfs-zone-web-common/ui/lazy-list';
 
-/** "Within 16 ft (5 m) of the original line." for a slider stop. */
+/** "Within 1 m of the original line." for a slider stop. */
 function toleranceSentence(toleranceMetres: number): string {
   return t('shapes.within', {
     distance: formatDistance(toleranceMetres, getUnits()),
-    metres: toleranceMetres,
   });
 }
 
