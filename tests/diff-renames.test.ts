@@ -186,3 +186,181 @@ describe('findRenames: shapes', () => {
     expect(findRenames(ref, live).shape_id.size).toBe(0);
   });
 });
+
+const CALENDAR =
+  'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date';
+const TRIPS = 'route_id,service_id,trip_id,direction_id,trip_headsign,shape_id';
+const STOP_TIMES = 'trip_id,arrival_time,departure_time,stop_id,stop_sequence';
+
+/** Calendars as CSV rows (without headers). */
+async function calendars(rows: string) {
+  return storeOf({ calendar: `${CALENDAR}\n${rows}` });
+}
+
+/** A whole feed: agency A, the given rows for every other table. */
+async function full(t: {
+  routes: string;
+  stops: string;
+  calendar: string;
+  trips: string;
+  stopTimes: string;
+}) {
+  return storeOf({
+    agency: `${AGENCY}\nA,Bus Co,https://a.example,Europe/Zurich\n`,
+    routes: `${ROUTES}\n${t.routes}`,
+    stops: `${STOPS}\n${t.stops}`,
+    calendar: `${CALENDAR}\n${t.calendar}`,
+    trips: `${TRIPS}\n${t.trips}`,
+    stop_times: `${STOP_TIMES}\n${t.stopTimes}`,
+  });
+}
+
+const WEEKDAYS_2026 = '1,1,1,1,1,0,0,20260105,20261231';
+const WEEKENDS_2026 = '0,0,0,0,0,1,1,20260105,20261231';
+const STOP_ROWS = 'S1,Main St,0,47.0,8.0\nS2,Station,0,47.01,8.0\n';
+const BASE = {
+  routes: 'R1,A,1,Main,3\n',
+  stops: STOP_ROWS,
+  calendar: `WK,${WEEKDAYS_2026}\nWE,${WEEKENDS_2026}\n`,
+  trips: 'R1,WK,T1,0,North,\nR1,WE,T2,0,North,\n',
+  stopTimes:
+    'T1,08:00:00,08:00:00,S1,1\nT1,08:10:00,08:10:00,S2,2\n' +
+    'T2,09:00:00,09:00:00,S1,1\nT2,09:10:00,09:10:00,S2,2\n',
+};
+
+describe('findRenames: services', () => {
+  it('pairs a re-keyed service with identical days', async () => {
+    const ref = await calendars(`WK,${WEEKDAYS_2026}\nWE,${WEEKENDS_2026}\n`);
+    const live = await calendars(`X,${WEEKDAYS_2026}\nWE,${WEEKENDS_2026}\n`);
+    expect([...findRenames(ref, live).service_id]).toEqual([['WK', 'X']]);
+  });
+
+  it('compares days only inside the shared window', async () => {
+    // The live feed starts later: the days before it do not count.
+    const ref = await calendars(`WK,${WEEKDAYS_2026}\n`);
+    const live = await calendars('X,1,1,1,1,1,0,0,20260601,20261231\n');
+    expect([...findRenames(ref, live).service_id]).toEqual([['WK', 'X']]);
+  });
+
+  it('leaves a service with different days unmatched', async () => {
+    const ref = await calendars(`WK,${WEEKDAYS_2026}\n`);
+    const live = await calendars('X,1,1,1,1,0,0,0,20260105,20261231\n');
+    expect(findRenames(ref, live).service_id.size).toBe(0);
+  });
+
+  it('pairs no services when the windows do not overlap', async () => {
+    const ref = await calendars('WK,1,1,1,1,1,0,0,20250105,20251231\n');
+    const live = await calendars(`X,${WEEKDAYS_2026}\n`);
+    expect(findRenames(ref, live).service_id.size).toBe(0);
+  });
+});
+
+describe('findRenames: trips', () => {
+  it('pairs a re-keyed trip with the same content', async () => {
+    const ref = await full(BASE);
+    const live = await full({
+      ...BASE,
+      trips: 'R1,WK,X1,0,North,\nR1,WE,T2,0,North,\n',
+      stopTimes: BASE.stopTimes.replace(/^T1,/gm, 'X1,'),
+    });
+    expect([...findRenames(ref, live).trip_id]).toEqual([['T1', 'X1']]);
+  });
+
+  it('leaves a re-keyed trip with a changed time unmatched', async () => {
+    const ref = await full(BASE);
+    const live = await full({
+      ...BASE,
+      trips: 'R1,WK,X1,0,North,\nR1,WE,T2,0,North,\n',
+      stopTimes: BASE.stopTimes
+        .replace(/^T1,/gm, 'X1,')
+        .replace('08:10:00,08:10:00', '08:11:00,08:11:00'),
+    });
+    expect(findRenames(ref, live).trip_id.size).toBe(0);
+  });
+
+  it('reads an edited trip from its rows like an unedited one', async () => {
+    const ref = await full(BASE);
+    const live = await full({
+      ...BASE,
+      trips: 'R1,WK,X1,0,North,\nR1,WE,T2,0,North,\n',
+      stopTimes: BASE.stopTimes.replace(/^T1,/gm, 'X1,'),
+    });
+    live.setTripStopTimes('X1', live.stopTimesForTrip('X1'));
+    expect(live.editedTripIds()).toEqual(['X1']);
+    expect([...findRenames(ref, live).trip_id]).toEqual([['T1', 'X1']]);
+  });
+
+  it('pairs chained renames: route, stop, service and trip all re-keyed', async () => {
+    const ref = await full(BASE);
+    const live = await full({
+      routes: 'Q1,A,1,Main,3\n',
+      stops: 'P1,Main St,0,47.0,8.0\nS2,Station,0,47.01,8.0\n',
+      calendar: `XK,${WEEKDAYS_2026}\nWE,${WEEKENDS_2026}\n`,
+      trips: 'Q1,XK,X1,0,North,\nQ1,WE,T2,0,North,\n',
+      stopTimes:
+        'X1,08:00:00,08:00:00,P1,1\nX1,08:10:00,08:10:00,S2,2\n' +
+        'T2,09:00:00,09:00:00,P1,1\nT2,09:10:00,09:10:00,S2,2\n',
+    });
+    const maps = findRenames(ref, live);
+    expect([...maps.route_id]).toEqual([['R1', 'Q1']]);
+    expect([...maps.stop_id]).toEqual([['S1', 'P1']]);
+    expect([...maps.service_id]).toEqual([['WK', 'XK']]);
+    expect([...maps.trip_id]).toEqual([['T1', 'X1']]);
+  });
+
+  it('leaves identical re-keyed trips unmatched', async () => {
+    const ref = await full(BASE);
+    const live = await full({
+      ...BASE,
+      trips: 'R1,WK,X1,0,North,\nR1,WK,X2,0,North,\nR1,WE,T2,0,North,\n',
+      stopTimes:
+        BASE.stopTimes.replace(/^T1,/gm, 'X1,') +
+        'X2,08:00:00,08:00:00,S1,1\nX2,08:10:00,08:10:00,S2,2\n',
+    });
+    expect(findRenames(ref, live).trip_id.size).toBe(0);
+  });
+
+  it('settles a service whose days changed through its trips', async () => {
+    const ref = await full(BASE);
+    // WK loses Fridays and becomes XK; its trip keeps its id.
+    const live = await full({
+      ...BASE,
+      calendar: `XK,1,1,1,1,0,0,0,20260105,20261231\nWE,${WEEKENDS_2026}\n`,
+      trips: 'R1,XK,T1,0,North,\nR1,WE,T2,0,North,\n',
+    });
+    expect([...findRenames(ref, live).service_id]).toEqual([['WK', 'XK']]);
+  });
+
+  it('does not settle a service whose trips split over two services', async () => {
+    const ref = await full({
+      ...BASE,
+      trips: 'R1,WK,T1,0,North,\nR1,WK,T2,0,North,\n',
+    });
+    const live = await full({
+      ...BASE,
+      calendar:
+        'XA,1,1,0,0,0,0,0,20260105,20261231\nXB,0,0,1,1,0,0,0,20260105,20261231\n',
+      trips: 'R1,XA,T1,0,North,\nR1,XB,T2,0,North,\n',
+    });
+    expect(findRenames(ref, live).service_id.size).toBe(0);
+  });
+
+  it('keeps seed pairs over content matches for trips and services', async () => {
+    const ref = await full(BASE);
+    const live = await full({
+      ...BASE,
+      calendar: `XK,${WEEKDAYS_2026}\nXE,${WEEKENDS_2026}\n`,
+      trips: 'R1,XK,X1,0,North,\nR1,XE,X2,0,North,\n',
+      stopTimes: BASE.stopTimes
+        .replace(/^T1,/gm, 'X1,')
+        .replace(/^T2,/gm, 'X2,'),
+    });
+    // Content would pair T1 with X1, T2 with X2, WK with XK and WE with XE.
+    const maps = findRenames(ref, live, {
+      trip_id: new Map([['T1', 'X2']]),
+      service_id: new Map([['WK', 'XE']]),
+    });
+    expect([...maps.trip_id]).toEqual([['T1', 'X2']]);
+    expect([...maps.service_id]).toEqual([['WK', 'XE']]);
+  });
+});

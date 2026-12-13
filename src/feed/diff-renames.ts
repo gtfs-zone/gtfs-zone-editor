@@ -5,13 +5,23 @@
  * Matching is one-to-one: a signature shared by more than one id on either
  * side stays unmatched (removed + added), with no suggestions. Seed pairs
  * are applied first and never overwritten. Steps run in dependency order,
- * since later signatures read earlier maps.
+ * since later signatures read earlier maps: agency, route, stop, service,
+ * shape, trip, then services still one-sided are settled through the
+ * matched trips.
  */
 
 import { greatCircleM, ownLatLon } from '../utils/stop-rules';
+import {
+  clip,
+  daysHash,
+  serviceDates,
+  serviceWindow,
+  type ServiceDates,
+} from './diff-calendars';
 import type { EntityKind } from './diff-cells';
 import { Hasher } from './diff-hash';
 import { shapeIdsOf } from './diff-shapes';
+import { tripsOf } from './diff-stop-times';
 import type { ReferenceStore } from './feed-reference';
 
 /** Reference id -> live id, per entity. */
@@ -35,6 +45,15 @@ interface RenameContext {
   maps: RenameMaps;
   /** Reference and live ids taken by seed pairs, per entity. */
   seeded: Record<EntityKind, { ref: Set<string>; live: Set<string> }>;
+  /** Service dates of both sides, read on first use. */
+  services?: Services;
+}
+
+interface Services {
+  ref: ServiceDates;
+  live: ServiceDates;
+  /** Days both feeds cover, or null when their windows do not overlap. */
+  common: { start: number; end: number } | null;
 }
 
 interface RenameStep {
@@ -92,16 +111,22 @@ interface SigGroup {
   live: string[];
 }
 
-/** Removed and added ids grouped by signature; added ids only join groups. */
+/**
+ * Removed and added ids grouped by signature; added ids only join groups.
+ * Ids without a signature (null) are left out.
+ */
 function groupBySig(
   removed: string[],
   added: string[],
-  sigRef: (id: string) => Sig,
-  sigLive: (id: string) => Sig
+  sigRef: (id: string) => Sig | null,
+  sigLive: (id: string) => Sig | null
 ): Map<Sig, SigGroup> {
   const groups = new Map<Sig, SigGroup>();
   for (const id of removed) {
     const sig = sigRef(id);
+    if (sig === null) {
+      continue;
+    }
     let g = groups.get(sig);
     if (!g) {
       groups.set(sig, (g = { ref: [], live: [] }));
@@ -109,7 +134,10 @@ function groupBySig(
     g.ref.push(id);
   }
   for (const id of added) {
-    groups.get(sigLive(id))?.live.push(id);
+    const sig = sigLive(id);
+    if (sig !== null) {
+      groups.get(sig)?.live.push(id);
+    }
   }
   return groups;
 }
@@ -123,8 +151,8 @@ function matchBySig(
   kind: EntityKind,
   refIds: Set<string>,
   liveIds: Set<string>,
-  sigRef: (id: string) => Sig,
-  sigLive: (id: string) => Sig
+  sigRef: (id: string) => Sig | null,
+  sigLive: (id: string) => Sig | null
 ): void {
   const { removed, added } = churn(ctx, kind, refIds, liveIds);
   const groups = groupBySig(removed, added, sigRef, sigLive);
@@ -273,6 +301,203 @@ function shapeSig(store: ReferenceStore, id: string): number {
   return h.value;
 }
 
+const CALENDAR_TABLES = ['calendar', 'calendar_dates'];
+
+/** Both sides' service dates and their shared window, read once per context. */
+function servicesOf(ctx: RenameContext): Services {
+  if (!ctx.services) {
+    const ref = serviceDates(ctx.ref);
+    const live = serviceDates(ctx.live);
+    const wr = serviceWindow(ref);
+    const wl = serviceWindow(live);
+    const start = wr && wl ? Math.max(wr.start, wl.start) : 0;
+    const end = wr && wl ? Math.min(wr.end, wl.end) : -1;
+    ctx.services = {
+      ref,
+      live,
+      common: start <= end ? { start, end } : null,
+    };
+  }
+  return ctx.services;
+}
+
+/** Hash of a service's days inside the shared window; null when it has none. */
+function serviceSig(
+  s: Services,
+  dates: ServiceDates,
+  id: string
+): number | null {
+  const days = dates.get(id);
+  if (!days || !s.common) {
+    return null;
+  }
+  const inside = clip(days, s.common.start, s.common.end);
+  return inside.length > 0 ? daysHash(inside) : null;
+}
+
+/** Pair the one-sided service_ids by their days in the shared window. */
+function matchServices(ctx: RenameContext): void {
+  const s = servicesOf(ctx);
+  matchBySig(
+    ctx,
+    'service_id',
+    new Set(s.ref.keys()),
+    new Set(s.live.keys()),
+    (id) => serviceSig(s, s.ref, id),
+    (id) => serviceSig(s, s.live, id)
+  );
+}
+
+const TRIP_COLS = [
+  'route_id',
+  'direction_id',
+  'trip_headsign',
+  'service_id',
+  'shape_id',
+];
+/** stop_times columns left out of a trip's stop pattern. */
+const TIME_COLS = new Set(['trip_id', 'arrival_time', 'departure_time']);
+
+/**
+ * A stop pattern in `PatternReader.patternKey` layout, built from a trip's
+ * rows: per row, the non-empty cells as `name=value` by column name.
+ */
+function rowsKey(rows: Record<string, string>[]): string {
+  return rows
+    .map((row) =>
+      Object.keys(row)
+        .filter((c) => !TIME_COLS.has(c) && row[c] !== '')
+        .sort()
+        .map((c) => `${c}=${row[c]}`)
+        .join('\x1f')
+    )
+    .join('\x1e');
+}
+
+/** Hash of a pattern key, its stop_ids read through `stops` when given. */
+function patternSig(key: string, stops: Map<string, string> | null): number {
+  const h = new Hasher();
+  for (const row of key.split('\x1e')) {
+    for (const cell of row.split('\x1f')) {
+      h.str(
+        stops && cell.startsWith('stop_id=')
+          ? `stop_id=${mapped(stops, cell.slice(8))}`
+          : cell
+      );
+    }
+    h.str('\x1e');
+  }
+  return h.value;
+}
+
+/**
+ * Trip signatures of one side: route, direction, headsign, service, shape,
+ * stop pattern and times. On the reference side, ids read through the maps
+ * of earlier steps. The service counts by its days in the shared window,
+ * or by its (mapped) id when it has none there.
+ */
+function tripSigs(
+  ctx: RenameContext,
+  side: 'ref' | 'live'
+): (id: string) => number {
+  const store = ctx[side];
+  const own = side === 'live';
+  const via = (m: Map<string, string>, v: string) => (own ? v : mapped(m, v));
+  const s = servicesOf(ctx);
+  const rows = rowsById(store, 'trips', 'trip_id', TRIP_COLS);
+  const withStops = new Set(tripsOf(store));
+  const p = withStops.size > 0 ? store.patternReader() : null;
+  const timed = p?.hasTimes ?? true;
+  const stops = own ? null : ctx.maps.stop_id;
+  const pats = new Map<number, number>();
+  const svc = new Map<string, string>();
+  return (id) => {
+    const [route, dir, headsign, service, shape] = rows.get(id)!;
+    let serviceKey = svc.get(service);
+    if (serviceKey === undefined) {
+      const days = serviceSig(s, s[side], service);
+      serviceKey =
+        days !== null ? `d:${days}` : `i:${via(ctx.maps.service_id, service)}`;
+      svc.set(service, serviceKey);
+    }
+    const h = new Hasher()
+      .str(via(ctx.maps.route_id, route))
+      .str(dir)
+      .str(headsign)
+      .str(serviceKey)
+      .str(via(ctx.maps.shape_id, shape));
+    if (!withStops.has(id)) {
+      return h.str('\x00no-stop-times').value;
+    }
+    // Unedited trips read their pattern once per pattern; edited ones their rows.
+    const t = p ? p.tripIndex(id) : -1;
+    if (t >= 0 && !p!.isEdited(t)) {
+      const k = p!.tripPattern(t);
+      let sig = pats.get(k);
+      if (sig === undefined) {
+        sig = patternSig(p!.patternKey(k), stops);
+        pats.set(k, sig);
+      }
+      h.num(sig);
+    } else {
+      h.num(patternSig(rowsKey(store.stopTimesForTrip(id)), stops));
+    }
+    if (timed) {
+      const times = store.tripTimes(id)!;
+      for (let k = 0; k < times.arr.length; k++) {
+        // Empty or unreadable times count as -1.
+        h.num(Number.isNaN(times.arr[k]) ? -1 : times.arr[k]);
+        h.num(Number.isNaN(times.dep[k]) ? -1 : times.dep[k]);
+      }
+    }
+    return h.value;
+  };
+}
+
+/**
+ * Pair the service_ids still one-sided through the trips: a reference
+ * service whose matched trips all run on one live service, which gets
+ * trips from no other reference service.
+ */
+function settleServicesByTrips(ctx: RenameContext): void {
+  const map = ctx.maps.service_id;
+  const s = servicesOf(ctx);
+  const removed = new Set(
+    onlyIn(new Set(s.ref.keys()), new Set(s.live.keys()), new Set(map.keys()))
+  );
+  const added = new Set(
+    onlyIn(new Set(s.live.keys()), new Set(s.ref.keys()), new Set(map.values()))
+  );
+  if (removed.size === 0 || added.size === 0) {
+    console.log('[DiffRenames] service_id: 0 settled by trips');
+    return;
+  }
+  const svcRef = rowsById(ctx.ref, 'trips', 'trip_id', ['service_id']);
+  const svcLive = rowsById(ctx.live, 'trips', 'trip_id', ['service_id']);
+  const targets = new Map<string, Set<string>>();
+  const sources = new Map<string, Set<string>>();
+  for (const [trip, [sr]] of svcRef) {
+    if (!removed.has(sr)) {
+      continue;
+    }
+    const sl = svcLive.get(mapped(ctx.maps.trip_id, trip))?.[0];
+    if (sl === undefined || !added.has(sl)) {
+      continue;
+    }
+    (targets.get(sr) ?? targets.set(sr, new Set()).get(sr)!).add(sl);
+    (sources.get(sl) ?? sources.set(sl, new Set()).get(sl)!).add(sr);
+  }
+  let settled = 0;
+  for (const [sr, sls] of targets) {
+    const [sl] = sls;
+    if (sls.size === 1 && sources.get(sl)!.size === 1) {
+      map.set(sr, sl);
+      settled++;
+    }
+  }
+  console.log(`[DiffRenames] service_id: ${settled} settled by trips`);
+}
+
 /** Rename matchers in dependency order. */
 export const RENAME_STEPS: RenameStep[] = [
   {
@@ -312,6 +537,7 @@ export const RENAME_STEPS: RenameStep[] = [
     },
   },
   { kind: 'stop_id', tables: ['stops'], run: matchStops },
+  { kind: 'service_id', tables: CALENDAR_TABLES, run: matchServices },
   {
     kind: 'shape_id',
     tables: ['shapes'],
@@ -324,6 +550,24 @@ export const RENAME_STEPS: RenameStep[] = [
         (id) => shapeSig(ctx.ref, id),
         (id) => shapeSig(ctx.live, id)
       ),
+  },
+  {
+    kind: 'trip_id',
+    tables: ['trips', 'stop_times', ...CALENDAR_TABLES],
+    run: (ctx) =>
+      matchBySig(
+        ctx,
+        'trip_id',
+        idsOf(ctx.ref, 'trips', 'trip_id'),
+        idsOf(ctx.live, 'trips', 'trip_id'),
+        tripSigs(ctx, 'ref'),
+        tripSigs(ctx, 'live')
+      ),
+  },
+  {
+    kind: 'service_id',
+    tables: ['trips', ...CALENDAR_TABLES],
+    run: settleServicesByTrips,
   },
 ];
 
