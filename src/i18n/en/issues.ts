@@ -137,7 +137,7 @@ export const issues = {
   'issues.stopWithoutZone': 'without `zone_id` on a route with zone fares',
   'issues.transferAbove2Km': 'between stops {min} to {max} apart',
   'issues.transferWalkingSpeed':
-    'whose `min_transfer_time` needs a walk faster than 2 m/s',
+    'whose `min_transfer_time` needs a walk faster than {speed}',
   'issues.noActiveDay': 'whose service runs on no day of the week',
   'issues.expiredCalendar': 'whose service has ended',
   'issues.feedExpiration7': 'whose `feed_end_date` is within 7 days',
@@ -333,9 +333,9 @@ export const issues = {
     'overlapping another trip of their `block_id` on a shared date',
   'issues.fastTravel': 'reached too fast from the stop before',
   'issues.fastTravelFar': 'reached too fast from a stop over {distance} away',
-  'issues.stopTooFarFromShape': "more than 100 m from their trip's shape",
+  'issues.stopTooFarFromShape': "more than {distance} from their trip's shape",
   'issues.stopTooFarFromShapeUserDistance':
-    "more than 100 m from their trip's shape at their `shape_dist_traveled`",
+    "more than {distance} from their trip's shape at their `shape_dist_traveled`",
   'issues.stopTooManyMatches':
     "whose stop matches their trip's shape in too many places",
   'issues.stopsOutOfOrder':

@@ -147,7 +147,7 @@ export const issues: Translation<typeof en> = {
   'issues.stopWithoutZone': 'sans `zone_id` sur une ligne tarifée par zones',
   'issues.transferAbove2Km': 'entre des arrêts distants de {min} à {max}',
   'issues.transferWalkingSpeed':
-    'dont `min_transfer_time` impose de marcher à plus de 2 m/s',
+    'dont `min_transfer_time` impose de marcher à plus de {speed}',
   'issues.noActiveDay': 'dont le service ne circule aucun jour de la semaine',
   'issues.expiredCalendar': 'dont le service est terminé',
   'issues.feedExpiration7': 'dont `feed_end_date` tombe dans les 7 jours',
@@ -354,9 +354,9 @@ export const issues: Translation<typeof en> = {
   'issues.fastTravel': "atteints trop vite depuis l'arrêt précédent",
   'issues.fastTravelFar':
     'atteints trop vite depuis un arrêt à plus de {distance}',
-  'issues.stopTooFarFromShape': 'à plus de 100 m du tracé de leur trajet',
+  'issues.stopTooFarFromShape': 'à plus de {distance} du tracé de leur trajet',
   'issues.stopTooFarFromShapeUserDistance':
-    'à plus de 100 m du tracé de leur trajet à leur `shape_dist_traveled`',
+    'à plus de {distance} du tracé de leur trajet à leur `shape_dist_traveled`',
   'issues.stopTooManyMatches':
     "dont l'arrêt correspond au tracé de leur trajet à trop d'endroits",
   'issues.stopsOutOfOrder':

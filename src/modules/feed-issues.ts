@@ -45,10 +45,15 @@ import {
   frequenciesPerTrip,
 } from '../utils/trip-delete';
 import { describeShapeSimplify, simplifyShapes } from '../utils/shape-simplify';
-import { formatDistance, getUnits } from '../utils/units';
+import { formatDistance, formatSpeed, getUnits } from '../utils/units';
 import { CHILD_FAR_M, CHILD_TOO_FAR_M } from '../utils/stop-rules';
-import { TRANSFER_FAR_M, TRANSFER_TOO_FAR_M } from '../utils/transfer-rules';
+import {
+  TRANSFER_FAR_M,
+  TRANSFER_TOO_FAR_M,
+  TRANSFER_WALK_MPS,
+} from '../utils/transfer-rules';
 import { MAX_DISTANCE_OVER_MAX_SPEED_KM } from '../utils/deep-rules/trip-rules';
+import { DEFAULT_MATCHER_SETTINGS } from '../utils/deep-rules/shape-matching';
 import {
   applyCleanupValues,
   type CleanupValuesResult,
@@ -661,7 +666,11 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
     ),
   },
   transfer_walking_speed_too_fast: {
-    label: rowsLabel(tHtml('issues.transferWalkingSpeed')),
+    label: rowsLabel(
+      tHtml('issues.transferWalkingSpeed', {
+        speed: formatSpeed(TRANSFER_WALK_MPS * 3.6, getUnits()),
+      })
+    ),
   },
   service_has_no_active_day_of_the_week: {
     label: rowsLabel(tHtml('issues.noActiveDay')),
@@ -708,9 +717,19 @@ const ISSUE_KINDS: Record<IssueCode, IssueKind> = {
       distance: distanceLabel(MAX_DISTANCE_OVER_MAX_SPEED_KM * 1000),
     })
   ),
-  stop_too_far_from_shape: deepKind(tHtml('issues.stopTooFarFromShape')),
+  stop_too_far_from_shape: deepKind(
+    tHtml('issues.stopTooFarFromShape', {
+      distance: distanceLabel(
+        DEFAULT_MATCHER_SETTINGS.maxDistanceFromStopToShapeM
+      ),
+    })
+  ),
   stop_too_far_from_shape_using_user_distance: deepKind(
-    tHtml('issues.stopTooFarFromShapeUserDistance')
+    tHtml('issues.stopTooFarFromShapeUserDistance', {
+      distance: distanceLabel(
+        DEFAULT_MATCHER_SETTINGS.maxDistanceFromStopToShapeM
+      ),
+    })
   ),
   stop_has_too_many_matches_for_shape: deepKind(
     tHtml('issues.stopTooManyMatches')

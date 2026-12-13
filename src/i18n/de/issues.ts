@@ -153,7 +153,7 @@ export const issues: Translation<typeof en> = {
   'issues.transferAbove2Km':
     'zwischen Haltestellen, die {min} bis {max} auseinanderliegen',
   'issues.transferWalkingSpeed':
-    'deren `min_transfer_time` einen Fußweg schneller als 2 m/s verlangt',
+    'deren `min_transfer_time` einen Fußweg schneller als {speed} verlangt',
   'issues.noActiveDay': 'deren Dienst an keinem Wochentag fährt',
   'issues.expiredCalendar': 'deren Dienst abgelaufen ist',
   'issues.feedExpiration7': 'deren `feed_end_date` innerhalb von 7 Tagen liegt',
@@ -359,9 +359,9 @@ export const issues: Translation<typeof en> = {
   'issues.fastTravelFar':
     'zu schnell von einer über {distance} entfernten Haltestelle erreicht',
   'issues.stopTooFarFromShape':
-    'mehr als 100 m vom Linienverlauf ihrer Fahrt entfernt',
+    'mehr als {distance} vom Linienverlauf ihrer Fahrt entfernt',
   'issues.stopTooFarFromShapeUserDistance':
-    'mehr als 100 m vom Linienverlauf ihrer Fahrt an ihrer `shape_dist_traveled` entfernt',
+    'mehr als {distance} vom Linienverlauf ihrer Fahrt an ihrer `shape_dist_traveled` entfernt',
   'issues.stopTooManyMatches':
     'deren Haltestelle an zu vielen Stellen auf den Linienverlauf ihrer Fahrt passt',
   'issues.stopsOutOfOrder':
