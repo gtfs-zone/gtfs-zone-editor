@@ -157,3 +157,40 @@ export function dropTripInState(
     ),
   };
 }
+
+/** The route, service and direction a timetable shows. */
+interface TimetableKey {
+  route_id: string;
+  service_id: string;
+  direction_id?: string;
+}
+
+/** What an open timetable modal does for a hash change. */
+export type TimetableNavigation =
+  { kind: 'rebuild' } | { kind: 'focus'; trip_id: string } | { kind: 'none' };
+
+/**
+ * How the open timetable modal follows a navigation to `next`, given the
+ * timetable it shows (null when none).
+ *
+ * - Same route, service and direction: focus `next.trip_id` in place, or
+ *   nothing when it names no trip.
+ * - Anything else, including `next` naming no direction: rebuild.
+ */
+export function timetableNavigation(
+  shown: TimetableKey | null,
+  next: TimetableModalState
+): TimetableNavigation {
+  const same =
+    shown !== null &&
+    next.direction_id !== undefined &&
+    shown.route_id === next.route_id &&
+    shown.service_id === next.service_id &&
+    shown.direction_id === next.direction_id;
+  if (!same) {
+    return { kind: 'rebuild' };
+  }
+  return next.trip_id === undefined
+    ? { kind: 'none' }
+    : { kind: 'focus', trip_id: next.trip_id };
+}
