@@ -14,9 +14,9 @@ export const validation: Translation<typeof en> = {
   'deepRule.blockOverlap':
     "le trajet '{trip}' chevauche le trajet '{other}' du `block_id` '{block}' le {date}",
   'deepRule.fastTravel':
-    "{speed} km/h sur {distance} km de l'arrêt '{from}' à l'arrêt '{to}' du trajet '{trip}'",
+    "{speed} sur {distance} de l'arrêt '{from}' à l'arrêt '{to}' du trajet '{trip}'",
   'deepRule.fastTravelFar':
-    "{speed} km/h sur {distance} km de l'arrêt '{from}' à l'arrêt lointain '{to}' du trajet '{trip}'",
+    "{speed} sur {distance} de l'arrêt '{from}' à l'arrêt lointain '{to}' du trajet '{trip}'",
   'deepRule.stopTooFarFromShape':
     "l'arrêt '{stop}' est à {distance} du tracé '{shape}' du trajet '{trip}', au plus près en {match}",
   'deepRule.stopTooFarFromShapeUserDistance':

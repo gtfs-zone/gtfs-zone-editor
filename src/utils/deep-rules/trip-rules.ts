@@ -12,6 +12,7 @@
  */
 
 import { t } from '../../i18n/messages';
+import { withText } from '../issue-text';
 import {
   type DeepFeed,
   type DeepRun,
@@ -464,18 +465,19 @@ function reportTravel(
       id: stopTimeId(end),
       field: 'arrival_time',
       value: cell(end, 'arrival_time'),
-      message: t(
-        code === 'fast_travel_between_far_stops'
-          ? 'deepRule.fastTravelFar'
-          : 'deepRule.fastTravel',
-        {
-          speed: speed.toFixed(0),
-          distance: km.toFixed(2),
+      ...withText({
+        key:
+          code === 'fast_travel_between_far_stops'
+            ? 'deepRule.fastTravelFar'
+            : 'deepRule.fastTravel',
+        params: {
+          speed_mps: speed / 3.6,
+          distance_m: km * 1000,
           from: cell(start, 'stop_id'),
           to: cell(end, 'stop_id'),
           trip: tripId,
-        }
-      ),
+        },
+      }),
     });
   }
 }

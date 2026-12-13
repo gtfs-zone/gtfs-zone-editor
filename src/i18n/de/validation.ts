@@ -14,9 +14,9 @@ export const validation: Translation<typeof en> = {
   'deepRule.blockOverlap':
     "Fahrt '{trip}' überschneidet sich am {date} mit Fahrt '{other}' der `block_id` '{block}'",
   'deepRule.fastTravel':
-    "{speed} km/h über {distance} km von Haltestelle '{from}' zu Haltestelle '{to}' auf Fahrt '{trip}'",
+    "{speed} über {distance} von Haltestelle '{from}' zu Haltestelle '{to}' auf Fahrt '{trip}'",
   'deepRule.fastTravelFar':
-    "{speed} km/h über {distance} km von Haltestelle '{from}' zur fernen Haltestelle '{to}' auf Fahrt '{trip}'",
+    "{speed} über {distance} von Haltestelle '{from}' zur fernen Haltestelle '{to}' auf Fahrt '{trip}'",
   'deepRule.stopTooFarFromShape':
     "Haltestelle '{stop}' ist {distance} vom Linienverlauf '{shape}' der Fahrt '{trip}' entfernt, am nächsten bei {match}",
   'deepRule.stopTooFarFromShapeUserDistance':

@@ -11,9 +11,9 @@ export const validation = {
   'deepRule.blockOverlap':
     "trip '{trip}' overlaps trip '{other}' of `block_id` '{block}' on {date}",
   'deepRule.fastTravel':
-    "{speed} km/h over {distance} km from stop '{from}' to stop '{to}' on trip '{trip}'",
+    "{speed} over {distance} from stop '{from}' to stop '{to}' on trip '{trip}'",
   'deepRule.fastTravelFar':
-    "{speed} km/h over {distance} km from stop '{from}' to the far stop '{to}' on trip '{trip}'",
+    "{speed} over {distance} from stop '{from}' to the far stop '{to}' on trip '{trip}'",
   'deepRule.stopTooFarFromShape':
     "stop '{stop}' is {distance} from shape '{shape}' of trip '{trip}', closest at {match}",
   'deepRule.stopTooFarFromShapeUserDistance':
