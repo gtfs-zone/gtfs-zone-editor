@@ -36,6 +36,7 @@ import {
   type ExportProgress,
   type FeedClient,
 } from './feed-boot';
+import type { DiffCounts, DiffEntity, DiffEntry } from './feed-diff';
 import type { ExportFileSize } from './feed-export';
 import type { FeedState, NetworksMode } from './feed-log';
 import { QUOTA_MESSAGE } from './quota';
@@ -583,6 +584,25 @@ export class EditorFeed {
       this.referenceLoaded = false;
       console.log('[EditorFeed] reference closed');
     }
+  }
+
+  /** Per table counts of the diff against the reference (see `diffSummary`). */
+  diffSummary(): Promise<Record<string, DiffCounts>> {
+    return this.requireClient().call('diffSummary');
+  }
+
+  /** Differing rows of `table`, from `offset`, at most `limit`. */
+  diffList(
+    table: string,
+    offset: number,
+    limit: number
+  ): Promise<(DiffEntry & { key: string })[]> {
+    return this.requireClient().call('diffList', table, offset, limit);
+  }
+
+  /** One differing row with its reference and live rows; null when unchanged. */
+  diffEntity(table: string, key: string): Promise<DiffEntity | null> {
+    return this.requireClient().call('diffEntity', table, key);
   }
 
   history(): Promise<(FeedPatchRecord & { applied: boolean })[]> {
