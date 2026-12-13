@@ -1,3 +1,75 @@
+import {
+  timetableModalState,
+  type TimetableModalState,
+} from '../types/page-state';
+
+/** The `trips.txt` fields that place a trip in a timetable. */
+interface TripPlacement {
+  route_id?: string;
+  service_id?: string;
+  direction_id?: string;
+}
+
+/** What to open for a timetable modal state that names a trip. */
+export interface TripTarget {
+  /** State to open; carries `trip_id` only when the trip is to be focused. */
+  state: TimetableModalState;
+  warning?: {
+    key: 'tt.tripNotFound' | 'tt.tripNotInRoute';
+    params: { trip: string };
+  };
+}
+
+/**
+ * Resolve the timetable to open for `modal` given the row of its `trip_id`
+ * (null when the feed has no such trip).
+ *
+ * - No trip named: `modal` as is.
+ * - Trip missing: `modal` without the trip, warning `tt.tripNotFound`.
+ * - No direction in `modal`: takes the trip's `direction_id` (empty is none).
+ * - Trip on another route, service or direction: the trip's own timetable,
+ *   warning `tt.tripNotInRoute`.
+ */
+export function resolveTripTarget(
+  modal: TimetableModalState,
+  trip: TripPlacement | null
+): TripTarget {
+  const { trip_id } = modal;
+  if (trip_id === undefined) {
+    return { state: modal };
+  }
+  if (!trip) {
+    return {
+      state: timetableModalState(
+        modal.route_id,
+        modal.service_id,
+        modal.direction_id
+      ),
+      warning: { key: 'tt.tripNotFound', params: { trip: trip_id } },
+    };
+  }
+
+  const route_id = trip.route_id ?? '';
+  const service_id = trip.service_id ?? '';
+  const direction_id = trip.direction_id ?? '';
+  const state = timetableModalState(
+    route_id,
+    service_id,
+    direction_id,
+    trip_id
+  );
+  const elsewhere =
+    route_id !== modal.route_id ||
+    service_id !== modal.service_id ||
+    (modal.direction_id !== undefined && modal.direction_id !== direction_id);
+  return elsewhere
+    ? {
+        state,
+        warning: { key: 'tt.tripNotInRoute', params: { trip: trip_id } },
+      }
+    : { state };
+}
+
 /** Geometry for scrolling a trip column into view, all in pixels. */
 export interface TripColumnScrollInput {
   /** Column's left edge in the scroll container's content. */

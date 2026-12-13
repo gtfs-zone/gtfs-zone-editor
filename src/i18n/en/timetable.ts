@@ -71,6 +71,9 @@ export const timetable = {
   'tt.directionNoTrips': '{name}: No trips',
   'tt.error': 'Error',
   'tt.noTrips': 'This feed has no trips yet, so there is no timetable.',
+  'tt.tripNotFound': 'Trip {trip} is not in this feed.',
+  'tt.tripNotInRoute':
+    'Trip {trip} runs in another timetable, so that one is open instead.',
   'tt.title': 'Timetable',
   'tt.browserTitle': 'Timetables',
   'tt.noAgency': 'No agency',

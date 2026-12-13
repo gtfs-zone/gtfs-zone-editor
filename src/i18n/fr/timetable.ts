@@ -77,6 +77,9 @@ export const timetable: Translation<typeof en> = {
   'tt.error': 'Erreur',
   'tt.noTrips':
     "Ce flux n'a pas encore de voyage, il n'y a donc pas d'horaire.",
+  'tt.tripNotFound': "Le voyage {trip} n'existe pas dans ce flux.",
+  'tt.tripNotInRoute':
+    "Le voyage {trip} figure dans un autre horaire : c'est celui-ci qui est ouvert.",
   'tt.title': 'Horaires',
   'tt.browserTitle': 'Horaires',
   'tt.noAgency': 'Aucune agence',
