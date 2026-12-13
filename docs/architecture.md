@@ -191,3 +191,19 @@ or raised on no field) is marked on the row's key field (`service_id`,
 `stop_id`), and beside the page title only for files without a single key
 field (shapes.txt, feed_info.txt). `tests/whole-row-markers.test.ts` holds
 this.
+
+## Units
+
+Metric is the default; the navbar `units-toggle` switches to imperial and
+reloads. The setting is read and written only through `getUnits` /
+`setUnits` in `src/utils/units.ts`. All maths and stored values are metres
+(speeds m/s or km/h); imperial is display only, through `formatDistance`,
+`formatLength` and `formatSpeed`, with the metric value in brackets
+("0.75 mi (1.2 km)"). The shape tolerance slider has one set of stops in
+metres (`SIMPLIFY_LEVELS` in `src/utils/shape-tolerance.ts`), only labelled
+in the current units, so a switch never changes the tolerance.
+
+The worker stays metric. A Check issue that shows a distance or speed carries
+`text`, a `{ key, params }` message with raw metres (`_m`) or m/s (`_mps`)
+params, and Check formats it in the current units when shown
+(`src/utils/issue-text.ts`). Deep pass issues carry the same `text`.
