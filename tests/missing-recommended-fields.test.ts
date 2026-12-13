@@ -1,6 +1,7 @@
 /**
- * Every Check issue names its row: a missing_recommended_field groups per
- * file and field, and each instance is labelled and linked from its row.
+ * Every Check issue names its row: a missing_recommended_field or
+ * missing_suggested_field groups per file and field, and each instance is
+ * labelled and linked from its row.
  * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#check-issues
  */
 
@@ -23,6 +24,7 @@ import {
   setFeedIssueRevalidator,
 } from '../src/modules/feed-issues';
 import { pageStateHref } from '../src/modules/page-state-manager';
+import { suggestedFieldProblems } from '../src/utils/field-rules';
 
 const FEED: Record<string, string> = {
   'agency.txt':
@@ -77,9 +79,9 @@ async function sweep(
   }
 }
 
-/** A row source over the routes, trips and feed_info rows of the fixture. */
+/** A row source over the fixture's rows, stop_times and calendar aside. */
 function rowSource(rows: Record<string, Record<string, string>>): EditorFeed {
-  const mirrored = new Set(['routes', 'trips', 'feed_info']);
+  const mirrored = new Set(['agency', 'routes', 'stops', 'trips', 'feed_info']);
   return {
     isMirrored: (table: string) => mirrored.has(table),
     byKey: (table: string, key: string) =>
@@ -106,6 +108,19 @@ async function publish(
 }
 
 const SOURCE = rowSource({
+  'agency:A1': {
+    agency_id: 'A1',
+    agency_name: 'Agency',
+    agency_url: 'https://example.com',
+    agency_timezone: 'Europe/Paris',
+  },
+  'stops:S1': { stop_id: 'S1', stop_name: 'One', stop_lat: '1', stop_lon: '1' },
+  'stops:S2': {
+    stop_id: 'S2',
+    stop_name: 'Two',
+    stop_lat: '1',
+    stop_lon: '1.1',
+  },
   'routes:R1': {
     route_id: 'R1',
     agency_id: 'A1',
@@ -244,5 +259,137 @@ describe('missing_recommended_field', () => {
         feedIssueInstances(group).map(({ instance }) => instance.detail)
       ).toEqual([undefined]);
     }
+  });
+});
+
+describe('missing_suggested_field rules', () => {
+  it.each([
+    ['agency.txt', 'agency_fare_url'],
+    ['stops.txt', 'wheelchair_boarding'],
+    ['trips.txt', 'wheelchair_accessible'],
+    ['trips.txt', 'bikes_allowed'],
+    ['routes.txt', 'route_color'],
+    ['routes.txt', 'route_text_color'],
+  ])('raises %s %s when empty or absent, not when set', (file, field) => {
+    const codes = (row: Record<string, string>) =>
+      suggestedFieldProblems(file, row)
+        .filter((p) => p.field === field)
+        .map((p) => [p.level, p.code]);
+    expect(codes({})).toEqual([['info', 'missing_suggested_field']]);
+    expect(codes({ [field]: ' ' })).toEqual([
+      ['info', 'missing_suggested_field'],
+    ]);
+    expect(codes({ [field]: '1' })).toEqual([]);
+  });
+
+  it('leaves the validator-recommended fields out', () => {
+    expect(suggestedFieldProblems('trips.txt', {}).map((p) => p.field)).toEqual(
+      ['wheelchair_accessible', 'bikes_allowed']
+    );
+    expect(suggestedFieldProblems('feed_info.txt', {})).toEqual([]);
+  });
+
+  it('raises wheelchair_boarding only on stops and stations without a parent', () => {
+    const raised = (row: Record<string, string>) =>
+      suggestedFieldProblems('stops.txt', row).length > 0;
+    expect(raised({ location_type: '' })).toBe(true);
+    expect(raised({ location_type: '0' })).toBe(true);
+    expect(raised({ location_type: '1' })).toBe(true);
+    // A child stop or entrance inherits its parent station's value.
+    expect(raised({ location_type: '0', parent_station: 'ST' })).toBe(false);
+    expect(raised({ location_type: '2', parent_station: 'ST' })).toBe(false);
+    expect(raised({ location_type: '3', parent_station: 'ST' })).toBe(false);
+    expect(raised({ location_type: '4', parent_station: 'P' })).toBe(false);
+    expect(raised({ location_type: '0', wheelchair_boarding: '0' })).toBe(
+      false
+    );
+  });
+});
+
+describe('missing_suggested_field', () => {
+  it('groups each file and field in one info row', async () => {
+    const results = await sweep(FEED);
+    await publish(results, SOURCE);
+
+    const groups = getFeedIssueGroups().filter(
+      (g) => g.code === 'missing_suggested_field'
+    );
+    expect(groups.map(groupKey).sort()).toEqual([
+      'agency.txt:missing_suggested_field:agency_fare_url',
+      'routes.txt:missing_suggested_field:route_color',
+      'routes.txt:missing_suggested_field:route_text_color',
+      'stops.txt:missing_suggested_field:wheelchair_boarding',
+      'trips.txt:missing_suggested_field:bikes_allowed',
+      'trips.txt:missing_suggested_field:wheelchair_accessible',
+    ]);
+    expect(new Set(groups.map((g) => g.severity))).toEqual(new Set(['info']));
+    expect(
+      feedIssueGroupLabel(
+        getFeedIssueGroup('trips.txt:missing_suggested_field:bikes_allowed')!
+      ).label
+    ).toBe(
+      '<code class="gtfs-name">trips.txt</code> rows missing ' +
+        '<code class="gtfs-name">bikes_allowed</code>'
+    );
+  });
+
+  it('links each instance to its row page', async () => {
+    const results = await sweep(FEED);
+    await publish(results, SOURCE);
+
+    const hrefs = (key: string) =>
+      feedIssueInstances(getFeedIssueGroup(key)!).map(
+        ({ instance }) => instance.href
+      );
+    expect(hrefs('agency.txt:missing_suggested_field:agency_fare_url')).toEqual(
+      [pageStateHref({ type: 'agency', agency_id: 'A1' })]
+    );
+    expect(hrefs('routes.txt:missing_suggested_field:route_color')).toEqual([
+      pageStateHref({ type: 'route', route_id: 'R1' }),
+    ]);
+    expect(
+      hrefs('stops.txt:missing_suggested_field:wheelchair_boarding')
+    ).toEqual([
+      pageStateHref({ type: 'stop', stop_id: 'S1' }),
+      pageStateHref({ type: 'stop', stop_id: 'S2' }),
+    ]);
+    expect(
+      hrefs('trips.txt:missing_suggested_field:wheelchair_accessible')
+    ).toEqual([
+      pageStateHref({
+        type: 'home',
+        modal: {
+          type: 'timetable',
+          route_id: 'R1',
+          service_id: 'SV1',
+          direction_id: '1',
+        },
+      }),
+      pageStateHref({
+        type: 'home',
+        modal: { type: 'timetable', route_id: 'R1', service_id: 'SV1' },
+      }),
+    ]);
+  });
+
+  it('details a trip by its route and service, with a note', async () => {
+    const results = await sweep(FEED);
+    await publish(results, SOURCE);
+
+    const group = getFeedIssueGroup(
+      'trips.txt:missing_suggested_field:bikes_allowed'
+    )!;
+    expect(
+      feedIssueInstances(group).map(({ instance }) => [
+        instance.label,
+        instance.detail,
+      ])
+    ).toEqual([
+      ['101 (T1)', '1 (R1) - SV1'],
+      ['T2', '1 (R1) - SV1'],
+    ]);
+    expect(feedIssueGroupLabel(group).note).toBe(
+      'Optional in GTFS, but trip planners and rider apps use it to show fares, accessibility, bikes on board and route colors.'
+    );
   });
 });
