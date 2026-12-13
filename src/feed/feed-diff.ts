@@ -23,13 +23,8 @@ import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import type { IdRow, Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import { CellComparer, canonFor, presentColumns } from './diff-cells';
 import type { RenameMaps } from './diff-cells';
-import {
-  diffStopTimes,
-  stopTimesTrip,
-  type DiffGroupRow,
-  type DiffRowCounts,
-  type StopTimesResult,
-} from './diff-stop-times';
+import type { DiffGroupRow, DiffRowCounts, GroupResult } from './diff-groups';
+import { diffStopTimes, stopTimesTrip } from './diff-stop-times';
 import type { ReferenceStore } from './feed-reference';
 import { GROUPED, keyOf, rowByKey } from './patch-apply';
 
@@ -344,7 +339,7 @@ export class FeedDiff {
   /** Table name to its result, for tables with any difference. */
   private tables = new Map<string, TableResult>();
   /** stop_times entries by trip_id, when stop_times differ. */
-  private stopTimes: StopTimesResult | null = null;
+  private stopTimes: GroupResult | null = null;
 
   constructor(private readonly ref: ReferenceStore) {}
 
