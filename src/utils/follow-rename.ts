@@ -2,8 +2,8 @@
  * Substitute a renamed ID into a page state.
  *
  * The page names its object by the object's own key field (`route_id`,
- * `stop_id`, ...), and the timetable modal names a route and a service on top
- * of that, so both halves are checked.
+ * `stop_id`, ...), and the timetable modal names a route, a service and
+ * optionally a trip on top of that, so both halves are checked.
  */
 
 import type { PageState } from '../types/page-state';
@@ -29,7 +29,9 @@ export function followRenameInState(
   const modal = state.modal;
   if (
     modal?.type === 'timetable' &&
-    (keyField === 'route_id' || keyField === 'service_id') &&
+    (keyField === 'route_id' ||
+      keyField === 'service_id' ||
+      keyField === 'trip_id') &&
     modal[keyField] === oldId
   ) {
     next.modal = { ...modal, [keyField]: newId };
