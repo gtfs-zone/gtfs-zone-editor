@@ -15,7 +15,9 @@ import type {
   PatchRename,
   SingleGTFSPatch,
 } from '../types/patch';
+import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import { generateCompositeKeyFromRecord } from '../utils/gtfs-primary-keys';
+import { GROUPED, firstValue, normalizeKey } from './patch-apply';
 
 type Values = Readonly<Record<string, unknown>>;
 
@@ -128,4 +130,87 @@ export function patchTargets(patch: FeedPatch): {
     tables: [...new Set(ops.map((op) => op.source.table))],
     files: [...new Set(files.map((f) => f.name))],
   };
+}
+
+/** Per table, the keys a patch touches, or `'all'` when they cannot be told. */
+export type TouchedKeys = Map<string, Set<string> | 'all'>;
+
+/**
+ * The keys an op touches, before and after: a re-keyed row touches both.
+ * stop_times and shapes give group ids (trip_id, shape_id). Null when the
+ * keys cannot be told from the op (a composite or all-fields row re-keyed,
+ * a key set empty).
+ */
+function opKeys(op: SingleGTFSPatch): string[] | null {
+  const { table, id } = op.source;
+  const group = GROUPED[table];
+  const pk = getGTFSPrimaryKey(table);
+  const changes =
+    op.op === 'update' && 'changes' in op.forward ? op.forward.changes : {};
+  if (group !== undefined) {
+    const record =
+      op.op === 'insert' && 'record' in op.forward
+        ? op.forward.record
+        : op.op === 'delete' && 'record' in op.inverse
+          ? op.inverse.record
+          : null;
+    const was = record
+      ? String(record[group] ?? '')
+      : firstValue(table, id, null);
+    if (!was) {
+      return null;
+    }
+    return group in changes ? [was, String(changes[group] ?? '')] : [was];
+  }
+  const key = normalizeKey(table, id);
+  if (op.op !== 'update') {
+    return [key];
+  }
+  const fields = pk && pk.type !== 'all_fields' ? pk.fields : null;
+  if (!fields) {
+    // All-fields keys: any change re-keys the row.
+    return null;
+  }
+  if (!fields.some((f) => f in changes)) {
+    return [key];
+  }
+  if (pk!.type !== 'natural') {
+    return null;
+  }
+  try {
+    return [key, generateCompositeKeyFromRecord(table, changes)];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The keys a patch touches per table, added to `into`. The same both ways:
+ * the inverse touches the keys the forward patch does. File patches touch no
+ * table.
+ */
+export function touchedKeys(
+  patch: FeedPatch,
+  into: TouchedKeys = new Map()
+): TouchedKeys {
+  if (patch.op === 'file') {
+    return into;
+  }
+  const ops = patch.op === 'batch' ? patch.ops : [patch];
+  for (const op of ops) {
+    const table = op.source.table;
+    const at = into.get(table);
+    if (at === 'all') {
+      continue;
+    }
+    const keys = opKeys(op);
+    if (keys === null) {
+      into.set(table, 'all');
+      continue;
+    }
+    const set = at ?? new Set<string>();
+    keys.forEach((k) => set.add(k));
+    into.set(table, set);
+  }
+  return into;
 }
