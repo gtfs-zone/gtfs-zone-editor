@@ -42,7 +42,7 @@ export class Editor {
   private headers: string[] = [];
   private pendingUpdates: Map<string, PendingUpdate> = new Map();
   private pendingBeforeRows: Map<number, CSVRow> = new Map();
-  private savesInFlight: Set<Promise<void>> = new Set();
+  private saveTail: Promise<void> = Promise.resolve();
   private overlayTable: EditableTableConfig | null = null;
 
   initialize(feed: EditorFeed): void {
@@ -292,8 +292,7 @@ export class Editor {
   }
 
   async closeEditor(): Promise<void> {
-    // Wait for running saves (a failed one requeues), then flush the queue
-    await Promise.all(this.savesInFlight);
+    // Queued after running saves, so a failed one's requeued cells are flushed too
     await this.flushPendingUpdates();
 
     // Clean up Clusterize instance
@@ -622,37 +621,34 @@ export class Editor {
     await this.flushPendingUpdates();
   }
 
-  private async flushPendingUpdates(): Promise<void> {
-    if (this.pendingUpdates.size === 0 || !this.currentFile || !this.feed) {
+  /** Queue a save after the previous one settles, so saves run one at a time. */
+  private flushPendingUpdates(): Promise<void> {
+    const save = this.saveTail.then(() => this.savePendingUpdates());
+    this.saveTail = save.catch((error: unknown) => {
+      console.error('[Editor] table save failed:', error);
+    });
+    return save;
+  }
+
+  /** Apply queued cell edits as one patch; on failure requeue them. */
+  private async savePendingUpdates(): Promise<void> {
+    const feed = this.feed;
+    const tableData = this.tableData;
+    if (
+      this.pendingUpdates.size === 0 ||
+      !this.currentFile ||
+      !feed ||
+      !tableData
+    ) {
       return;
     }
+    const tableName = this.currentFile.replace('.txt', '');
 
     // Take the queue before the await so edits made meanwhile start a new one
     const taken = new Map(this.pendingUpdates);
     const takenBefore = new Map(this.pendingBeforeRows);
     this.pendingUpdates.clear();
     this.pendingBeforeRows.clear();
-
-    const save = this.saveTakenUpdates(this.feed, taken, takenBefore);
-    this.savesInFlight.add(save);
-    try {
-      await save;
-    } finally {
-      this.savesInFlight.delete(save);
-    }
-  }
-
-  /** Apply taken cell edits as one patch; on failure requeue them. */
-  private async saveTakenUpdates(
-    feed: EditorFeed,
-    taken: Map<string, PendingUpdate>,
-    takenBefore: Map<number, CSVRow>
-  ): Promise<void> {
-    const tableData = this.tableData;
-    if (!tableData || !this.currentFile) {
-      return;
-    }
-    const tableName = this.currentFile.replace('.txt', '');
 
     try {
       // One update per edited row, all as one undo step.
