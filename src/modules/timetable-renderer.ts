@@ -885,7 +885,7 @@ export class TimetableRenderer {
                >~ &times;${trip.frequencies.length}</span>`
             : '';
         return `
-          <td class="trip-header text-center p-2 text-xs font-mono" style="${columnStyle}">
+          <td class="trip-header text-center p-2 text-xs font-mono" style="${columnStyle}" data-trip-col="${escapeHtml(trip.trip_id)}">
             ${renderRenameTrigger(
               'trips',
               trip.trip_id,
