@@ -21,11 +21,13 @@ import {
 } from 'gtfs-zone-web-common/gtfs/field';
 import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import { keyToGridDirection } from '../utils/grid-navigation';
+import {
+  splitPendingCells,
+  type PendingCell,
+} from '../utils/raw-table-pending';
 import { t } from '../i18n/messages';
 
-interface PendingUpdate {
-  rowIndex: number;
-  rowData: CSVRow;
+interface PendingUpdate extends PendingCell {
   originalInput: HTMLInputElement | null;
 }
 
@@ -293,7 +295,7 @@ export class Editor {
 
   async closeEditor(): Promise<void> {
     // Queued after running saves, so a failed one's requeued cells are flushed too
-    await this.flushPendingUpdates();
+    await this.flushPendingUpdates(true);
 
     // Clean up Clusterize instance
     if (this.clusterize) {
@@ -574,12 +576,14 @@ export class Editor {
     const updateKey = `${rowIndex}-${col}`;
     this.pendingUpdates.set(updateKey, {
       rowIndex,
-      rowData: { ...this.tableData[rowIndex] },
+      col,
+      value,
+      committed: commit,
       originalInput: input,
     });
 
     if (commit) {
-      void this.flushPendingUpdates();
+      void this.flushPendingUpdates(false);
     }
   }
 
@@ -618,20 +622,23 @@ export class Editor {
       return;
     }
 
-    await this.flushPendingUpdates();
+    await this.flushPendingUpdates(true);
   }
 
-  /** Queue a save after the previous one settles, so saves run one at a time. */
-  private flushPendingUpdates(): Promise<void> {
-    const save = this.saveTail.then(() => this.savePendingUpdates());
+  /**
+   * Queue a save after the previous one settles, so saves run one at a time.
+   * `all` also saves cells still being typed in.
+   */
+  private flushPendingUpdates(all: boolean): Promise<void> {
+    const save = this.saveTail.then(() => this.savePendingUpdates(all));
     this.saveTail = save.catch((error: unknown) => {
       console.error('[Editor] table save failed:', error);
     });
     return save;
   }
 
-  /** Apply queued cell edits as one patch; on failure requeue them. */
-  private async savePendingUpdates(): Promise<void> {
+  /** Apply committed cell edits as one patch; on failure requeue them. */
+  private async savePendingUpdates(all: boolean): Promise<void> {
     const feed = this.feed;
     const tableData = this.tableData;
     if (
@@ -644,16 +651,23 @@ export class Editor {
     }
     const tableName = this.currentFile.replace('.txt', '');
 
-    // Take the queue before the await so edits made meanwhile start a new one
-    const taken = new Map(this.pendingUpdates);
-    const takenBefore = new Map(this.pendingBeforeRows);
-    this.pendingUpdates.clear();
-    this.pendingBeforeRows.clear();
+    // Take committed cells before the await so edits made meanwhile start a new
+    // save; cells still being typed in stay pending with their focus snapshot
+    const { taken, kept, rows, keptBefore } = splitPendingCells(
+      this.pendingUpdates,
+      this.pendingBeforeRows,
+      all
+    );
+    if (taken.size === 0) {
+      return;
+    }
+    this.pendingUpdates = kept;
+    this.pendingBeforeRows = keptBefore;
 
     try {
       // One update per edited row, all as one undo step.
-      const ops = [...takenBefore].map(([rowIndex, before]) =>
-        updateOp(tableName, before, { ...tableData[rowIndex] })
+      const ops = [...rows.values()].map(({ before, after }) =>
+        updateOp(tableName, before, after)
       );
       await feed.apply(ops);
 
@@ -691,7 +705,7 @@ export class Editor {
         update.originalInput?.classList.add('save-error');
       }
       // The failed rows were not stored, so their older snapshot is the stored one
-      for (const [rowIndex, before] of takenBefore) {
+      for (const [rowIndex, { before }] of rows) {
         this.pendingBeforeRows.set(rowIndex, before);
       }
     }
