@@ -12,7 +12,7 @@ import {
   type EditableTableConfig,
   type EditableTableDeps,
 } from './editable-table';
-import { specStoreName } from '../utils/spec-field-edit';
+import { rawCellError, specStoreName } from '../utils/spec-field-edit';
 import Clusterize from 'clusterize.js';
 import {
   fieldHeader,
@@ -21,11 +21,13 @@ import {
 } from 'gtfs-zone-web-common/gtfs/field';
 import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import { keyToGridDirection } from '../utils/grid-navigation';
+import {
+  splitPendingCells,
+  type PendingCell,
+} from '../utils/raw-table-pending';
 import { t } from '../i18n/messages';
 
-interface PendingUpdate {
-  rowIndex: number;
-  rowData: CSVRow;
+interface PendingUpdate extends PendingCell {
   originalInput: HTMLInputElement | null;
 }
 
@@ -42,8 +44,7 @@ export class Editor {
   private headers: string[] = [];
   private pendingUpdates: Map<string, PendingUpdate> = new Map();
   private pendingBeforeRows: Map<number, CSVRow> = new Map();
-  private debounceTimeout: NodeJS.Timeout | null = null;
-  private readonly DEBOUNCE_DELAY = CONFIG.DEBOUNCE_DELAY;
+  private saveTail: Promise<void> = Promise.resolve();
   private overlayTable: EditableTableConfig | null = null;
 
   initialize(feed: EditorFeed): void {
@@ -293,12 +294,8 @@ export class Editor {
   }
 
   async closeEditor(): Promise<void> {
-    // Flush any pending database updates
-    if (this.debounceTimeout) {
-      clearTimeout(this.debounceTimeout);
-      this.debounceTimeout = null;
-    }
-    await this.flushPendingUpdates();
+    // Queued after running saves, so a failed one's requeued cells are flushed too
+    await this.flushPendingUpdates(true);
 
     // Clean up Clusterize instance
     if (this.clusterize) {
@@ -440,15 +437,15 @@ export class Editor {
           scrollArea.addEventListener('change', (e) => {
             const target = e.target as HTMLInputElement;
             if (target && target.tagName === 'INPUT' && target.dataset.row) {
-              this.updateTableCell(target);
+              this.updateTableCell(target, true);
             }
           });
 
-          // Add input event for real-time updates
+          // Track and mark the value while typing; saved on change
           scrollArea.addEventListener('input', (e) => {
             const target = e.target as HTMLInputElement;
             if (target && target.tagName === 'INPUT' && target.dataset.row) {
-              this.updateTableCell(target);
+              this.updateTableCell(target, false);
             }
           });
 
@@ -529,7 +526,12 @@ export class Editor {
     });
   }
 
-  updateTableCell(input: HTMLInputElement): void {
+  /**
+   * Track a cell edit while typing and save it as one patch on commit. An
+   * invalid value is never recorded: while typing the cell is marked, and on
+   * commit it reverts to its value at focus and the message is shown.
+   */
+  updateTableCell(input: HTMLInputElement, commit: boolean): void {
     const rowStr = input.dataset.row;
     const col = input.dataset.col;
     const value = input.value;
@@ -542,6 +544,22 @@ export class Editor {
     if (!this.tableData[rowIndex]) {
       return;
     }
+
+    const error = rawCellError(this.currentFile, col, value);
+    if (error) {
+      input.classList.add('text-error', 'underline', 'decoration-error');
+      input.title = error;
+      if (commit) {
+        this.revertTableCell(input, rowIndex, col);
+        console.warn(
+          `[Editor] rejected ${this.currentFile} row ${rowIndex} ${col}: ${error}`
+        );
+        notify.error(error, { duration: 4000 });
+      }
+      return;
+    }
+    input.classList.remove('text-error', 'underline', 'decoration-error');
+    input.removeAttribute('title');
 
     // Capture before state for this row before any mutation
     if (!this.pendingBeforeRows.has(rowIndex)) {
@@ -558,12 +576,45 @@ export class Editor {
     const updateKey = `${rowIndex}-${col}`;
     this.pendingUpdates.set(updateKey, {
       rowIndex,
-      rowData: { ...this.tableData[rowIndex] },
+      col,
+      value,
+      committed: commit,
       originalInput: input,
     });
 
-    // Debounce the database write
-    this.debounceDatabaseUpdate();
+    if (commit) {
+      void this.flushPendingUpdates(false);
+    }
+  }
+
+  /** Drop the unsaved edit of a cell, restore its value at focus and unmark it. */
+  private revertTableCell(
+    input: HTMLInputElement,
+    rowIndex: number,
+    col: string
+  ): void {
+    if (!this.tableData) {
+      return;
+    }
+    const before = this.pendingBeforeRows.get(rowIndex);
+    if (before) {
+      this.tableData[rowIndex][col] = before[col];
+      this.pendingUpdates.delete(`${rowIndex}-${col}`);
+      const rowPending = [...this.pendingUpdates.values()].some(
+        (u) => u.rowIndex === rowIndex
+      );
+      if (!rowPending) {
+        this.pendingBeforeRows.delete(rowIndex);
+      }
+    }
+    input.value = String(this.tableData[rowIndex][col] || '');
+    input.classList.remove(
+      'pending-save',
+      'text-error',
+      'underline',
+      'decoration-error'
+    );
+    input.removeAttribute('title');
   }
 
   async saveCurrentFileChanges() {
@@ -571,67 +622,92 @@ export class Editor {
       return;
     }
 
-    await this.flushPendingUpdates();
+    await this.flushPendingUpdates(true);
   }
 
-  private debounceDatabaseUpdate(): void {
-    // Clear existing timeout
-    if (this.debounceTimeout) {
-      clearTimeout(this.debounceTimeout);
-    }
-
-    // Set new timeout
-    this.debounceTimeout = setTimeout(async () => {
-      await this.flushPendingUpdates();
-    }, this.DEBOUNCE_DELAY);
+  /**
+   * Queue a save after the previous one settles, so saves run one at a time.
+   * `all` also saves cells still being typed in.
+   */
+  private flushPendingUpdates(all: boolean): Promise<void> {
+    const save = this.saveTail.then(() => this.savePendingUpdates(all));
+    this.saveTail = save.catch((error: unknown) => {
+      console.error('[Editor] table save failed:', error);
+    });
+    return save;
   }
 
-  private async flushPendingUpdates(): Promise<void> {
-    if (this.pendingUpdates.size === 0 || !this.currentFile || !this.feed) {
+  /** Apply committed cell edits as one patch; on failure requeue them. */
+  private async savePendingUpdates(all: boolean): Promise<void> {
+    const feed = this.feed;
+    const tableData = this.tableData;
+    if (
+      this.pendingUpdates.size === 0 ||
+      !this.currentFile ||
+      !feed ||
+      !tableData
+    ) {
       return;
     }
+    const tableName = this.currentFile.replace('.txt', '');
+
+    // Take committed cells before the await so edits made meanwhile start a new
+    // save; cells still being typed in stay pending with their focus snapshot
+    const { taken, kept, rows, keptBefore } = splitPendingCells(
+      this.pendingUpdates,
+      this.pendingBeforeRows,
+      all
+    );
+    if (taken.size === 0) {
+      return;
+    }
+    this.pendingUpdates = kept;
+    this.pendingBeforeRows = keptBefore;
 
     try {
-      const tableName = this.currentFile.replace('.txt', '');
-      const updates = Array.from(this.pendingUpdates.values());
-
       // One update per edited row, all as one undo step.
-      const ops = [...this.pendingBeforeRows].map(([rowIndex, before]) =>
-        this.tableData
-          ? updateOp(tableName, before, this.tableData[rowIndex])
-          : null
+      const ops = [...rows.values()].map(({ before, after }) =>
+        updateOp(tableName, before, after)
       );
-      await this.feed.apply(ops);
+      await feed.apply(ops);
 
-      for (const update of updates) {
-        if (update.originalInput) {
-          update.originalInput.classList.remove('pending-save');
-          update.originalInput.classList.add('saved');
-
-          // Remove saved indicator after a short delay
-          setTimeout(() => {
-            if (update.originalInput) {
-              update.originalInput.classList.remove('saved');
-            }
-          }, 1000);
+      for (const [key, update] of taken) {
+        // A cell edited again during the save keeps its pending mark
+        if (!update.originalInput || this.pendingUpdates.has(key)) {
+          continue;
         }
+        const input = update.originalInput;
+        input.classList.remove('pending-save');
+        input.classList.add('saved');
+
+        // Remove saved indicator after a short delay
+        setTimeout(() => input.classList.remove('saved'), 1000);
       }
 
-      // Clear pending updates
-      this.pendingUpdates.clear();
-      this.pendingBeforeRows.clear();
-
-      console.log(`[Editor] saved ${updates.length} table cell updates`);
+      console.log(`[Editor] saved ${taken.size} table cell updates`);
     } catch (error) {
       console.error('[Editor] saving table updates failed:', error);
 
-      // Mark all pending inputs as having errors
-      this.pendingUpdates.forEach((update) => {
-        if (update.originalInput) {
-          update.originalInput.classList.remove('pending-save');
-          update.originalInput.classList.add('save-error');
+      if (this.tableData !== tableData) {
+        console.warn(
+          `[Editor] ${tableName} closed during the save, ${taken.size} cell updates not requeued`
+        );
+        return;
+      }
+
+      // Requeue the taken cells; a cell edited again keeps its newer entry
+      for (const [key, update] of taken) {
+        if (this.pendingUpdates.has(key)) {
+          continue;
         }
-      });
+        this.pendingUpdates.set(key, update);
+        update.originalInput?.classList.remove('pending-save');
+        update.originalInput?.classList.add('save-error');
+      }
+      // The failed rows were not stored, so their older snapshot is the stored one
+      for (const [rowIndex, { before }] of rows) {
+        this.pendingBeforeRows.set(rowIndex, before);
+      }
     }
   }
 

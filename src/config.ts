@@ -13,7 +13,6 @@ export const CONFIG = {
   DB_REQUEST_TIMEOUT_MS: 8_000,
 
   // Editor (table view)
-  DEBOUNCE_DELAY: 500, // ms before flushing pending cell updates
   // Rows the Files grid loads; a longer table shows its first rows only.
   FILES_GRID_MAX_ROWS: 100_000,
   CLUSTERIZE_ROWS_IN_BLOCK: 50,
