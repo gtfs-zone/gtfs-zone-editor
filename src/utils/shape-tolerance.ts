@@ -6,17 +6,29 @@
 
 import { CONFIG } from '../config';
 
-const FT = 0.3048;
-
 /**
- * Slider stops in metres of allowed deviation, defined in feet. No dropped
- * point ends up further than this from the simplified line.
+ * Slider stops in metres of allowed deviation, one set for both unit systems.
+ * No dropped point ends up further than this from the simplified line.
  */
-export const SIMPLIFY_LEVELS = [1, 3, 5, 10, 25, 80].map((ft) => ft * FT);
+export const SIMPLIFY_LEVELS = [0.3, 1, 1.5, 3, 8, 25];
 
 const STORAGE_KEY = 'shape-simplify-tolerance-m';
 
-/** The stored tolerance, or the default when none (or no valid one) is stored. */
+/** The stop nearest to a tolerance in metres; a tie goes to the smaller stop. */
+export function nearestShapeTolerance(metres: number): number {
+  let nearest = SIMPLIFY_LEVELS[0];
+  for (const level of SIMPLIFY_LEVELS) {
+    if (Math.abs(level - metres) < Math.abs(nearest - metres)) {
+      nearest = level;
+    }
+  }
+  return nearest;
+}
+
+/**
+ * The stored tolerance, snapped to the nearest stop when it is off the set,
+ * or the default when none (or no number) is stored.
+ */
 export function getShapeTolerance(): number {
   let stored: string | null = null;
   try {
@@ -28,11 +40,18 @@ export function getShapeTolerance(): number {
     return CONFIG.SHAPE_CLEANUP_TOLERANCE_M;
   }
   const value = Number(stored);
-  if (!SIMPLIFY_LEVELS.includes(value)) {
+  if (stored.trim() === '' || !Number.isFinite(value)) {
     console.warn(
-      `[ShapeTolerance] stored tolerance ${stored} is not a slider stop, using the default`
+      `[ShapeTolerance] stored tolerance ${stored} is not a number, using the default`
     );
     return CONFIG.SHAPE_CLEANUP_TOLERANCE_M;
+  }
+  if (!SIMPLIFY_LEVELS.includes(value)) {
+    const snapped = nearestShapeTolerance(value);
+    console.log(
+      `[ShapeTolerance] stored tolerance ${stored} m is not a slider stop, snapped to ${snapped} m`
+    );
+    return snapped;
   }
   return value;
 }
