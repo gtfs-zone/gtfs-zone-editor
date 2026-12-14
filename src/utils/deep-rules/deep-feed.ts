@@ -9,6 +9,7 @@
  */
 
 import type { IssueCode } from '../issue-codes';
+import type { IssueText } from '../issue-text';
 
 export type Row = Record<string, string | undefined>;
 
@@ -36,6 +37,8 @@ export interface DeepIssue {
   field: string;
   value: string;
   message: string;
+  /** The message by key and raw values, formatted by Check. */
+  text?: IssueText;
 }
 
 export type Report = (issue: DeepIssue) => void;

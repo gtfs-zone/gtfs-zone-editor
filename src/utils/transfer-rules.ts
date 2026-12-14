@@ -11,6 +11,7 @@
  */
 
 import { t } from '../i18n/messages';
+import { withText } from './issue-text';
 import type { RuleProblem } from './issue-codes';
 import { greatCircleM, locationTypeOf, ownLatLon } from './stop-rules';
 
@@ -204,10 +205,13 @@ export function transferWarnings(
     out.push({
       code: 'transfer_distance_too_large',
       field: 'to_stop_id',
-      message: t('transferRule.distance', {
-        from: cell(transfer, 'from_stop_id'),
-        to: cell(transfer, 'to_stop_id'),
-        km: (distance / 1000).toFixed(1),
+      ...withText({
+        key: 'transferRule.distance',
+        params: {
+          from: cell(transfer, 'from_stop_id'),
+          to: cell(transfer, 'to_stop_id'),
+          distance_m: distance,
+        },
       }),
     });
   }
@@ -281,10 +285,13 @@ export function transferInfos(
     out.push({
       code: 'transfer_distance_above_2_km',
       field: 'to_stop_id',
-      message: t('transferRule.distance', {
-        from: cell(transfer, 'from_stop_id'),
-        to: cell(transfer, 'to_stop_id'),
-        km: (distance / 1000).toFixed(1),
+      ...withText({
+        key: 'transferRule.distance',
+        params: {
+          from: cell(transfer, 'from_stop_id'),
+          to: cell(transfer, 'to_stop_id'),
+          distance_m: distance,
+        },
       }),
     });
   }
@@ -299,10 +306,9 @@ export function transferInfos(
     out.push({
       code: 'transfer_walking_speed_too_fast',
       field: 'min_transfer_time',
-      message: t('transferRule.walkingSpeed', {
-        time,
-        distance: Math.round(distance),
-        speed: TRANSFER_WALK_MPS,
+      ...withText({
+        key: 'transferRule.walkingSpeed',
+        params: { time, distance_m: distance, speed_mps: TRANSFER_WALK_MPS },
       }),
     });
   }

@@ -65,6 +65,7 @@ function toMessage(issue: DeepIssue): ValidationMessage {
       field: issue.field,
       value: issue.value,
       detail: issue.message,
+      ...(issue.text && { text: issue.text }),
     },
     deep: true,
   };

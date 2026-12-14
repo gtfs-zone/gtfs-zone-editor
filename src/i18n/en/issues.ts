@@ -119,13 +119,13 @@ export const issues = {
   'issues.transferTripAndRoute': 'whose trip is not on the named route',
   'issues.transferTripAndStop': 'whose trip does not stop at the named stop',
   'issues.sameNameAndDescription': 'whose `stop_desc` repeats `stop_name`',
-  'issues.childStopTooFar': 'more than 10 km from their parent station',
+  'issues.childStopTooFar': 'more than {distance} from their parent station',
   'issues.irrelevantMaxSlope':
     'with `max_slope` on a `pathway_mode` other than walkway or moving sidewalk',
   'issues.pathwayLoop': 'that start and end at the same location',
   'issues.pathwayDanglingNode':
     'that are generic nodes connected to one location only',
-  'issues.transferTooFar': 'between stops more than 10 km apart',
+  'issues.transferTooFar': 'between stops more than {distance} apart',
   'issues.transferMidTripInSeat': 'that stay aboard mid-trip',
   'issues.transferInSeatRouteType':
     'that stay aboard between routes of different `route_type`',
@@ -133,11 +133,11 @@ export const issues = {
     'with a `platform_code` but no `parent_station`',
   'issues.parentMissingTimezone':
     'whose `stop_timezone` is ignored: the parent station has none',
-  'issues.childStopFar': '1 to 10 km from their parent station',
+  'issues.childStopFar': '{min} to {max} from their parent station',
   'issues.stopWithoutZone': 'without `zone_id` on a route with zone fares',
-  'issues.transferAbove2Km': 'between stops 2 to 10 km apart',
+  'issues.transferAbove2Km': 'between stops {min} to {max} apart',
   'issues.transferWalkingSpeed':
-    'whose `min_transfer_time` needs a walk faster than 2 m/s',
+    'whose `min_transfer_time` needs a walk faster than {speed}',
   'issues.noActiveDay': 'whose service runs on no day of the week',
   'issues.expiredCalendar': 'whose service has ended',
   'issues.feedExpiration7': 'whose `feed_end_date` is within 7 days',
@@ -311,7 +311,7 @@ export const issues = {
     'These services have the same calendar row (days and date range, or none) and the same `calendar_dates` rows. Merging points their trips and timeframes at the first service of each set and deletes the others, so every trip runs on the same dates.',
   'issues.duplicateStops': 'Stops with the same name close together',
   'issues.duplicateStopsNote':
-    'These stops share `stop_name`, `location_type`, `parent_station`, `platform_code`, `stop_code` and `level_id` and lie within {radius} m of each other. Merging points their `stop_times`, transfers and child stops at the first stop of each set and deletes the others. Check each set: stops for opposite directions can share a name.',
+    'These stops share `stop_name`, `location_type`, `parent_station`, `platform_code`, `stop_code` and `level_id` and lie within {distance} of each other. Merging points their `stop_times`, transfers and child stops at the first stop of each set and deletes the others. Check each set: stops for opposite directions can share a name.',
   'issues.copies': 'Copies: {ids}',
   'issues.mergeInto_one': 'Merge {count} copy into {keep}',
   'issues.mergeInto_other': 'Merge {count} copies into {keep}',
@@ -332,10 +332,10 @@ export const issues = {
   'issues.blockOverlap':
     'overlapping another trip of their `block_id` on a shared date',
   'issues.fastTravel': 'reached too fast from the stop before',
-  'issues.fastTravelFar': 'reached too fast from a stop over 10 km away',
-  'issues.stopTooFarFromShape': "more than 100 m from their trip's shape",
+  'issues.fastTravelFar': 'reached too fast from a stop over {distance} away',
+  'issues.stopTooFarFromShape': "more than {distance} from their trip's shape",
   'issues.stopTooFarFromShapeUserDistance':
-    "more than 100 m from their trip's shape at their `shape_dist_traveled`",
+    "more than {distance} from their trip's shape at their `shape_dist_traveled`",
   'issues.stopTooManyMatches':
     "whose stop matches their trip's shape in too many places",
   'issues.stopsOutOfOrder':

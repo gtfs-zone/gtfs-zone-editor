@@ -4,23 +4,23 @@ import type { validation as en } from '../en/validation';
 /** Validation messages, in German. */
 export const validation: Translation<typeof en> = {
   'deepRule.stopsTooClose':
-    "Haltestelle '{stop}' ist {distance} m von Haltestelle '{other}' entfernt, weniger als 2 m",
+    "Haltestelle '{stop}' ist {distance} von Haltestelle '{other}' entfernt, weniger als {limit}",
   'deepRule.stationsTooClose':
-    "Station '{stop}' ist {distance} m von Station '{other}' entfernt, weniger als 2 m",
+    "Station '{stop}' ist {distance} von Station '{other}' entfernt, weniger als {limit}",
   'deepRule.stopTooCloseToStation':
-    "Haltestelle '{stop}' ist {distance} m von Station '{station}' entfernt, die nicht ihre `parent_station` ist",
+    "Haltestelle '{stop}' ist {distance} von Station '{station}' entfernt, die nicht ihre `parent_station` ist",
   'deepRule.duplicateTrips':
     "Fahrt '{trip}' hat dieselbe `service_id`, dieselben Haltestellen und Zeiten wie Fahrt '{other}'",
   'deepRule.blockOverlap':
     "Fahrt '{trip}' überschneidet sich am {date} mit Fahrt '{other}' der `block_id` '{block}'",
   'deepRule.fastTravel':
-    "{speed} km/h über {distance} km von Haltestelle '{from}' zu Haltestelle '{to}' auf Fahrt '{trip}'",
+    "{speed} über {distance} von Haltestelle '{from}' zu Haltestelle '{to}' auf Fahrt '{trip}'",
   'deepRule.fastTravelFar':
-    "{speed} km/h über {distance} km von Haltestelle '{from}' zur fernen Haltestelle '{to}' auf Fahrt '{trip}'",
+    "{speed} über {distance} von Haltestelle '{from}' zur fernen Haltestelle '{to}' auf Fahrt '{trip}'",
   'deepRule.stopTooFarFromShape':
-    "Haltestelle '{stop}' ist {distance} m vom Linienverlauf '{shape}' der Fahrt '{trip}' entfernt, am nächsten bei {match}",
+    "Haltestelle '{stop}' ist {distance} vom Linienverlauf '{shape}' der Fahrt '{trip}' entfernt, am nächsten bei {match}",
   'deepRule.stopTooFarFromShapeUserDistance':
-    "Haltestelle '{stop}' ist {distance} m vom Linienverlauf '{shape}' der Fahrt '{trip}' an ihrer `shape_dist_traveled` entfernt ({match})",
+    "Haltestelle '{stop}' ist {distance} vom Linienverlauf '{shape}' der Fahrt '{trip}' an ihrer `shape_dist_traveled` entfernt ({match})",
   'deepRule.stopTooManyMatches':
     "Haltestelle '{stop}' passt an {count} Stellen auf den Linienverlauf '{shape}' der Fahrt '{trip}', am nächsten bei {match}",
   'deepRule.stopsOutOfOrder':
@@ -247,13 +247,13 @@ export const validation: Translation<typeof en> = {
   'stopRule.sameNameAndDescription':
     "`stop_desc` '{desc}' wiederholt `stop_name`; beschreiben Sie stattdessen den Ort",
   'stopRule.childTooFar':
-    "diese Haltestelle liegt {distance} m von ihrer `parent_station` '{parent}' entfernt, mehr als {limit} m",
+    "diese Haltestelle liegt {distance} von ihrer `parent_station` '{parent}' entfernt, mehr als {limit}",
   'stopRule.platformWithoutParent':
     "dieser Bahnsteig (`platform_code` '{code}') hat keine `parent_station`",
   'stopRule.parentMissingTimezone':
     "`stop_timezone` '{timezone}' wird ignoriert: `parent_station` '{parent}' hat keine `stop_timezone`, und ein Ort übernimmt die seines Elternorts",
   'stopRule.childFar':
-    "diese Haltestelle liegt {distance} m von ihrer `parent_station` '{parent}' entfernt, mehr als {limit} m",
+    "diese Haltestelle liegt {distance} von ihrer `parent_station` '{parent}' entfernt, mehr als {limit}",
   'stopRule.withoutZone':
     '`zone_id` ist leer, aber eine Linie, die `fare_rules` nach Zonen bepreist, hält hier',
   'pathwayRule.irrelevantMaxSlope':
@@ -262,7 +262,7 @@ export const validation: Translation<typeof en> = {
   'pathwayRule.danglingNode':
     "die Pathways dieses generischen Knotens führen nur zu einem Ort, '{stop}'",
   'transferRule.distance':
-    "`from_stop_id` '{from}' und `to_stop_id` '{to}' liegen {km} km auseinander",
+    "`from_stop_id` '{from}' und `to_stop_id` '{to}' liegen {distance} auseinander",
   'transferRule.midTripFrom':
     "ein Umstieg mit Sitzenbleiben verlässt `{tripField}` '{trip}' an der letzten Haltestelle, nicht an `{stopField}` '{stop}'",
   'transferRule.midTripTo':
@@ -270,7 +270,7 @@ export const validation: Translation<typeof en> = {
   'transferRule.inSeatRouteType':
     "`from_route_id` '{fromRoute}' hat `route_type`={fromType}, `to_route_id` '{toRoute}' hat `route_type`={toType}",
   'transferRule.walkingSpeed':
-    '`min_transfer_time`={time} s ist zu kurz, um {distance} m mit {speed} m/s zu gehen',
+    '`min_transfer_time`={time} s ist zu kurz, um {distance} mit {speed} zu gehen',
   'calendarRule.noActiveDay': 'monday bis sunday sind alle 0',
   'calendarRule.expired': 'der Dienst fährt zuletzt am {date}, vor heute',
   'calendarRule.feedExpiration':

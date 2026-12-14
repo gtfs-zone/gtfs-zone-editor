@@ -81,6 +81,7 @@ import { openStorage, showStorageModal } from './modules/storage-modal';
 import { deepRunCount } from './modules/check-deep';
 import { ShapesManager } from './modules/shapes-manager';
 import { DOCK_ICONS, NAVBAR_ACTIONS } from './modules/navbar-action-list';
+import { getUnits, setUnits } from './utils/units';
 import {
   renderDockIcons,
   renderNavbarActions,
@@ -482,6 +483,11 @@ export class GTFSEditor {
       document
         .getElementById('storage-btn')
         ?.addEventListener('click', () => openStorage());
+      // Switch units and reload, like the locale menu.
+      document.getElementById('units-toggle')?.addEventListener('click', () => {
+        setUnits(getUnits() === 'metric' ? 'imperial' : 'metric');
+        window.location.reload();
+      });
       initCheckBadge();
       initCheckLinks();
       // An entity page's issue markers come from the last pass, which lands

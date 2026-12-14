@@ -85,6 +85,7 @@ import type {
   IssueCode,
   RuleProblem,
 } from '../utils/issue-codes';
+import type { IssueText } from '../utils/issue-text';
 import {
   contrastRatio,
   isGtfsHexColor,
@@ -210,6 +211,8 @@ export interface ValidationEntity {
   cleanup?: { after: string; removes?: number; members?: string[] };
   /** The full message, shown in place of `field: value` (deep pass issues). */
   detail?: string;
+  /** The message by key and raw values, shown in place of `field: value`. */
+  text?: IssueText;
 }
 
 export interface ValidationMessage {
@@ -1084,6 +1087,7 @@ function stopAdvice(c: Sweep): void {
           id: rowId('stops', stop),
           field: problem.field,
           value: stop[problem.field] ?? '',
+          ...(problem.text && { text: problem.text }),
         }
       );
     for (const problem of stopWarnings(stop, parent)) {
@@ -2097,6 +2101,7 @@ function transfers(c: Sweep): void {
           id: rowId('transfers', row),
           field: problem.field,
           value: row[problem.field] ?? '',
+          ...(problem.text && { text: problem.text }),
         }
       );
     for (const problem of transferWarnings(row, ctx, routeTypes)) {

@@ -11,6 +11,7 @@
 
 import { t } from '../../i18n/messages';
 import type { IssueCode } from '../issue-codes';
+import { type IssueText, withText } from '../issue-text';
 import {
   type DeepFeed,
   type DeepRun,
@@ -43,22 +44,23 @@ function report(
   const match = formatCoord(at.lat, at.lon);
   let code: IssueCode;
   let message: string;
+  let text: IssueText | undefined;
   if (problem.type === 'stop_too_far_from_shape') {
     code = userDistance
       ? 'stop_too_far_from_shape_using_user_distance'
       : 'stop_too_far_from_shape';
-    message = t(
-      userDistance
+    ({ message, text } = withText({
+      key: userDistance
         ? 'deepRule.stopTooFarFromShapeUserDistance'
         : 'deepRule.stopTooFarFromShape',
-      {
+      params: {
         stop: stopId,
         shape: shapeId,
         trip: tripId,
-        distance: problem.match.geoDistanceToShape.toFixed(1),
+        distance_m: problem.match.geoDistanceToShape,
         match,
-      }
-    );
+      },
+    }));
   } else if (problem.type === 'stops_match_out_of_order') {
     code = 'stops_match_shape_out_of_order';
     message = t('deepRule.stopsOutOfOrder', {
@@ -85,6 +87,7 @@ function report(
     field: 'stop_id',
     value: stopId,
     message,
+    ...(text && { text }),
   });
 }
 

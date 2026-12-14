@@ -11,9 +11,7 @@ import {
   renderUploadIcon,
 } from 'gtfs-zone-web-common/ui/modal-utils';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
-import { formatDistance as formatMetric } from 'gtfs-zone-web-common/i18n/fmt';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
-import { getLocale } from 'gtfs-zone-web-common/i18n/index';
 import { metres } from 'gtfs-zone-web-common/gtfs/store/along-shape';
 import type { EditorFeed } from '../feed/editor-feed';
 import type { ShapeSequence } from '../feed/feed-worker-api';
@@ -50,7 +48,8 @@ import {
   shapeFeatureToPoints,
   shapeRowsToFeature,
 } from '../utils/shape-geojson';
-import { formatDistance, simplifyShapeRows } from '../utils/shape-simplify';
+import { simplifyShapeRows } from '../utils/shape-simplify';
+import { formatDistance, formatLength, getUnits } from '../utils/units';
 import { getShapeTolerance } from '../utils/shape-tolerance';
 import { t, tHtml } from '../i18n/messages';
 
@@ -67,17 +66,6 @@ export interface ShapeViewDependencies {
 /** Scopes the exchange block's selectors to this shape. */
 function exchangeId(shape_id: string): string {
   return `shape-page-${shape_id}`;
-}
-
-/** Miles in English, metres or kilometres elsewhere. */
-function formatLength(lengthMetres: number): string {
-  return getLocale() === 'en'
-    ? formatNumber(lengthMetres / 1609.344, {
-        style: 'unit',
-        unit: 'mile',
-        maximumFractionDigits: 1,
-      })
-    : formatMetric(lengthMetres);
 }
 
 /** Sum of the haversine distances between consecutive points. */
@@ -276,7 +264,7 @@ export class ShapeViewController {
           <div class="card-body p-4">
             <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
               ${stat(t('shapes.colPoints'), formatNumber(rows.length))}
-              ${stat(t('view.shapeLength'), escapeHtml(formatLength(shapeLength(rows))))}
+              ${stat(t('view.shapeLength'), escapeHtml(formatLength(shapeLength(rows), getUnits())))}
               ${stat(t('view.shapeTrips'), formatNumber(tripCount))}
               ${stat(gtfsName('shape_dist_traveled'), escapeHtml(distTraveledLabel(rows)), false)}
               ${stat(
@@ -284,7 +272,7 @@ export class ShapeViewController {
                 escapeHtml(
                   t('view.shapeDropsAt', {
                     points: t('shapes.points', { count: dropped }),
-                    distance: formatDistance(tolerance),
+                    distance: formatDistance(tolerance, getUnits()),
                   })
                 ),
                 false

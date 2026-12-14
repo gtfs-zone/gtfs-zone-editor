@@ -23,7 +23,8 @@ import { renderEntityChip } from '../utils/entity-references';
 import { routeColor } from 'gtfs-zone-web-common/gtfs/route-colors';
 import { navigateToShape, openTimetable } from './navigation-actions';
 import { pageStateHref } from './page-state-manager';
-import { formatDistance, simplifyShapeRows } from '../utils/shape-simplify';
+import { simplifyShapeRows } from '../utils/shape-simplify';
+import { formatDistance, getUnits } from '../utils/units';
 import { SIMPLIFY_LEVELS, shapeToleranceLevel } from '../utils/shape-tolerance';
 import { openCheck } from './check-modal';
 import { CLEANUP_KEYS } from './feed-issues';
@@ -55,11 +56,10 @@ import {
   type LazyList,
 } from 'gtfs-zone-web-common/ui/lazy-list';
 
-/** "Within 16 ft (5 m) of the original line." for a slider stop. */
+/** "Within 1 m of the original line." for a slider stop. */
 function toleranceSentence(toleranceMetres: number): string {
   return t('shapes.within', {
-    distance: formatDistance(toleranceMetres),
-    metres: toleranceMetres,
+    distance: formatDistance(toleranceMetres, getUnits()),
   });
 }
 
@@ -626,7 +626,7 @@ async function pickSimplifyLevel(
         <fieldset class="fieldset">
           <input id="simplify-level" class="range range-primary w-full" type="range" min="0" max="${SIMPLIFY_LEVELS.length - 1}" step="1" value="${startIndex}" />
           <div class="flex justify-between text-xs text-base-content/60 px-1">
-            ${SIMPLIFY_LEVELS.map((toleranceMetres) => `<span>${escapeHtml(formatDistance(toleranceMetres))}</span>`).join('')}
+            ${SIMPLIFY_LEVELS.map((toleranceMetres) => `<span>${escapeHtml(formatDistance(toleranceMetres, getUnits()))}</span>`).join('')}
           </div>
         </fieldset>
         <p id="simplify-headline" class="text-sm font-medium">${escapeHtml(toleranceSentence(SIMPLIFY_LEVELS[startIndex]))}</p>
@@ -1277,8 +1277,8 @@ export class ShapesManager {
           removed,
         }),
         t('shapes.deviation', {
-          max: formatDistance(deviation.max),
-          mean: formatDistance(deviation.mean),
+          max: formatDistance(deviation.max, getUnits()),
+          mean: formatDistance(deviation.mean, getUnits()),
         }),
       ].join('\n');
     };

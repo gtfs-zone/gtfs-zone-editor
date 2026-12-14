@@ -3,8 +3,6 @@ import type { shapes as en } from '../en/shapes';
 
 /** Shapes manager, in French. */
 export const shapes: Translation<typeof en> = {
-  'shapes.feet': '{n} ft',
-  'shapes.metres': '{n} m',
   'shapes.within': "À moins de {distance} de la ligne d'origine.",
   'shapes.noShapesTxt':
     'Pas de `shapes.txt` dans ce flux, ou il ne contient aucune ligne.',

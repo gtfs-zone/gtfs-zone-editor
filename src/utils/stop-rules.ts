@@ -14,6 +14,7 @@
  */
 
 import { t } from '../i18n/messages';
+import { withText } from './issue-text';
 import type { IssueCode, RuleProblem } from './issue-codes';
 
 type StopRow = Record<string, string | undefined>;
@@ -231,10 +232,13 @@ export function stopWarnings(
     out.push({
       code: 'child_stop_too_far_from_parent_station',
       field: 'parent_station',
-      message: t('stopRule.childTooFar', {
-        distance: Math.round(distance),
-        parent: cell(row, 'parent_station'),
-        limit: CHILD_TOO_FAR_M,
+      ...withText({
+        key: 'stopRule.childTooFar',
+        params: {
+          distance_m: distance,
+          parent: cell(row, 'parent_station'),
+          limit_m: CHILD_TOO_FAR_M,
+        },
       }),
     });
   }
@@ -315,10 +319,13 @@ export function stopInfos(
     out.push({
       code: 'child_stop_far_from_parent_station',
       field: 'parent_station',
-      message: t('stopRule.childFar', {
-        distance: Math.round(distance),
-        parent: parentId,
-        limit: CHILD_FAR_M,
+      ...withText({
+        key: 'stopRule.childFar',
+        params: {
+          distance_m: distance,
+          parent: parentId,
+          limit_m: CHILD_FAR_M,
+        },
       }),
     });
   }

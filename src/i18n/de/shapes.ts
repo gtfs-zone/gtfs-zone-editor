@@ -3,8 +3,6 @@ import type { shapes as en } from '../en/shapes';
 
 /** Shapes manager, in German. */
 export const shapes: Translation<typeof en> = {
-  'shapes.feet': '{n} ft',
-  'shapes.metres': '{n} m',
   'shapes.within':
     'Höchstens {distance} von der ursprünglichen Linie entfernt.',
   'shapes.noShapesTxt':

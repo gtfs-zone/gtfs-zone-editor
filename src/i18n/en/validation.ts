@@ -1,23 +1,23 @@
 /** Validation messages, in English. */
 export const validation = {
   'deepRule.stopsTooClose':
-    "stop '{stop}' is {distance} m from stop '{other}', less than 2 m",
+    "stop '{stop}' is {distance} from stop '{other}', less than {limit}",
   'deepRule.stationsTooClose':
-    "station '{stop}' is {distance} m from station '{other}', less than 2 m",
+    "station '{stop}' is {distance} from station '{other}', less than {limit}",
   'deepRule.stopTooCloseToStation':
-    "stop '{stop}' is {distance} m from station '{station}', which is not its `parent_station`",
+    "stop '{stop}' is {distance} from station '{station}', which is not its `parent_station`",
   'deepRule.duplicateTrips':
     "trip '{trip}' has the same `service_id`, stops and times as trip '{other}'",
   'deepRule.blockOverlap':
     "trip '{trip}' overlaps trip '{other}' of `block_id` '{block}' on {date}",
   'deepRule.fastTravel':
-    "{speed} km/h over {distance} km from stop '{from}' to stop '{to}' on trip '{trip}'",
+    "{speed} over {distance} from stop '{from}' to stop '{to}' on trip '{trip}'",
   'deepRule.fastTravelFar':
-    "{speed} km/h over {distance} km from stop '{from}' to the far stop '{to}' on trip '{trip}'",
+    "{speed} over {distance} from stop '{from}' to the far stop '{to}' on trip '{trip}'",
   'deepRule.stopTooFarFromShape':
-    "stop '{stop}' is {distance} m from shape '{shape}' of trip '{trip}', closest at {match}",
+    "stop '{stop}' is {distance} from shape '{shape}' of trip '{trip}', closest at {match}",
   'deepRule.stopTooFarFromShapeUserDistance':
-    "stop '{stop}' is {distance} m from shape '{shape}' of trip '{trip}' at its `shape_dist_traveled` ({match})",
+    "stop '{stop}' is {distance} from shape '{shape}' of trip '{trip}' at its `shape_dist_traveled` ({match})",
   'deepRule.stopTooManyMatches':
     "stop '{stop}' matches shape '{shape}' of trip '{trip}' in {count} places, closest at {match}",
   'deepRule.stopsOutOfOrder':
@@ -232,13 +232,13 @@ export const validation = {
   'stopRule.sameNameAndDescription':
     "`stop_desc` '{desc}' repeats `stop_name`; describe the location instead",
   'stopRule.childTooFar':
-    "this stop is {distance} m from its `parent_station` '{parent}', more than {limit} m",
+    "this stop is {distance} from its `parent_station` '{parent}', more than {limit}",
   'stopRule.platformWithoutParent':
     "this platform (`platform_code` '{code}') has no `parent_station`",
   'stopRule.parentMissingTimezone':
     "`stop_timezone` '{timezone}' is ignored: `parent_station` '{parent}' has no `stop_timezone`, and a location takes its parent's",
   'stopRule.childFar':
-    "this stop is {distance} m from its `parent_station` '{parent}', more than {limit} m",
+    "this stop is {distance} from its `parent_station` '{parent}', more than {limit}",
   'stopRule.withoutZone':
     '`zone_id` is empty, but a route that `fare_rules` prices by zone stops here',
   'pathwayRule.irrelevantMaxSlope':
@@ -247,7 +247,7 @@ export const validation = {
   'pathwayRule.danglingNode':
     "this generic node's pathways lead to one location only, '{stop}'",
   'transferRule.distance':
-    "`from_stop_id` '{from}' and `to_stop_id` '{to}' are {km} km apart",
+    "`from_stop_id` '{from}' and `to_stop_id` '{to}' are {distance} apart",
   'transferRule.midTripFrom':
     "an in-seat transfer leaves `{tripField}` '{trip}' at its last stop, not at `{stopField}` '{stop}'",
   'transferRule.midTripTo':
@@ -255,7 +255,7 @@ export const validation = {
   'transferRule.inSeatRouteType':
     "`from_route_id` '{fromRoute}' has `route_type`={fromType}, `to_route_id` '{toRoute}' has `route_type`={toType}",
   'transferRule.walkingSpeed':
-    '`min_transfer_time`={time} s is too short to walk {distance} m at {speed} m/s',
+    '`min_transfer_time`={time} s is too short to walk {distance} at {speed}',
   'calendarRule.noActiveDay': 'monday to sunday are all 0',
   'calendarRule.expired': 'the service last runs on {date}, before today',
   'calendarRule.feedExpiration':
