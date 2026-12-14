@@ -188,6 +188,19 @@ export class InteractionHandler {
       }
     });
 
+    // Route labels open their route, like the line under them.
+    this.map.on('mouseenter', 'routes-label', () => {
+      if (this.currentMode === MapMode.NAVIGATE && !this.isDragging) {
+        this.map.getCanvas().style.cursor = 'pointer';
+      }
+    });
+
+    this.map.on('mouseleave', 'routes-label', () => {
+      if (!this.isDragging) {
+        this.updateCursor(this.currentMode);
+      }
+    });
+
     // Zone polygons. Registered up front like the route handlers above: the
     // layer is added later, when a feed with locations.geojson loads.
     this.map.on('mouseenter', 'zones-fill', () => {
@@ -254,6 +267,18 @@ export class InteractionHandler {
    * Handle navigation mode clicks (stops, pathways, and routes)
    */
   private handleNavigationClick(e: MapMouseEvent): void {
+    // A route label is drawn above stops, so it wins the click.
+    const labelFeatures = this.queryFeaturesOnLayers(e.point, ['routes-label']);
+
+    if (labelFeatures.length > 0) {
+      const route_id = labelFeatures[0].properties?.route_id;
+      if (route_id && this.callbacks.onRouteClick) {
+        console.log('clicked on route label', route_id);
+        this.callbacks.onRouteClick(route_id);
+      }
+      return;
+    }
+
     // Query features at click point, prioritizing stops over pathways over routes
     const stopFeatures = this.queryFeaturesOnLayers(e.point, [
       'stops-clickarea',
