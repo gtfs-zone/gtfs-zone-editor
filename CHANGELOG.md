@@ -1,3 +1,84 @@
+## v0.51.0-beta.0 (2026-12-14)
+
+### Feat
+
+- **feed**: service and trip rename matchers, services settled by trips
+- **feed**: stop and shape rename matchers
+- **feed**: findRenames with agency and route matchers
+- **feed**: Hasher for rename signatures
+- **feed**: service dates, window, clip and day hash for rename matching
+- **feed**: re-diff only the keys and groups an edit, undo or redo touches
+- **feed**: touchedKeys gives the keys or groups a patch touches per table
+- **feed**: diff shapes per shape_id, points paired by shape_pt_sequence
+- **feed**: diff stop_times per trip, rows paired by stop_sequence
+- **feed**: report one-sided columns per table in the diff summary
+- **feed**: expose the diff through EditorFeed
+- **feed**: diff the ordinary tables against the reference
+- **feed**: add diff cell comparison
+- **feed**: open and close the diff reference as a read-only store
+- **units**: send fast travel speeds and distances as raw values
+- **units**: send stop to shape distances as metres
+- **units**: send stop and station distances as metres
+- **units**: carry deep issue text to Check
+- **units**: send stop and transfer distances as metres, formatted in the current units by Check
+- **units**: carry issue messages as key and raw values, formatted in the current units by Check
+- **units**: format the shape distance and walking speed Check labels in the current units
+- **units**: format the Check distance labels and duplicate stop radius in the current units
+- **units**: add a metric / imperial toggle to the navbar
+- **units**: make the shape tolerance stops metric with a 1 m default
+- **units**: add the units setting and distance, length and speed formatters
+- **check**: flag empty optional fields worth filling as missing_suggested_field
+- **check**: detail missing recommended trip fields by route and service
+- **check**: link feed_info issues to the home page
+- **timetable**: focus a trip named by a hash change in the open timetable
+- **timetable**: decide whether a hash change rebuilds the open timetable or focuses a trip
+- **shapes**: focus each trip in the shape page's timetable links
+- **check**: focus the trip in a trips.txt row's timetable link
+- **timetable**: drop a deleted trip from the hash
+- **timetable**: highlight a focused trip's column, then fade it out
+- **timetable**: scroll a hash trip's column into view on open
+- **timetable**: add contentLeft to place a column in its scroll container
+- **timetable**: open a hash trip's own timetable and warn when it is missing
+- **timetable**: resolve the timetable a hash trip runs in
+- **timetable**: add tripColumnScrollLeft to centre a trip column
+- **timetable**: mark each trip header cell with data-trip-col
+- **timetable**: open the timetable modal on an optional trip
+- **timetable**: follow trip_id renames into the timetable modal
+- **timetable**: carry an optional trip_id in the timetable modal hash
+- **validation**: add rawCellError for raw file table cells
+- **storage**: count the reference file in saved feed sizes
+- **feed**: keep the imported base as the diff reference file
+- **storage**: link the export size view to saved feeds and browser usage
+- **storage**: open the Storage modal on the current feed's export size
+- **navbar**: add a Storage button beside Check
+- **shapes**: default simplify tolerance to 3 ft with feet-based slider stops
+- **map**: shared station internals faded in by zoom
+
+### Fix
+
+- **feed**: show the matched live row for duplicate-key diff entries
+- **feed-issues**: render issue text with styled field names in row issue tooltips
+- **units**: show the shapes.within tolerance as a formatted distance only
+- **editor**: save only committed raw table cells, keeping cells being typed in pending
+- **editor**: run raw table saves one at a time
+- **editor**: clear error styling when an invalid raw table cell reverts
+- **editor**: take raw table pending edits before saving and requeue them on failure
+- **editor**: save raw table cells on commit and revert invalid ones to their value at focus
+- **editor**: reject invalid raw file table cells with their message
+- **deps**: update gtfs-zone-web-common to v12.0.1
+- **translations**: stack rejection toasts like other editable cells
+- **translations**: reject a translation that does not fit its field's type in every pane
+- **translations**: show the validation message on every rejected matrix cell commit
+
+### Refactor
+
+- **feed**: move per-group row pairing out of the stop_times diff
+- **feed**: export the patch key helpers
+- **feed**: read helpers take a ReferenceStore
+- **units**: drop the English-means-feet formatters and format through the units setting
+- **storage**: drop strings left from the level 1 chooser
+- **feed-page**: remove the Storage section from the feed page
+
 ## v0.50.0 (2026-12-12)
 
 ### Feat
