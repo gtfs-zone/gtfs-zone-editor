@@ -15,7 +15,8 @@
  * Making a feed active deletes every other unedited stored feed.
  *
  * Diff mode: `openReference()` loads the reference file as a second,
- * read-only store and `closeReference()` drops it.
+ * read-only store and diffs it against the live one; `closeReference()`
+ * drops both. `diffSummary`, `diffList` and `diffEntity` read the diff.
  */
 
 import type {
@@ -34,12 +35,19 @@ import { CONFIG } from '../config';
 import { QUOTA_MESSAGE } from './quota';
 import type { FeedPatch, FeedPatchRecord, PatchRename } from '../types/patch';
 import { applyPatch, applyPatches, rowByKey } from './patch-apply';
-import { patchTargets } from './patch-build';
+import { patchTargets, touchedKeys, type TouchedKeys } from './patch-build';
 import { FeedValidator, type ValidateStep } from './feed-validate';
 import { DeepValidator, type DeepStep } from './feed-validate-deep';
 import { FeedExporter, type ExportStep } from './feed-export';
 import { normalizeNetworks } from './feed-networks';
-import { FeedReference } from './feed-reference';
+import {
+  FeedDiff,
+  type DiffCounts,
+  type DiffEntity,
+  type DiffEntry,
+  type DiffGroupEntity,
+} from './feed-diff';
+import { FeedReference, type ReferenceStore } from './feed-reference';
 import { MapTiles, type MapRoutesBuilt, type MapTileLayer } from './map-tiles';
 import {
   FeedDb,
@@ -109,7 +117,7 @@ function matcher(conds: Cond[]): (get: (col: string) => string) => boolean {
 }
 
 /** stop_times rows matching `conds`, using the trip or stop index when one applies. */
-function stopTimesWhere(s: FeedStore, conds: Cond[]): Row[] {
+function stopTimesWhere(s: ReferenceStore, conds: Cond[]): Row[] {
   const match = matcher(conds);
   // The values a column is limited to, or null when no condition limits it.
   const valuesOf = (col: string): string[] | null => {
@@ -135,7 +143,7 @@ function stopTimesWhere(s: FeedStore, conds: Cond[]): Row[] {
 }
 
 /** Rows of `table` matching `conds`, in table order. */
-function where(s: FeedStore, table: string, conds: Cond[]): Row[] {
+export function where(s: ReferenceStore, table: string, conds: Cond[]): Row[] {
   if (!s.hasTable(table)) {
     return [];
   }
@@ -175,7 +183,7 @@ function where(s: FeedStore, table: string, conds: Cond[]): Row[] {
 }
 
 /** The first `limit` rows of `table`, in table order (per trip / shape for the grouped ones). */
-function head(s: FeedStore, table: string, limit: number): Row[] {
+function head(s: ReferenceStore, table: string, limit: number): Row[] {
   if (!s.hasTable(table)) {
     return [];
   }
@@ -198,7 +206,7 @@ function head(s: FeedStore, table: string, limit: number): Row[] {
 }
 
 /** Distinct non-empty values of `col` in `table`. */
-function distinct(s: FeedStore, table: string, col: string): string[] {
+function distinct(s: ReferenceStore, table: string, col: string): string[] {
   const out = new Set<string>();
   if (!s.hasTable(table)) {
     return [];
@@ -608,6 +616,14 @@ export function feedWorkerApi(
   const deep = new DeepValidator();
   const exporter = new FeedExporter();
   const mapTiles = new MapTiles();
+  /** The full diff while the reference is open. */
+  let diff: FeedDiff | null = null;
+  const requireDiff = (): FeedDiff => {
+    if (!diff) {
+      throw new Error('[FeedWorker] no diff; call openReference');
+    }
+    return diff;
+  };
 
   const bindLog = async (feedId: string): Promise<FeedLog> => {
     if (log) {
@@ -693,6 +709,11 @@ export function feedWorkerApi(
       throw quotaAware(err);
     }
     state = next;
+    if (diff) {
+      const touched: TouchedKeys = new Map();
+      patches.forEach((p) => touchedKeys(p, touched));
+      diff.update(store, touched);
+    }
     const renames = patches
       .map((p) => renameOf(p, dir))
       .filter((r): r is PatchRename => r !== null);
@@ -758,6 +779,7 @@ export function feedWorkerApi(
       applyPatch(store, patch, 'inverse');
       throw quotaAware(err);
     }
+    diff?.update(store, touchedKeys(patch));
     console.log(`[FeedWorker] recorded patch ${state.currentVersion}`);
     return versions();
   };
@@ -1007,7 +1029,9 @@ export function feedWorkerApi(
         );
       }
       try {
-        return (await reference.open(s.referenceName)).counts();
+        const ref = await reference.open(s.referenceName);
+        diff ??= FeedDiff.compute(ref, ctx.store());
+        return ref.counts();
       } catch (err) {
         console.error(
           `[FeedWorker] could not open the reference ${s.referenceName}`,
@@ -1017,8 +1041,33 @@ export function feedWorkerApi(
       }
     },
 
-    /** Drop the reference store. Does nothing when none is open. */
-    closeReference: (): void => reference.close(),
+    /** Drop the reference store and its diff. Does nothing when none is open. */
+    closeReference: (): void => {
+      diff = null;
+      reference.close();
+    },
+
+    /** Per table: added, removed and changed rows, and formatting-only changes. */
+    diffSummary: (): Record<string, DiffCounts> => requireDiff().summary(),
+
+    /** Differing rows of `table`, keyed, in a stable order. */
+    diffList: (
+      table: string,
+      offset: number,
+      limit: number
+    ): (DiffEntry & { key: string })[] =>
+      requireDiff().list(table, offset, limit),
+
+    /**
+     * One differing row with its reference and live rows; null when
+     * unchanged. For stop_times, `key` is a trip_id and the entity holds
+     * every row of the trip on both sides.
+     */
+    diffEntity: (
+      table: string,
+      key: string
+    ): DiffEntity | DiffGroupEntity | null =>
+      requireDiff().entity(ctx.store(), table, key),
 
     state: (): FeedState => ({ ...requireState() }),
     versions,

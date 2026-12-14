@@ -20,11 +20,12 @@ import type {
 import type { FeedPatch, PatchData, SingleGTFSPatch } from '../types/patch';
 import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import { generateCompositeKeyFromRecord } from '../utils/gtfs-primary-keys';
+import type { ReferenceStore } from './feed-reference';
 
 export type Direction = 'forward' | 'inverse';
 
 /** Tables stored per group: the group column is their first key field. */
-const GROUPED: Record<string, string> = {
+export const GROUPED: Record<string, string> = {
   stop_times: 'trip_id',
   shapes: 'shape_id',
 };
@@ -146,7 +147,7 @@ function stepsOf(patch: FeedPatch, dir: Direction): Step[] {
  * key on every non-empty field, so a column added after the patch was
  * recorded does not change the key.
  */
-function keyOf(table: string, row: Row): string {
+export function keyOf(table: string, row: Row): string {
   const pk = getGTFSPrimaryKey(table);
   if (pk && pk.type !== 'all_fields') {
     return generateCompositeKeyFromRecord(table, row);
@@ -159,7 +160,7 @@ function keyOf(table: string, row: Row): string {
 }
 
 /** `key` with the all-fields form's empty `field=` parts dropped. */
-function normalizeKey(table: string, key: string): string {
+export function normalizeKey(table: string, key: string): string {
   const pk = getGTFSPrimaryKey(table);
   if (pk && pk.type !== 'all_fields') {
     return key;
@@ -174,7 +175,7 @@ function normalizeKey(table: string, key: string): string {
  * The value of the table's first key field that a key names, as far as the
  * key string tells. Null when it cannot (no stated key, or all fields).
  */
-function firstValue(
+export function firstValue(
   table: string,
   key: string,
   firstNow: string | null
@@ -227,7 +228,11 @@ function matches(table: string, row: Row, look: Lookup): boolean {
  * The row a primary key string names, or null. Same lookup an update or a
  * delete uses.
  */
-export function rowByKey(s: FeedStore, table: string, key: string): Row | null {
+export function rowByKey(
+  s: ReferenceStore,
+  table: string,
+  key: string
+): Row | null {
   if (!s.hasTable(table)) {
     return null;
   }
