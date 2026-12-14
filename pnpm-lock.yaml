@@ -34,7 +34,7 @@ importers:
         version: https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc
       gtfs-zone-web-common:
         specifier: github:gtfs-zone/gtfs-zone-web-common#v12.0.1
-        version: https://codeload.github.com/gtfs-zone/gtfs-zone-web-common/tar.gz/0397cfa55154d2c496e3b5d3efc1b8a16638f4dd(@argos-ci/playwright@7.10.3(@types/node@26.6.11)(supports-color@7.2.0))(@leeoniya/ufuzzy@1.0.19)(@maplibre/geojson-vt@6.3.3)(@maplibre/vt-pbf@4.3.3)(@playwright/test@1.65.1)(fflate@0.8.3)(gtfs-realtime-bindings@2.2.0)(gtfs-zone-vocab@https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc)(maplibre-gl@6.20.0)(papaparse@5.7.1)(pmtiles@4.5.0)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(zod@4.6.7)
+        version: https://codeload.github.com/gtfs-zone/gtfs-zone-web-common/tar.gz/0397cfa55154d2c496e3b5d3efc1b8a16638f4dd(@argos-ci/playwright@8.0.3(@types/node@26.6.11)(supports-color@7.2.0))(@leeoniya/ufuzzy@1.0.19)(@maplibre/geojson-vt@6.3.3)(@maplibre/vt-pbf@4.3.3)(@playwright/test@1.65.1)(fflate@0.8.3)(gtfs-realtime-bindings@2.2.0)(gtfs-zone-vocab@https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc)(maplibre-gl@6.20.0)(papaparse@5.7.1)(pmtiles@4.5.0)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(zod@4.6.7)
       idb:
         specifier: ^8.0.3
         version: 8.0.4
@@ -49,8 +49,8 @@ importers:
         version: 4.6.7
     devDependencies:
       '@argos-ci/playwright':
-        specifier: ^7.10.3
-        version: 7.10.3(@types/node@26.6.11)(supports-color@7.2.0)
+        specifier: ^8.0.0
+        version: 8.0.3(@types/node@26.6.11)(supports-color@7.2.0)
       '@eslint/js':
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.16.0(jiti@2.7.0)(supports-color@7.2.0))
@@ -127,24 +127,24 @@ packages:
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
 
-  '@argos-ci/api-client@0.36.0':
-    resolution: {integrity: sha512-DP2C0SVHloA1EUkiiIBDjEkYGyr/yIXWMVEm8PgxPTo49tXkeYPTvPePPvzjlcR06NHgbGBNgxuIRqKh0EJ0Xw==}
+  '@argos-ci/api-client@0.40.0':
+    resolution: {integrity: sha512-CbYSRdVvmH9jWaSR8clRWP1fogm3S+qMzJLRG8DOwuBb0YaTBiioRQtrao/XAKlDKHhL12tkTss/NIul2DqPtQ==}
     engines: {node: '>=22.0.0'}
 
   '@argos-ci/browser@6.6.1':
     resolution: {integrity: sha512-duIrTsl7FM3tQsh8IqSkfr5+DBXoODOHC8l4sv7s1Vp1BgjfNcF1xI6meDap6avZpG2oUCiJAb10rZCqUWlKsQ==}
     engines: {node: '>=22.0.0'}
 
-  '@argos-ci/core@6.10.0':
-    resolution: {integrity: sha512-9UcRyvkJ45PanyzeEhCUgLySb2x+KqRSMAr+zX/WbAUEN7fLIO6uYHhgaARD7hVK4mAExxu5zueffPq73d3/ng==}
+  '@argos-ci/core@7.1.1':
+    resolution: {integrity: sha512-YHNqAdC9l+eGMY2qhuoiQfX5iXH+tE0e952XjW5yg9moAZghyZZswa5G231/V8KtM0WbyAFGH8hzutzLAhFCVg==}
     engines: {node: '>=22.0.0'}
 
-  '@argos-ci/playwright@7.10.3':
-    resolution: {integrity: sha512-OpO62wwgR9l5Qg+pjLfz8XjclF2Er6X5/iNvoNwMuud7+AemqcwO4Il6tP4/P1SKm7QDVdguUq9iWAUka23yew==}
+  '@argos-ci/playwright@8.0.3':
+    resolution: {integrity: sha512-4zs29hrvb+rmxt3dduLEEIAaZxbL/U24gT5T7BwH4LR4Xo9FXX4FGgERdNivSgnzNQnxpZKDQ2cpfXYK29GVZQ==}
     engines: {node: '>=22.0.0'}
 
-  '@argos-ci/util@4.4.0':
-    resolution: {integrity: sha512-hRmaotRT3WOsQKzheSJXuRTxPhq+77EfXdqyNhw0mzqOU9YtWNcGqgfp55y97Gd7sMOTxHZI9my2IIMS9KLypA==}
+  '@argos-ci/util@5.0.0':
+    resolution: {integrity: sha512-AuXRAd+26MQeSGbIrBaKXdgiV/LlSoVTeqk0OsWzPyWeo80X91oFAWXjdc2Nt9vniwkxfE5kbbSE4o6BhWYuuw==}
     engines: {node: '>=22.0.0'}
 
   '@babel/helper-string-parser@7.29.15':
@@ -1847,8 +1847,8 @@ packages:
     resolution: {integrity: sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw==}
     engines: {node: '>=10'}
 
-  p-retry@8.0.1:
-    resolution: {integrity: sha512-NAigyu8hfvJe7MsS18mnc4is0MZtau3QMdBklaJKK23oBQb6occO3UPM3vHmTckW8KhfyjMZaUOqdTFEYliHgg==}
+  p-retry@9.0.0:
+    resolution: {integrity: sha512-HuEats8gYn/UUYa5uyveyQGv75mQmwdFtuMgnZlS12dj/7bdnJSO6keaTjgcZUhvkANTj5EO3lACUmV3xmgj0Q==}
     engines: {node: '>=22'}
 
   package-manager-detector@1.10.0:
@@ -2259,43 +2259,43 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@argos-ci/api-client@0.36.0(supports-color@7.2.0)':
+  '@argos-ci/api-client@0.40.0(supports-color@7.2.0)':
     dependencies:
       debug: 4.4.3(supports-color@7.2.0)
       openapi-fetch: 0.17.0
-      p-retry: 8.0.1
+      p-retry: 9.0.0
     transitivePeerDependencies:
       - supports-color
 
   '@argos-ci/browser@6.6.1': {}
 
-  '@argos-ci/core@6.10.0(@types/node@26.6.11)(supports-color@7.2.0)':
+  '@argos-ci/core@7.1.1(@types/node@26.6.11)(supports-color@7.2.0)':
     dependencies:
-      '@argos-ci/api-client': 0.36.0(supports-color@7.2.0)
-      '@argos-ci/util': 4.4.0
+      '@argos-ci/api-client': 0.40.0(supports-color@7.2.0)
+      '@argos-ci/util': 5.0.0
       convict: 6.2.5
       debug: 4.4.3(supports-color@7.2.0)
       fast-glob: 3.3.3
       mime-types: 3.0.2
-      p-retry: 8.0.1
+      p-retry: 9.0.0
       sharp: 0.35.6(@types/node@26.6.11)
       tmp: 0.2.7
     transitivePeerDependencies:
       - '@types/node'
       - supports-color
 
-  '@argos-ci/playwright@7.10.3(@types/node@26.6.11)(supports-color@7.2.0)':
+  '@argos-ci/playwright@8.0.3(@types/node@26.6.11)(supports-color@7.2.0)':
     dependencies:
       '@argos-ci/browser': 6.6.1
-      '@argos-ci/core': 6.10.0(@types/node@26.6.11)(supports-color@7.2.0)
-      '@argos-ci/util': 4.4.0
+      '@argos-ci/core': 7.1.1(@types/node@26.6.11)(supports-color@7.2.0)
+      '@argos-ci/util': 5.0.0
       chalk: 6.0.1
       debug: 4.4.3(supports-color@7.2.0)
     transitivePeerDependencies:
       - '@types/node'
       - supports-color
 
-  '@argos-ci/util@4.4.0': {}
+  '@argos-ci/util@5.0.0': {}
 
   '@babel/helper-string-parser@7.29.15': {}
 
@@ -3425,7 +3425,7 @@ snapshots:
 
   gtfs-zone-vocab@https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc: {}
 
-  gtfs-zone-web-common@https://codeload.github.com/gtfs-zone/gtfs-zone-web-common/tar.gz/0397cfa55154d2c496e3b5d3efc1b8a16638f4dd(@argos-ci/playwright@7.10.3(@types/node@26.6.11)(supports-color@7.2.0))(@leeoniya/ufuzzy@1.0.19)(@maplibre/geojson-vt@6.3.3)(@maplibre/vt-pbf@4.3.3)(@playwright/test@1.65.1)(fflate@0.8.3)(gtfs-realtime-bindings@2.2.0)(gtfs-zone-vocab@https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc)(maplibre-gl@6.20.0)(papaparse@5.7.1)(pmtiles@4.5.0)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(zod@4.6.7):
+  gtfs-zone-web-common@https://codeload.github.com/gtfs-zone/gtfs-zone-web-common/tar.gz/0397cfa55154d2c496e3b5d3efc1b8a16638f4dd(@argos-ci/playwright@8.0.3(@types/node@26.6.11)(supports-color@7.2.0))(@leeoniya/ufuzzy@1.0.19)(@maplibre/geojson-vt@6.3.3)(@maplibre/vt-pbf@4.3.3)(@playwright/test@1.65.1)(fflate@0.8.3)(gtfs-realtime-bindings@2.2.0)(gtfs-zone-vocab@https://codeload.github.com/gtfs-zone/gtfs-zone-vocab/tar.gz/a7147fcfb69f6076b636a1ac287f1d86ebdce2bc)(maplibre-gl@6.20.0)(papaparse@5.7.1)(pmtiles@4.5.0)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(zod@4.6.7):
     dependencies:
       '@leeoniya/ufuzzy': 1.0.19
       '@maplibre/geojson-vt': 6.3.3
@@ -3436,7 +3436,7 @@ snapshots:
       papaparse: 5.7.1
       zod: 4.6.7
     optionalDependencies:
-      '@argos-ci/playwright': 7.10.3(@types/node@26.6.11)(supports-color@7.2.0)
+      '@argos-ci/playwright': 8.0.3(@types/node@26.6.11)(supports-color@7.2.0)
       '@playwright/test': 1.65.1
       gtfs-realtime-bindings: 2.2.0
       pmtiles: 4.5.0
@@ -3767,7 +3767,7 @@ snapshots:
     dependencies:
       p-limit: 3.1.0
 
-  p-retry@8.0.1:
+  p-retry@9.0.0:
     dependencies:
       is-network-error: 1.3.2
 
