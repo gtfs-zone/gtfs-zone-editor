@@ -20,7 +20,7 @@ permissions:
 jobs:
   check:
     if: github.event_name != 'pull_request'
-    uses: ./.github/workflows/check.yml
+    uses: $/.github/workflows/check.yml
     permissions:
       contents: read
 

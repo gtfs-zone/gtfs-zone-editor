@@ -1,0 +1,9 @@
+rules:
+  # gtfs-zone/.github has no tags, so its reusable workflows are pinned to a
+  # main commit and carry no version comment to match.
+  ref-version-mismatch:
+    ignore:
+      - check.yml
+      - deploy.yml
+      - screenshots.yml
+      - vuln-scan.yml
