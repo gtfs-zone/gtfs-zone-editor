@@ -2,7 +2,7 @@
  * A hash change while the timetable modal is open rebuilds it only when the
  * route, service or direction changes; a change of trip alone focuses the
  * new trip in the timetable already shown.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#state-model
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#state-model
  */
 
 import { describe, expect, it } from 'vitest';

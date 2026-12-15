@@ -2,7 +2,7 @@
  * Navigation follows renames: when a patch renames a row's id, the page state
  * and the timetable modal on top of it are rewritten to the new id, so the URL
  * hash keeps naming the same object.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#state-model
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#state-model
  */
 
 import { describe, expect, it } from 'vitest';

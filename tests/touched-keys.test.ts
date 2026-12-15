@@ -2,7 +2,7 @@
  * Patch system: the keys a patch touches, per table, cover every row it
  * writes, before and after a re-key; stop_times and shapes give trip_ids and
  * shape_ids; a re-key the patch cannot name falls back to the whole table.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#patch-system
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#patch-system
  */
 
 import { describe, expect, it } from 'vitest';

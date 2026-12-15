@@ -1,7 +1,7 @@
 /**
  * Rename signatures: equal inputs hash to the same safe integer, and string
  * boundaries count, so "ab" + "c" and "a" + "bc" differ.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
  */
 
 import { describe, expect, it } from 'vitest';

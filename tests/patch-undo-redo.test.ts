@@ -1,7 +1,7 @@
 /**
  * Patch system: undoing every patch of a random edit sequence gives back the
  * original rows, and redoing them gives back the edited ones.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#patch-system
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#patch-system
  */
 
 import fc from 'fast-check';

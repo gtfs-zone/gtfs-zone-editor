@@ -1,7 +1,7 @@
 /**
  * Export writes a `route_short_name` column in routes.txt, empty when the feed
  * has none, and keeps the values of a feed that has one.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#import-and-export
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#import-and-export
  */
 
 import { describe, expect, it } from 'vitest';

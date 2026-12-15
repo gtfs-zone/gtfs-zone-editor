@@ -3,7 +3,7 @@
  * calendar range on its weekdays, plus calendar_dates additions, minus
  * removals. Clipped to a shared window, two services with the same active
  * days hash equal and services with different days hash differently.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
  */
 
 import { describe, expect, it } from 'vitest';

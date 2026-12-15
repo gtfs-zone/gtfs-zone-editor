@@ -2,7 +2,7 @@
  * Frozen rows: mirror rows are frozen when they reach the mirror (adopt,
  * `mirrorchange`, `mirrorreset`), writing to one throws, and a change
  * replaces the row object so a row held across it keeps its old values.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#frozen-rows
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#frozen-rows
  */
 
 import { describe, expect, it } from 'vitest';

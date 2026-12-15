@@ -2,7 +2,7 @@
  * Issue text: the feed worker stays metric, so a rule sends its message as a
  * key with raw metres and m/s, and Check formats them in the current units.
  * The HTML form keeps backticked names as `.gtfs-name` code and escapes params.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#units
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#units
  */
 
 import { describe, expect, it } from 'vitest';

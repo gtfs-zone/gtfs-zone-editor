@@ -2,7 +2,7 @@
  * Diff cells: formatting-only differences are flagged, none hidden. A cell
  * that differs only in formatting (number, time, colour) is "formatting",
  * never "equal"; ids and text never normalize. An absent column equals `""`.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
  */
 
 import { describe, expect, it } from 'vitest';

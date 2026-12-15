@@ -2,7 +2,7 @@
  * Every Check issue names its row: a missing_recommended_field or
  * missing_suggested_field groups per file and field, and each instance is
  * labelled and linked from its row.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#check-issues
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#check-issues
  */
 
 import { strToU8, zipSync } from 'fflate';

@@ -3,7 +3,7 @@
  * it on an unknown stored value; stored values stay metric and imperial is
  * display only, the exact conversion followed by the metric value in
  * brackets. The Units note in docs/architecture.md lands at Verify.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

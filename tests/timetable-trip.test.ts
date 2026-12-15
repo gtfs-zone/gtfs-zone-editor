@@ -2,7 +2,7 @@
  * A trip named in the URL hash opens the timetable it runs in, or the named
  * timetable with a warning when the feed has no such trip, and lands centred in the timetable's visible area
  * right of the frozen label column, never scrolled past either end.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#state-model
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#state-model
  */
 
 import { describe, expect, it } from 'vitest';

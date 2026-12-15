@@ -1,7 +1,7 @@
 /**
  * Row keys: patches address rows by these strings, so the same row must
  * always produce the same key.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#patch-system
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#patch-system
  */
 
 import { describe, expect, it } from 'vitest';

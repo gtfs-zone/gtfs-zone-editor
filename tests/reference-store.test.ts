@@ -7,7 +7,7 @@
  * The feed database runs on fake-indexeddb, a fresh one per test. Node has no
  * OPFS, so base files are bytes in memory, written and read by the real
  * base file format.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#diff-reference-store
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#diff-reference-store
  */
 
 import 'fake-indexeddb/auto';

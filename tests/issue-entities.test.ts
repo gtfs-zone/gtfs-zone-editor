@@ -4,7 +4,7 @@
  * one. The sweep runs over a feed that breaks a rule in every file. A file-level
  * kind (`oneRow`) lists in one Check row, each file an instance. A trips.txt
  * row links to its timetable focused on the trip (`modal_trip`).
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#check-issues
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#check-issues
  */
 
 import { strToU8, zipSync } from 'fflate';
