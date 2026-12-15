@@ -3,7 +3,7 @@
  * live id missing from the reference when their entities match on content,
  * one-to-one only. Ties stay unmatched, seed pairs win over content, and
  * every map goes from a reference-only id to a live-only id.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
  */
 
 import { describe, expect, it } from 'vitest';

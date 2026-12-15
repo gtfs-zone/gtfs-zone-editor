@@ -3,7 +3,7 @@
  * every table's columns and rows (order aside) and every other entry's bytes.
  * Tables without rows are left out of the export. Runs over each fixture feed
  * in `fixtures/`.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#import-and-export
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#import-and-export
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';

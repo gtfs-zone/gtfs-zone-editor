@@ -5,7 +5,7 @@
  * gives only formatting-flagged trips; edited trips are read with their
  * edits. A column with values on one side only is reported once; one
  * written empty in every row counts as absent.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
  */
 
 import { describe, expect, it } from 'vitest';

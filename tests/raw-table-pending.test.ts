@@ -2,7 +2,7 @@
  * A raw file table save takes only cells committed on blur/Enter, so each
  * committed cell is one patch and a cell still being typed in keeps its
  * pending value and its value at focus.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#patch-system
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#patch-system
  */
 
 import { describe, expect, it } from 'vitest';

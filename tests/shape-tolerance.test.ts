@@ -3,7 +3,7 @@
  * systems, the default is one of them, and a stored value off the set snaps
  * to the nearest stop (a tie to the smaller), so the tolerance is always a
  * stop. The Units note in docs/architecture.md lands at Verify.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

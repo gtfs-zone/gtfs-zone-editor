@@ -6,7 +6,7 @@
  * with their edits; renumbered sequences are removed plus added points. A
  * column with values on one side only is reported once; one written empty
  * in every point counts as absent.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
  */
 
 import { describe, expect, it } from 'vitest';

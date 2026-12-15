@@ -2,7 +2,7 @@
  * Navigation follows trip deletes: deleting the trip the timetable modal
  * focuses drops it from the page state, so the URL hash no longer names a
  * trip the feed does not have, and the modal keeps its timetable.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#state-model
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#state-model
  */
 
 import { describe, expect, it } from 'vitest';

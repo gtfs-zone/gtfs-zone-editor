@@ -2,7 +2,7 @@
  * The timetable modal carries a trip only when one is named: retargeting it
  * from the selector bar (route, service or direction, no trip) drops
  * `modal_trip` from the URL hash.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#state-model
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#state-model
  */
 
 import { describe, expect, it } from 'vitest';

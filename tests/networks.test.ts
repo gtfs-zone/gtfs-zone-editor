@@ -3,7 +3,7 @@
  * with `routes.network_id` cleared on import, and export writes
  * `routes.network_id` only from those two tables. Import then export keeps
  * the form and the memberships the feed came in with.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#networks
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#networks
  */
 
 import { describe, expect, it } from 'vitest';

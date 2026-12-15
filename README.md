@@ -1,6 +1,6 @@
 # GTFS.zone
 
-[![CI](https://img.shields.io/github/actions/workflow/status/gtfs-zone/gtfs-zone-editor/check.yml?branch=main&label=CI)](https://github.com/gtfs-zone/gtfs-zone-editor/actions/workflows/check.yml?query=branch%3Amain) [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE.txt) [![edit.gtfs.zone](https://img.shields.io/website?url=https%3A%2F%2Fedit.gtfs.zone&label=edit.gtfs.zone)](https://edit.gtfs.zone)
+[![CI](https://img.shields.io/github/actions/workflow/status/OpenRailAssociation/gtfs-zone-editor/check.yml?branch=main&label=CI)](https://github.com/OpenRailAssociation/gtfs-zone-editor/actions/workflows/check.yml?query=branch%3Amain) [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE.txt) [![edit.gtfs.zone](https://img.shields.io/website?url=https%3A%2F%2Fedit.gtfs.zone&label=edit.gtfs.zone)](https://edit.gtfs.zone)
 
 A browser-based editor for GTFS (General Transit Feed Specification) transit
 data, inspired by geojson.io. Load a feed from a ZIP or a URL, view it on a map,
@@ -132,7 +132,7 @@ which files have their own editor and which are only in the table viewer.
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Bugs and feature requests go to the
-[issue tracker](https://github.com/gtfs-zone/gtfs-zone-editor/issues).
+[issue tracker](https://github.com/OpenRailAssociation/gtfs-zone-editor/issues).
 
 ## Security
 
@@ -154,4 +154,4 @@ Inc. and contributors (maintained by MobilityData), licensed under the
 ## Links
 
 - [GTFS Schedule reference](https://gtfs.org/documentation/schedule/reference/)
-- [Issue tracker](https://github.com/gtfs-zone/gtfs-zone-editor/issues)
+- [Issue tracker](https://github.com/OpenRailAssociation/gtfs-zone-editor/issues)

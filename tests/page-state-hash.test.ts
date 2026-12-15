@@ -2,7 +2,7 @@
  * The URL hash is the navigation state: a page state written to the hash reads
  * back unchanged, and a hash that names an incomplete modal drops the modal
  * with a warning rather than throwing.
- * https://github.com/gtfs-zone/gtfs-zone-editor/blob/main/docs/architecture.md#state-model
+ * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#state-model
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
