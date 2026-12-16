@@ -90,7 +90,8 @@ export const load = {
     'Your stored feeds were saved by a newer edit.gtfs.zone. Open the latest version to keep working on them.',
   'db.formatOpenVersion': 'Open {version}',
   'db.formatOpenLatest': 'Open latest',
-  'db.formatOpenBeta': 'Open beta',
+  'db.formatNewerRootBody':
+    'Your stored feeds were saved by a newer edit.gtfs.zone than the one served now. Come back once it is released again, or delete them.',
   'db.formatDelete': 'Delete stored feeds',
   'db.resetTitle': 'Reset Database',
   'db.resetBody':
