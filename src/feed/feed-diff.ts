@@ -268,6 +268,10 @@ function keyRenamed(table: string, maps: RenameMaps): boolean {
   });
 }
 
+function inverse(map: Map<string, string>): Map<string, string> {
+  return new Map([...map].map(([from, to]) => [to, from]));
+}
+
 function sameMaps(a: RenameMaps, b: RenameMaps): boolean {
   return (Object.keys(a) as (keyof RenameMaps)[]).every(
     (kind) =>
@@ -556,6 +560,11 @@ export class FeedDiff {
     maps: noRenames(),
     before: RENAME_STEPS.map(() => 0),
   };
+  /** Live id to reference id, for the group ids' rename maps. */
+  private back: Record<'trip_id' | 'shape_id', Map<string, string>> = {
+    trip_id: new Map(),
+    shape_id: new Map(),
+  };
 
   private get maps(): RenameMaps {
     return this.renames.maps;
@@ -575,6 +584,10 @@ export class FeedDiff {
     const ref = this.ref;
     const maps = renames.maps;
     this.renames = renames;
+    this.back = {
+      trip_id: inverse(maps.trip_id),
+      shape_id: inverse(maps.shape_id),
+    };
     this.tables.clear();
     this.groups.clear();
     this.byKey.clear();
@@ -743,7 +756,7 @@ export class FeedDiff {
     }
     const result = this.groups.get(table) ?? emptyResult();
     for (const id of ids) {
-      const at = groupIds(id, this.maps[g.idKind]);
+      const at = groupIds(id, this.maps[g.idKind], this.back[g.idKind]);
       result.entries.delete(at.ref);
       result.entries.delete(at.live);
       const keyed = groupEntry(
@@ -839,7 +852,7 @@ export class FeedDiff {
         return null;
       }
       const g = GROUP_DIFFS[table];
-      const at = groupIds(key, this.maps[g.idKind]);
+      const at = groupIds(key, this.maps[g.idKind], this.back[g.idKind]);
       const c = g.one(this.ref, live, at, this.maps);
       return { key, ...entry, pairs: c.rows };
     }

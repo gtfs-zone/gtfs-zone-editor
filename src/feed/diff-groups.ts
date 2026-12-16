@@ -268,20 +268,20 @@ export interface GroupIds {
 
 /**
  * The ids of the group named by `id`, a reference or live id, through `map`
- * (reference id to live id). Mapped ids exist on one side only, so `id`
- * names at most one pair.
+ * (reference id to live id) and its inverse `back`. Mapped ids exist on
+ * one side only, so `id` names at most one pair.
  */
-export function groupIds(id: string, map: Map<string, string>): GroupIds {
+export function groupIds(
+  id: string,
+  map: Map<string, string>,
+  back: Map<string, string>
+): GroupIds {
   const live = map.get(id);
   if (live !== undefined) {
     return { ref: id, live };
   }
-  for (const [from, to] of map) {
-    if (to === id) {
-      return { ref: from, live: id };
-    }
-  }
-  return { ref: id, live: id };
+  const ref = back.get(id);
+  return ref !== undefined ? { ref, live: id } : { ref: id, live: id };
 }
 
 /**
