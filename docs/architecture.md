@@ -97,14 +97,88 @@ Opening an open reference or closing a closed one does nothing. The worker
 lives as long as its feed, so replacing the feed drops the reference with it.
 `tests/reference-store.test.ts` holds this.
 
-`openReference()` also diffs the reference against the live store
-(`FeedDiff` in `src/feed/feed-diff.ts`), and `closeReference()` drops the
-diff. Differing rows are kept per table by key string, never by row id;
-formatting-only changes are flagged, not hidden. `tests/feed-diff.test.ts`
-holds this. While the reference is open, every edit, undo and redo re-diffs
-only the keys, trips and shapes its patches touch (`touchedKeys` in
-`src/feed/patch-build.ts`), so the diff always equals a fresh full diff;
-`tests/feed-diff-incremental.test.ts` holds this.
+`openReference()` also diffs the reference against the live store, and
+`closeReference()` drops the diff ([Diff core](#diff-core)).
+
+## Diff core
+
+`FeedDiff` in `src/feed/feed-diff.ts` compares the reference store with the
+live one ([ADR 0001](adr/0001-diff-mode.md)). It reads content only: the
+patch log is never used, so how the live feed was reached never changes the
+diff, and an id renamed in the editor pairs by content like any other.
+`diffSummary()` gives counts per table, `diffList` its entries and
+`diffEntity` both rows (store table names: `stops`, not `stops.txt`).
+Entries are kept by key string, never by row id (live row ids change on
+every fold), and unchanged rows are not stored.
+
+**Tables.** A keyed table pairs rows by spec primary key (`keyOf`); rows left
+over pair again on the key's canonical values, so `8:00:00` and `08:00:00`
+pair as a formatting change. A table with duplicate or missing keys, or no
+spec key, pairs as a multiset of whole rows, then of canonical rows; its
+entries keep their live row. Single-row tables pair by position.
+
+**Groups.** stop_times are diffed per trip and shapes per shape
+(`diff-stop-times.ts`, `diff-shapes.ts`, shared pairing in
+`diff-groups.ts`): one entry per trip_id or shape_id, with counts of rows
+added, removed and changed. Rows pair on their sequence compared as a
+number; a renumbered sequence is removed + added, and a repeated one pairs
+only its first row. A trip unedited on both sides with the same pattern and
+times is unchanged without reading a row; every shape is read.
+
+**Cells.** Each cell is equal, renamed, formatting only or changed
+(`CellComparer` in `diff-cells.ts`). Numbers (enums and coordinates
+included) compare as numbers, times as seconds, colours without case; ids
+and text never normalize. An entry is formatting only when every differing
+column is. A missing value reads as `""`, so a column dropped and a column
+written empty are equal. A column with a value on one side only is listed
+once per table (`addedColumns`, `removedColumns`), not on every row; a
+column empty in every row counts as absent, and a table on one side only
+lists none.
+
+**Renames.** `findRenames` in `src/feed/diff-renames.ts` pairs a reference
+id missing from live with a live id missing from the reference when their
+content matches. `RENAME_STEPS` runs in dependency order, since later
+signatures read earlier maps: agency (name, timezone), route (mapped
+agency, names, type), stop (name and location_type, within 100 m), service
+(days in the window both feeds cover), shape (exact coordinates), trip
+(mapped route, direction, headsign, service, shape, stop pattern and
+times), then services still one-sided settle through the matched trips.
+Matching is one-to-one: a signature shared by more than one id on either
+side leaves them all removed + added, with no suggestions, and only a log
+line. A reference id then reads as its live id everywhere: a cell that
+differs only by a rename is equal, so rows that only follow a rename have
+no entry, and a row whose own id was renamed (or a renamed shape) is
+changed, with `renamedFrom` and its own count (`DiffCounts.renamed`).
+
+**Updates.** While the reference is open, every edit, undo and redo calls
+`update` with the keys its patches touch (`touchedKeys` in
+`src/feed/patch-build.ts`): for stop_times and shapes, the trip_ids and
+shape_ids. The rename steps run again from the earliest one that reads a
+touched table; each map found again is first cut back to its size before
+that step (`Renames.before`), the earlier steps keep theirs. If any map
+changed, everything is re-diffed (logged). Otherwise a table paired by
+unique raw key re-diffs only the touched keys; a table paired any other way,
+or whose key reads a non-empty rename map, re-diffs whole. Every touched
+table's column lists are computed again from the live side (the
+reference's are cached). A touched group id finds its pair through the trip
+or shape map and its inverse (`groupIds`). That relies on a renamed id
+existing on one side only in the table it groups: shape ids come from
+shapes itself, and the trip step leaves a trip unrenamed while its id still
+has stop_times on the other side. With all this, the diff always equals a
+fresh full diff. `tests/feed-diff.test.ts`, `tests/diff-renames.test.ts`
+and `tests/feed-diff-incremental.test.ts` hold this.
+
+**Cost.** Measured in Node on MBTA (126614 trips, 3.24 M stop_times rows,
+452737 shape points, 2000 frequencies added), on a busy machine, so times
+vary up to twice between runs. The full diff against its own import takes
+2.7 to 4.9 s with a 140 MB heap peak; against a copy with half of every id
+re-keyed, 17 to 31 s with a 380 MB peak. Per edit against its own import: a
+stop_times edit 220 to 360 ms, a stop, calendar_dates or agency edit 150 to
+250 ms, a frequencies edit under 30 ms, a shape point move 0.8 to 1.5 s
+(the live column list reads every point), and an edit that changes a rename
+map a full re-diff. Against the re-keyed copy, every edit that reaches the
+trip step takes over 2.5 s, and a calendar_dates edit that re-pairs a
+service a full re-diff.
 
 ## Spec overlays
 
