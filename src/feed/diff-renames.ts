@@ -154,7 +154,11 @@ function matchBySig(
   sigLive: (id: string) => Sig | null
 ): void {
   const { removed, added } = churn(refIds, liveIds);
-  const groups = groupBySig(removed, added, sigRef, sigLive);
+  // With nothing to pair, no signature is read (the trip ones read every trip).
+  const groups =
+    removed.length > 0 && added.length > 0
+      ? groupBySig(removed, added, sigRef, sigLive)
+      : new Map<Sig, SigGroup>();
   let matched = 0;
   let ambiguous = 0;
   let ambiguousRef = 0;
@@ -551,17 +555,26 @@ export const RENAME_STEPS: RenameStep[] = [
     run: (ctx) => {
       // stop_times diff by trip_id: a renamed id with stop_times on the
       // other side would name two groups there.
-      const refStops = new Set(tripsOf(ctx.ref));
-      const liveStops = new Set(tripsOf(ctx.live));
-      const sigRef = tripSigs(ctx, 'ref');
-      const sigLive = tripSigs(ctx, 'live');
+      let sides: {
+        refStops: Set<string>;
+        liveStops: Set<string>;
+        sigRef: (id: string) => number;
+        sigLive: (id: string) => number;
+      } | null = null;
+      const read = () =>
+        (sides ??= {
+          refStops: new Set(tripsOf(ctx.ref)),
+          liveStops: new Set(tripsOf(ctx.live)),
+          sigRef: tripSigs(ctx, 'ref'),
+          sigLive: tripSigs(ctx, 'live'),
+        });
       matchBySig(
         ctx,
         'trip_id',
         idsOf(ctx.ref, 'trips', 'trip_id'),
         idsOf(ctx.live, 'trips', 'trip_id'),
-        (id) => (liveStops.has(id) ? null : sigRef(id)),
-        (id) => (refStops.has(id) ? null : sigLive(id))
+        (id) => (read().liveStops.has(id) ? null : read().sigRef(id)),
+        (id) => (read().refStops.has(id) ? null : read().sigLive(id))
       );
     },
   },

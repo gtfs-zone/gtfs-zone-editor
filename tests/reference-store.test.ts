@@ -18,10 +18,7 @@ import type {
   Row,
 } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import type { StoreContext } from 'gtfs-zone-web-common/gtfs/store/store-worker-core';
-import {
-  FeedReference,
-  type ReferenceStore,
-} from '../src/feed/feed-reference';
+import { FeedReference, type ReferenceStore } from '../src/feed/feed-reference';
 import type { Cond } from '../src/feed/feed-worker-api';
 import { QUOTA_MESSAGE } from '../src/feed/quota';
 import { importZip, zipCsvs } from './feed-io';
@@ -34,9 +31,8 @@ const { files, failNextLoad } = vi.hoisted(() => ({
 }));
 
 vi.mock('gtfs-zone-web-common/gtfs/store/opfs-base', async () => {
-  const { readBase, writeBase } = await import(
-    'gtfs-zone-web-common/gtfs/store/base-file'
-  );
+  const { readBase, writeBase } =
+    await import('gtfs-zone-web-common/gtfs/store/base-file');
   return {
     saveBaseFile: async (
       store: FeedStore,
