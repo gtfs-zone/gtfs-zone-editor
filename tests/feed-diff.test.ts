@@ -6,6 +6,9 @@
  * row it was matched with, not the first row with that key. A column with
  * values on one side only is reported once per table and flags only the rows
  * with a value there; a column empty in every row counts as absent.
+ * A re-keyed stop or route that pairs by content is one renamed entry, and
+ * rows that only point at it stay unchanged; an ambiguous one stays removed
+ * and added.
  * The feed database runs on fake-indexeddb, a fresh one per test. Node has no
  * OPFS, so base files are bytes in memory, written and read by the real
  * base file format.
@@ -90,6 +93,7 @@ const NONE = {
   removed: 0,
   changed: 0,
   formatting: 0,
+  renamed: 0,
   addedColumns: [],
   removedColumns: [],
 };
@@ -401,5 +405,104 @@ describe('feed diff', () => {
     expect(api.diffSummary()).toEqual({});
     await api.redo();
     expect(api.diffSummary()).toEqual(edited);
+  });
+});
+
+describe('feed diff: renames', () => {
+  const store = async (csvs: Csvs) => (await importZip(zipCsvs(csvs))).store;
+
+  it('shows a re-keyed stop as one renamed entry; rows naming it are unchanged', async () => {
+    const withChild: Csvs = {
+      ...CSVS,
+      stops:
+        'stop_id,stop_name,stop_lat,stop_lon,parent_station\nS1,One,47.0,8.0,\nS2,Two,47.1,8.1,\nS3,Three,47.0,8.0,S1\n',
+      transfers: 'from_stop_id,to_stop_id,transfer_type\nS1,S2,0\n',
+    };
+    const ref = await store(withChild);
+    const live = await store({
+      ...withChild,
+      stops: withChild.stops
+        .replace('S1,One', 'X1,One')
+        .replace(',S1\n', ',X1\n'),
+      transfers: withChild.transfers.replace('S1,', 'X1,'),
+      stop_times: CSVS.stop_times.replace(',S1,', ',X1,'),
+    });
+    const diff = FeedDiff.compute(ref, live);
+
+    const s = diff.summary();
+    expect(s.stops).toEqual({ ...NONE, changed: 1, renamed: 1 });
+    expect(s.transfers).toBeUndefined();
+    expect(diff.list('stops', 0, 10)).toEqual([
+      {
+        key: 'X1',
+        kind: 'changed',
+        changed: ['stop_id'],
+        formatting: false,
+        renamedFrom: 'S1',
+      },
+    ]);
+    expect(diff.entity(live, 'stops', 'X1')).toMatchObject({
+      reference: { stop_id: 'S1' },
+      live: { stop_id: 'X1' },
+    });
+  });
+
+  it('shows a re-keyed route as one renamed entry; its trips are unchanged', async () => {
+    const ref = await store(CSVS);
+    const live = await store({
+      ...CSVS,
+      routes: CSVS.routes.replace('R1,', 'X1,'),
+      trips: CSVS.trips.replace('R1,', 'X1,'),
+    });
+    const diff = FeedDiff.compute(ref, live);
+
+    expect(diff.summary()).toEqual({
+      routes: { ...NONE, changed: 1, renamed: 1 },
+    });
+    expect(diff.list('routes', 0, 10)).toEqual([
+      {
+        key: 'X1',
+        kind: 'changed',
+        changed: ['route_id'],
+        formatting: false,
+        renamedFrom: 'R1',
+      },
+    ]);
+  });
+
+  it('keeps an ambiguous re-keyed stop as removed and added', async () => {
+    const twins: Csvs = {
+      ...CSVS,
+      stops:
+        'stop_id,stop_name,stop_lat,stop_lon\nS1,One,47.0,8.0\nS2,One,47.0,8.0001\n',
+    };
+    const ref = await store(twins);
+    const live = await store({
+      ...twins,
+      stops: twins.stops.replace('S1,', 'X1,').replace('S2,', 'X2,'),
+    });
+    const diff = FeedDiff.compute(ref, live);
+
+    expect(diff.summary().stops).toEqual({ ...NONE, added: 2, removed: 2 });
+  });
+
+  it('follows a route re-keyed by an edit', async () => {
+    const api = await imported();
+    await api.openReference();
+    const r1 = {
+      route_id: 'R1',
+      agency_id: 'A',
+      route_short_name: '1',
+      route_type: '3',
+      network_id: 'N1',
+    };
+    await api.edit(batch([updateOp('routes', r1, { ...r1, route_id: 'X1' })])!);
+    expect(api.diffSummary().routes).toEqual({
+      ...NONE,
+      changed: 1,
+      renamed: 1,
+    });
+    await api.undo();
+    expect(api.diffSummary()).toEqual({});
   });
 });
