@@ -1039,12 +1039,31 @@ export class ScheduleController {
     this.closeStopTimePopover();
   };
 
-  /** Escape closes the popover, unless an editor or menu in it gets it first. */
+  /**
+   * Escape closes the popover, and so does Enter on its plain content (the
+   * popover scrolls, so a click on it can focus it), unless an editor or menu
+   * in it gets the key first.
+   */
   private onPopoverKeydown = (e: KeyboardEvent): void => {
-    if (e.key !== 'Escape') {
+    if (e.key !== 'Escape' && e.key !== 'Enter') {
       return;
     }
     if (hasLiveEditor() || document.querySelector('.inline-enum-menu')) {
+      return;
+    }
+    if (e.key === 'Enter') {
+      const target = e.target as Element | null;
+      const popover = document.querySelector(`.${POPOVER_CLASS}`);
+      if (
+        !target ||
+        !popover?.contains(target) ||
+        target.closest('button, a[href], input, select, textarea, [role]')
+      ) {
+        return;
+      }
+      // Prevented, not stopped: the modal's Enter skips a prevented key.
+      e.preventDefault();
+      this.closeStopTimePopover();
       return;
     }
     e.preventDefault();
