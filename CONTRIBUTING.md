@@ -92,6 +92,14 @@ Releases are made with [release-please](https://github.com/googleapis/release-pl
 
 Merging the release PR tags the release (`v0.51.0`). The tag push starts `.github/workflows/deploy.yml`, which deploys the app, and `.github/workflows/screenshots.yml`.
 
+The deploy serves the release at https://edit.gtfs.zone and rebuilds the older releases of the last three minors from their tags under `/v/<version>/` (`scripts/build-site.sh`). To roll back, run the Deploy workflow by hand with an older tag:
+
+```bash
+gh workflow run deploy.yml -f tag=v0.51.0
+```
+
+Each pull request gets a preview, linked from a comment on it, that is removed when it closes.
+
 ## Development Workflow
 
 1. Create a feature branch from `main`

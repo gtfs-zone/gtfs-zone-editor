@@ -1,21 +1,38 @@
 name: Deploy
 
-# Pull request: preview deploy, linked from a "preview" commit status.
-# v* tag, weekly schedule or manual run: check, then production deploy of the
-# release tracks (stable at the root, beta under /beta/, kept builds under
-# /v/<version>/). The weekly run prunes old kept builds.
+# Pull request: preview at ${WEB_DOMAIN_PREVIEW}/edit-pr-<n>/, linked from the
+# PR's sticky comment and its preview-pr-<n> deployment, replaced by a
+# placeholder when the PR closes.
+# v* tag (from the release PR) or manual run: check, then production deploy to
+# edit.gtfs.zone of the newest release, or of the chosen tag to roll back,
+# with the kept releases under /v/<version>/ (scripts/build-site.sh).
 
 on:
   pull_request:
+    # closed: removes the preview.
+    types: [opened, reopened, synchronize, closed]
   push:
     tags:
       - 'v*'
-  schedule:
-    - cron: "41 4 * * 1"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag served at the root (empty for the newest); an older one rolls back
+        type: string
+        default: ''
 
 permissions:
   contents: read
+
+# One deploy per PR and one production deploy at a time; a production deploy
+# is never cancelled halfway through its upload.
+concurrency:
+  group: deploy-${{ github.event.pull_request.number || 'production' }}
+  cancel-in-progress: false
+
+env:
+  ARTIFACT: site
+  PREVIEW_DIR: edit-pr-${{ github.event.pull_request.number }}
 
 jobs:
   check:
@@ -24,20 +41,88 @@ jobs:
     permissions:
       contents: read
 
-  deploy:
+  build:
     needs: check
-    # Runs on a pull request, where check is skipped.
-    if: ${{ !failure() && !cancelled() }}
-    uses: gtfs-zone/.github/.github/workflows/deploy.yml@d97d014c46e5b6e2028a7121c541758967870687 # main
+    # Runs on a pull request, where check is skipped; a closed one needs no build.
+    if: ${{ !failure() && !cancelled() && github.event.action != 'closed' }}
+    runs-on: ubuntu-latest
+    steps:
+      # Full history: the version comes from git describe, kept releases from the tags.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # No cache: a production build must not restore what a PR run saved.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          cache: false
+
+      - name: Build preview
+        if: github.event_name == 'pull_request'
+        run: sh scripts/build-site.sh preview "/${PREVIEW_DIR}/"
+        env:
+          VITE_CORS_PROXY: ${{ vars.VITE_CORS_PROXY }}
+
+      - name: Build production
+        if: github.event_name != 'pull_request'
+        run: sh scripts/build-site.sh production "${TAG}"
+        env:
+          TAG: ${{ inputs.tag }}
+          VITE_CORS_PROXY: ${{ vars.VITE_CORS_PROXY }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: site
+          include-hidden-files: true
+          retention-days: 1
+
+  preview:
+    needs: build
+    if: ${{ github.event_name == 'pull_request' && !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
-      statuses: write
-    with:
-      app: edit
+      pull-requests: write
+      deployments: write
+    steps:
+      - uses: OpenRailAssociation/web-deployment-action@71e42ffd6d867a18a3b120b27bfa3a8d974a8737 # v1.4.2
+        with:
+          artifact_name: ${{ env.ARTIFACT }}
+          condition_production: 'false'
+          domain_production: https://edit.gtfs.zone
+          domain_preview: ${{ vars.WEB_DOMAIN_PREVIEW }}
+          dir_base: ${{ vars.WEB_DIR_BASE }}
+          dir_production: edit.gtfs.zone
+          dir_preview_base: ${{ vars.WEB_DIR_PREVIEW_BASE }}
+          dir_preview_subdir: ${{ env.PREVIEW_DIR }}
+          ssh_host: ${{ vars.WEB_SSH_HOST }}
+          ssh_user: ${{ vars.WEB_SSH_USER }}
+          ssh_key: ${{ secrets.SSH_KEY }}
+          gh_deployment: preview-pr-${{ github.event.pull_request.number }}
+          linkchecker_offline: 'true'
+
+  production:
+    needs: build
+    if: ${{ github.event_name != 'pull_request' && !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    environment:
+      name: production
       url: https://edit.gtfs.zone
-    secrets:
-      cloudflare-account-id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      cloudflare-api-token: ${{ secrets.CLOUDFLARE_DEPLOY_TOKEN }}
-      r2-access-key-id: ${{ secrets.R2_BUILDS_ACCESS_KEY_ID }}
-      r2-secret-access-key: ${{ secrets.R2_BUILDS_SECRET_ACCESS_KEY }}
-      cors-proxy: ${{ vars.VITE_CORS_PROXY }}
+    steps:
+      - uses: OpenRailAssociation/web-deployment-action@71e42ffd6d867a18a3b120b27bfa3a8d974a8737 # v1.4.2
+        with:
+          artifact_name: ${{ env.ARTIFACT }}
+          condition_production: 'true'
+          domain_production: https://edit.gtfs.zone
+          domain_preview: ${{ vars.WEB_DOMAIN_PREVIEW }}
+          dir_base: ${{ vars.WEB_DIR_BASE }}
+          dir_production: edit.gtfs.zone
+          dir_preview_base: ${{ vars.WEB_DIR_PREVIEW_BASE }}
+          dir_preview_subdir: ${{ env.PREVIEW_DIR }}
+          ssh_host: ${{ vars.WEB_SSH_HOST }}
+          ssh_user: ${{ vars.WEB_SSH_USER }}
+          ssh_key: ${{ secrets.SSH_KEY }}
+          sticky_comment_enabled: 'false'
+          linkchecker_offline: 'true'

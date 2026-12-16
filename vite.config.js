@@ -64,7 +64,7 @@ const restartOnLockfile = {
 
 export default defineConfig({
   plugins: [inlineIntro, restartOnLockfile],
-  // The deploy workflow builds kept versions with BASE_PATH=/v/<version>/
+  // scripts/build-site.sh sets BASE_PATH for kept releases (/v/<version>/) and previews
   base: process.env.BASE_PATH ?? '/',
   root: 'src',
   publicDir: '../public',
