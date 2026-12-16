@@ -229,6 +229,11 @@ export interface GeojsonExchangeBlockOptions {
   hint?: string;
   /** Label of the in-block save button. Omitted when the modal owns saving. */
   saveLabel?: string;
+  /**
+   * Makes the save button the modal's Enter action while it is enabled. Only
+   * for a modal whose own actions just close it.
+   */
+  modalPrimary?: boolean;
   placeholder?: string;
   rows?: number;
 }
@@ -247,7 +252,7 @@ export function renderGeojsonExchangeBlock(
     : '';
   const saveButton = options.saveLabel
     ? `<div class="flex items-center gap-2">
-         <button class="btn btn-sm btn-primary geojson-exchange-apply" disabled>${escapeHtml(options.saveLabel)}</button>
+         <button class="btn btn-sm btn-primary geojson-exchange-apply"${options.modalPrimary ? ' data-modal-primary' : ''} disabled>${escapeHtml(options.saveLabel)}</button>
          <span class="text-xs text-error hidden geojson-exchange-error"></span>
        </div>`
     : `<span class="text-xs text-error hidden geojson-exchange-error"></span>`;

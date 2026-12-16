@@ -1209,6 +1209,7 @@ export class ShapesManager {
         editUrl,
         title: t('shapes.geometry'),
         saveLabel: t('shapes.saveGeometry'),
+        modalPrimary: true,
       }),
       escapeAction: 0,
       actions: [{ label: t('common.close'), onClick: () => {} }],
