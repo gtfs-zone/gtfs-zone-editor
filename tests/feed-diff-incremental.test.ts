@@ -79,9 +79,6 @@ const { feedWorkerApi } = await import('../src/feed/feed-worker-api');
 /**
  * Keyed tables (stops, calendar_dates), a keyed table re-paired on canonical
  * keys (frequencies), an all-fields table (stop_areas), stop_times, shapes.
- * stop_times holds `stop_headsign` empty: an edit that adds a column to an
- * imported store's stop_times breaks reading its unedited trips (the store's
- * column list is shared with its patterns).
  */
 const CSVS: Csvs = {
   agency:
@@ -99,13 +96,13 @@ const CSVS: Csvs = {
   frequencies:
     'trip_id,start_time,end_time,headway_secs\nT2,06:00:00,09:00:00,600\n',
   stop_times: [
-    'trip_id,arrival_time,departure_time,stop_id,stop_sequence,stop_headsign',
-    'T1,08:00:00,08:00:00,S1,1,',
-    'T1,08:10:00,08:10:00,S2,2,',
-    'T1,08:20:00,08:20:00,S3,3,',
-    'T2,09:00:00,09:00:00,S3,1,',
-    'T2,09:15:00,09:15:00,S1,2,',
-    'T:3,10:00:00,10:00:00,S2,1,',
+    'trip_id,arrival_time,departure_time,stop_id,stop_sequence',
+    'T1,08:00:00,08:00:00,S1,1',
+    'T1,08:10:00,08:10:00,S2,2',
+    'T1,08:20:00,08:20:00,S3,3',
+    'T2,09:00:00,09:00:00,S3,1',
+    'T2,09:15:00,09:15:00,S1,2',
+    'T:3,10:00:00,10:00:00,S2,1',
     '',
   ].join('\n'),
   shapes: [
