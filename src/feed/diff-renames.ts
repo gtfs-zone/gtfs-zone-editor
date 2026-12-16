@@ -548,15 +548,22 @@ export const RENAME_STEPS: RenameStep[] = [
   {
     kind: 'trip_id',
     tables: ['trips', 'stop_times', ...CALENDAR_TABLES],
-    run: (ctx) =>
+    run: (ctx) => {
+      // stop_times diff by trip_id: a renamed id with stop_times on the
+      // other side would name two groups there.
+      const refStops = new Set(tripsOf(ctx.ref));
+      const liveStops = new Set(tripsOf(ctx.live));
+      const sigRef = tripSigs(ctx, 'ref');
+      const sigLive = tripSigs(ctx, 'live');
       matchBySig(
         ctx,
         'trip_id',
         idsOf(ctx.ref, 'trips', 'trip_id'),
         idsOf(ctx.live, 'trips', 'trip_id'),
-        tripSigs(ctx, 'ref'),
-        tripSigs(ctx, 'live')
-      ),
+        (id) => (liveStops.has(id) ? null : sigRef(id)),
+        (id) => (refStops.has(id) ? null : sigLive(id))
+      );
+    },
   },
   {
     kind: 'service_id',
@@ -565,14 +572,45 @@ export const RENAME_STEPS: RenameStep[] = [
   },
 ];
 
-/** Rename maps from `ref` to `live`, by content only. */
+/** Rename maps, with what each step found. */
+export interface Renames {
+  maps: RenameMaps;
+  /** Size of the step's map before each step of `RENAME_STEPS` ran. */
+  before: number[];
+}
+
+/** The first `n` entries of `map`, in insertion order. */
+function head(map: Map<string, string>, n: number): Map<string, string> {
+  return new Map([...map].slice(0, n));
+}
+
+/**
+ * Rename maps from `ref` to `live`, by content only. With `from`, the
+ * steps before `from.step` keep what they found in `from.prior` and only
+ * that step and the later ones run again.
+ */
 export function findRenames(
   ref: ReferenceStore,
-  live: ReferenceStore
-): RenameMaps {
-  const ctx: RenameContext = { ref, live, maps: noRenames() };
-  for (const step of RENAME_STEPS) {
+  live: ReferenceStore,
+  from?: { step: number; prior: Renames }
+): Renames {
+  const start = from?.step ?? 0;
+  const maps = noRenames();
+  const before = from ? from.prior.before.slice(0, start) : [];
+  if (from) {
+    for (const kind of Object.keys(maps) as EntityKind[]) {
+      const at = RENAME_STEPS.findIndex(
+        (s, i) => i >= start && s.kind === kind
+      );
+      const prior = from.prior.maps[kind];
+      // A kind found again later is cut back to what the steps before found.
+      maps[kind] = at < 0 ? prior : head(prior, from.prior.before[at]);
+    }
+  }
+  const ctx: RenameContext = { ref, live, maps };
+  for (const step of RENAME_STEPS.slice(start)) {
+    before.push(maps[step.kind].size);
     step.run(ctx);
   }
-  return ctx.maps;
+  return { maps, before };
 }
