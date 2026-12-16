@@ -49,6 +49,7 @@ const NONE = {
   removed: 0,
   changed: 0,
   formatting: 0,
+  renamed: 0,
   addedColumns: [],
   removedColumns: [],
 };

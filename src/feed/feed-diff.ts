@@ -8,6 +8,12 @@
  * missing keys) pair as multisets of whole rows, then of canonical rows.
  * Single-row tables pair by position.
  *
+ * Reference ids first read through the content rename maps
+ * (`findRenames`), so a row pairs with the live row of its renamed id. A
+ * cell that differs only by a rename is equal: rows that only follow a
+ * rename have no entry. A pair whose own id (`OWN_ID`) was renamed is
+ * changed, with `renamedFrom` and that column listed.
+ *
  * Entries are keyed by key string, never by row id: live row ids change on
  * every fold. Multiset-matched entries keep their live row, since their key
  * may name several rows. Unchanged rows are not stored. stop_times are
@@ -20,13 +26,20 @@
  *
  * `update` follows a patch, undo or redo: it re-diffs only the keys or
  * groups the patch touched, and the column lists of each touched table.
- * Tables matched other than by unique key are re-diffed whole.
+ * Tables matched other than by unique key are re-diffed whole, as are
+ * tables whose key reads a non-empty rename map. A patch touching a table
+ * the rename matchers read runs them again; changed maps re-diff all.
  */
 
 import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import type { IdRow, Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
-import { CellComparer, canonFor, presentColumns } from './diff-cells';
-import { noRenames, type RenameMaps } from './diff-renames';
+import { CellComparer, canonFor, entityOf, presentColumns } from './diff-cells';
+import {
+  findRenames,
+  noRenames,
+  RENAME_STEPS,
+  type RenameMaps,
+} from './diff-renames';
 import {
   columnsOf,
   emptyResult,
@@ -66,6 +79,8 @@ export interface DiffEntry {
    * shapes (one entry per shape).
    */
   rows?: DiffRowCounts;
+  /** Reference key of a row paired with a live row of a renamed id. */
+  renamedFrom?: string;
 }
 
 export interface DiffCounts {
@@ -74,6 +89,8 @@ export interface DiffCounts {
   changed: number;
   /** How many of `changed` are formatting only. */
   formatting: number;
+  /** How many of `changed` are renames (`renamedFrom` set). */
+  renamed: number;
   /** Columns with values in live only. */
   addedColumns: string[];
   /** Columns with values in the reference only. */
@@ -173,10 +190,14 @@ function groupBy(
 }
 
 /** True when every row has a key and no two rows share one. */
-function uniqueKeys(table: string, rows: IdRow[]): boolean {
+function uniqueKeys(
+  table: string,
+  rows: IdRow[],
+  map: (row: Row) => Row = (row) => row
+): boolean {
   const seen = new Set<string>();
   for (const { row } of rows) {
-    const k = safeKey(table, row);
+    const k = safeKey(table, map(row));
     if (k === null || seen.has(k)) {
       return false;
     }
@@ -223,17 +244,75 @@ function columnLists(
   return out;
 }
 
+/** True when a key field of `table` names an entity with any rename. */
+function keyRenamed(table: string, maps: RenameMaps): boolean {
+  return (getGTFSPrimaryKey(table)?.fields ?? []).some((f) => {
+    const kind = entityOf(table, f);
+    return kind !== null && maps[kind].size > 0;
+  });
+}
+
+function sameMaps(a: RenameMaps, b: RenameMaps): boolean {
+  return (Object.keys(a) as (keyof RenameMaps)[]).every(
+    (kind) =>
+      a[kind].size === b[kind].size &&
+      [...a[kind]].every(([from, to]) => b[kind].get(from) === to)
+  );
+}
+
+/**
+ * The id column each table defines. Other tables keyed on one of these ids
+ * (`route_networks.route_id`) only point at it, so they follow a rename.
+ */
+const OWN_ID: Record<string, string> = {
+  agency: 'agency_id',
+  routes: 'route_id',
+  stops: 'stop_id',
+  calendar: 'service_id',
+  trips: 'trip_id',
+};
+
+/** Tables the rename matchers read. */
+const RENAME_TABLES = new Set(RENAME_STEPS.flatMap((s) => s.tables));
+
 class TableDiff {
   private cmp: CellComparer;
+  /** Columns naming an entity with renames, with that entity's map. */
+  private renamedCols: [string, Map<string, string>][];
+  /** The id column the table defines, or null. */
+  private ownKey: string | null;
   /** Keep live rows in entries (set for multiset matching). */
   keepRows = false;
 
   constructor(
     readonly table: string,
     readonly cols: string[],
+    maps: RenameMaps,
     readonly entries = new Map<string, Located>()
   ) {
-    this.cmp = new CellComparer(table, cols, noRenames());
+    this.cmp = new CellComparer(table, cols, maps);
+    this.renamedCols = cols.flatMap((c) => {
+      const kind = entityOf(table, c);
+      return kind && maps[kind].size > 0
+        ? [[c, maps[kind]] as [string, Map<string, string>]]
+        : [];
+    });
+    this.ownKey = OWN_ID[table] ?? null;
+  }
+
+  /** A reference row with its ids read through the rename maps. */
+  mapRow(row: Row): Row {
+    if (this.renamedCols.length === 0) {
+      return row;
+    }
+    const out = { ...row };
+    for (const [col, map] of this.renamedCols) {
+      const to = map.get(row[col] ?? '');
+      if (to !== undefined) {
+        out[col] = to;
+      }
+    }
+    return out;
   }
 
   /** `key`, or `key#n` when an entry already holds it. */
@@ -270,27 +349,39 @@ class TableDiff {
     });
   }
 
-  /** Compare a pair; store it when any column differs. */
+  /**
+   * Compare a pair; store it when any column differs. A renamed id is
+   * equal, except in the table's own key column.
+   */
   pair(a: IdRow, b: IdRow): void {
     const changed: string[] = [];
     let real = false;
-    this.cols.forEach((col, i) => {
+    let renamed = false;
+    for (let i = 0; i < this.cols.length; i++) {
+      const col = this.cols[i];
       const kind = this.cmp.cell(i, a.row[col], b.row[col]);
-      if (kind === 'equal') {
-        return;
+      if (kind === 'equal' || (kind === 'renamed' && col !== this.ownKey)) {
+        continue;
+      }
+      if (kind === 'renamed') {
+        renamed = true;
       }
       changed.push(col);
-      // Renames are reported as plain changes for now.
       if (kind !== 'formatting') {
         real = true;
       }
-    });
+    }
     if (changed.length === 0) {
       return;
     }
     const liveKey = this.entryKey(b.row);
     this.entries.set(this.unique(liveKey), {
-      entry: { kind: 'changed', changed, formatting: !real },
+      entry: {
+        kind: 'changed',
+        changed,
+        formatting: !real,
+        ...(renamed && { renamedFrom: this.entryKey(a.row) }),
+      },
       refId: a.id,
       liveKey,
       ...(this.keepRows && { liveRow: b.row }),
@@ -345,12 +436,22 @@ function rest(pool: Map<string, IdRow[]>): IdRow[] {
 function diffKeyed(d: TableDiff, refRows: IdRow[], liveRows: IdRow[]): void {
   const keyFn = (row: Row): string => keyOf(d.table, row);
   const pool = groupBy(liveRows, keyFn);
-  let left = matchOn(refRows, pool, keyFn, (a, b) => d.pair(a, b));
+  let left = matchOn(
+    refRows,
+    pool,
+    (row) => keyFn(d.mapRow(row)),
+    (a, b) => d.pair(a, b)
+  );
   const fields = getGTFSPrimaryKey(d.table)?.fields ?? [];
   if (fields.some((f) => canonFor(d.table, f))) {
     const canon = d.canonical(fields);
     const canonPool = groupBy(rest(pool), canon);
-    left = matchOn(left, canonPool, canon, (a, b) => d.pair(a, b));
+    left = matchOn(
+      left,
+      canonPool,
+      (row) => canon(d.mapRow(row)),
+      (a, b) => d.pair(a, b)
+    );
     left.forEach((a) => d.removed(a));
     rest(canonPool).forEach((b) => d.added(b));
     return;
@@ -364,13 +465,25 @@ function diffMultiset(d: TableDiff, refRows: IdRow[], liveRows: IdRow[]): void {
   const raw = (row: Row): string =>
     JSON.stringify(d.cols.map((c) => row[c] ?? ''));
   const pool = groupBy(liveRows, raw);
-  // Raw-equal rows are unchanged.
-  const left = matchOn(refRows, pool, raw, () => {});
+  // Raw-equal rows are unchanged; rows equal only once mapped may be renames.
+  const left = matchOn(
+    refRows,
+    pool,
+    (row) => raw(d.mapRow(row)),
+    (a, b) => {
+      if (raw(a.row) !== raw(b.row)) {
+        d.pair(a, b);
+      }
+    }
+  );
   const canon = d.canonical(d.cols);
   const canonPool = groupBy(rest(pool), canon);
-  matchOn(left, canonPool, canon, (a, b) => d.pair(a, b)).forEach((a) =>
-    d.removed(a)
-  );
+  matchOn(
+    left,
+    canonPool,
+    (row) => canon(d.mapRow(row)),
+    (a, b) => d.pair(a, b)
+  ).forEach((a) => d.removed(a));
   rest(canonPool).forEach((b) => d.added(b));
 }
 
@@ -425,21 +538,35 @@ export class FeedDiff {
     { present: Set<string>; rows: boolean }
   >();
 
+  /** Content renames from the reference to the live store. */
+  private maps = noRenames();
+
   constructor(private readonly ref: ReferenceStore) {}
 
-  /** Diff every ordinary table of the reference against `live`. */
+  /** Diff every table of the reference against `live`. */
   static compute(ref: ReferenceStore, live: ReferenceStore): FeedDiff {
-    const t0 = performance.now();
     const diff = new FeedDiff(ref);
+    diff.full(live, findRenames(ref, live));
+    return diff;
+  }
+
+  private full(live: ReferenceStore, maps: RenameMaps): void {
+    const t0 = performance.now();
+    const ref = this.ref;
+    this.maps = maps;
+    this.tables.clear();
+    this.groups.clear();
+    this.byKey.clear();
     const names = new Set([...ref.tableNames(), ...live.tableNames()]);
     const tables = [...names].filter((t) => !(t in GROUP_DIFFS)).sort();
     for (const table of tables) {
-      diff.setTable(table, diffTable(ref, live, table));
+      this.setTable(table, diffTable(ref, live, table, maps));
     }
+    // Groups pair without renames for now.
     for (const [table, { all }] of Object.entries(GROUP_DIFFS)) {
-      diff.setGroup(table, all(ref, live, noRenames()));
+      this.setGroup(table, all(ref, live, noRenames()));
     }
-    const s = diff.summary();
+    const s = this.summary();
     const counts = Object.values(s);
     const total = counts.reduce(
       (n, c) => n + c.added + c.removed + c.changed,
@@ -452,7 +579,6 @@ export class FeedDiff {
     console.log(
       `[FeedDiff] diffed ${tables.length} table(s), stop_times and shapes in ${Math.round(performance.now() - t0)}ms: ${total} differing row(s), trip(s) or shape(s), ${columns} added or removed column(s)`
     );
-    return diff;
   }
 
   private setTable(table: string, result: TableResult): void {
@@ -484,6 +610,14 @@ export class FeedDiff {
    */
   update(live: ReferenceStore, touched: TouchedKeys): void {
     const t0 = performance.now();
+    if ([...touched.keys()].some((t) => RENAME_TABLES.has(t))) {
+      const maps = findRenames(this.ref, live);
+      if (!sameMaps(maps, this.maps)) {
+        console.log('[FeedDiff] rename maps changed, re-diffing everything');
+        this.full(live, maps);
+        return;
+      }
+    }
     for (const [table, keys] of touched) {
       if (table in GROUP_DIFFS) {
         this.updateGroups(live, table, keys);
@@ -504,8 +638,12 @@ export class FeedDiff {
     table: string,
     keys: Set<string> | 'all'
   ): void {
-    if (keys === 'all' || !this.byKey.has(table)) {
-      this.setTable(table, diffTable(this.ref, live, table));
+    if (
+      keys === 'all' ||
+      !this.byKey.has(table) ||
+      keyRenamed(table, this.maps)
+    ) {
+      this.setTable(table, diffTable(this.ref, live, table, this.maps));
       return;
     }
     const pairs: [string, IdRow | undefined, IdRow | undefined][] = [];
@@ -513,14 +651,14 @@ export class FeedDiff {
       const b = rowsWithKey(live, table, key);
       if (b.length > 1) {
         // A duplicate key: the table now pairs as a multiset.
-        this.setTable(table, diffTable(this.ref, live, table));
+        this.setTable(table, diffTable(this.ref, live, table, this.maps));
         return;
       }
       pairs.push([key, rowsWithKey(this.ref, table, key)[0], b[0]]);
     }
     const cols = columnsOf(this.ref, live, table);
     const entries = this.tables.get(table)?.entries ?? new Map();
-    const d = new TableDiff(table, cols, entries);
+    const d = new TableDiff(table, cols, this.maps, entries);
     for (const [key, a, b] of pairs) {
       entries.delete(key);
       if (a && b) {
@@ -620,6 +758,7 @@ export class FeedDiff {
         removed: 0,
         changed: 0,
         formatting: 0,
+        renamed: 0,
         addedColumns,
         removedColumns,
       };
@@ -627,6 +766,9 @@ export class FeedDiff {
         c[entry.kind]++;
         if (entry.formatting) {
           c.formatting++;
+        }
+        if (entry.renamedFrom !== undefined) {
+          c.renamed++;
         }
       }
       out[table] = c;
@@ -682,14 +824,15 @@ export class FeedDiff {
 function diffTable(
   ref: ReferenceStore,
   live: ReferenceStore,
-  table: string
+  table: string,
+  maps: RenameMaps
 ): TableResult {
   const refRows = readRows(ref, table);
   const liveRows = readRows(live, table);
   const colsA = ref.hasTable(table) ? ref.columns(table) : [];
   const colsB = live.hasTable(table) ? live.columns(table) : [];
   const cols = [...colsA, ...colsB.filter((c) => !colsA.includes(c))];
-  const d = new TableDiff(table, cols);
+  const d = new TableDiff(table, cols, maps);
   const pk = getGTFSPrimaryKey(table);
   const keyed = pk?.type === 'natural' || pk?.type === 'composite';
   let byKey = false;
@@ -697,7 +840,7 @@ function diffTable(
     diffByOrder(d, refRows, liveRows);
   } else if (
     keyed &&
-    uniqueKeys(table, refRows) &&
+    uniqueKeys(table, refRows, (row) => d.mapRow(row)) &&
     uniqueKeys(table, liveRows)
   ) {
     diffKeyed(d, refRows, liveRows);
