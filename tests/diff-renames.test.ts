@@ -1,8 +1,7 @@
 /**
  * Content renames: a reference id missing from the live feed pairs with a
  * live id missing from the reference when their entities match on content,
- * one-to-one only. Ties stay unmatched, seed pairs win over content, and
- * every map goes from a reference-only id to a live-only id.
+ * one-to-one only. Ties stay unmatched and every map goes from a reference-only id to a live-only id.
  * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
  */
 
@@ -73,17 +72,6 @@ describe('findRenames', () => {
     const ref2 = await feed(agency, 'R1,A,1,Main,3\nR2,A,1,Main,3\n');
     const live2 = await feed(agency, 'X1,A,1,Main,3\n');
     expect(findRenames(ref2, live2).route_id.size).toBe(0);
-  });
-
-  it('keeps seed pairs over content matches', async () => {
-    const agency = 'A,Bus Co,https://a.example,Europe/Zurich\n';
-    const ref = await feed(agency, 'R1,A,1,Main,3\nR2,A,2,Side,3\n');
-    const live = await feed(agency, 'X1,A,1,Main,3\nX2,A,2,Side,3\n');
-    // Content would pair R1 with X1 and R2 with X2.
-    const maps = findRenames(ref, live, {
-      route_id: new Map([['R1', 'X2']]),
-    });
-    expect([...maps.route_id]).toEqual([['R1', 'X2']]);
   });
 
   it('maps only reference-only ids to live-only ids', async () => {
@@ -343,24 +331,5 @@ describe('findRenames: trips', () => {
       trips: 'R1,XA,T1,0,North,\nR1,XB,T2,0,North,\n',
     });
     expect(findRenames(ref, live).service_id.size).toBe(0);
-  });
-
-  it('keeps seed pairs over content matches for trips and services', async () => {
-    const ref = await full(BASE);
-    const live = await full({
-      ...BASE,
-      calendar: `XK,${WEEKDAYS_2026}\nXE,${WEEKENDS_2026}\n`,
-      trips: 'R1,XK,X1,0,North,\nR1,XE,X2,0,North,\n',
-      stopTimes: BASE.stopTimes
-        .replace(/^T1,/gm, 'X1,')
-        .replace(/^T2,/gm, 'X2,'),
-    });
-    // Content would pair T1 with X1, T2 with X2, WK with XK and WE with XE.
-    const maps = findRenames(ref, live, {
-      trip_id: new Map([['T1', 'X2']]),
-      service_id: new Map([['WK', 'XE']]),
-    });
-    expect([...maps.trip_id]).toEqual([['T1', 'X2']]);
-    expect([...maps.service_id]).toEqual([['WK', 'XE']]);
   });
 });

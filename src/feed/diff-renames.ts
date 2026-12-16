@@ -3,11 +3,10 @@
  * live id missing from the reference whose entities match on content.
  *
  * Matching is one-to-one: a signature shared by more than one id on either
- * side stays unmatched (removed + added), with no suggestions. Seed pairs
- * are applied first and never overwritten. Steps run in dependency order,
- * since later signatures read earlier maps: agency, route, stop, service,
- * shape, trip, then services still one-sided are settled through the
- * matched trips.
+ * side stays unmatched (removed + added), with no suggestions. Steps run
+ * in dependency order, since later signatures read earlier maps: agency,
+ * route, stop, service, shape, trip, then services still one-sided are
+ * settled through the matched trips.
  */
 
 import { greatCircleM, ownLatLon } from '../utils/stop-rules';
@@ -43,8 +42,6 @@ interface RenameContext {
   ref: ReferenceStore;
   live: ReferenceStore;
   maps: RenameMaps;
-  /** Reference and live ids taken by seed pairs, per entity. */
-  seeded: Record<EntityKind, { ref: Set<string>; live: Set<string> }>;
   /** Service dates of both sides, read on first use. */
   services?: Services;
 }
@@ -89,20 +86,22 @@ function rowsById(
 }
 
 /** Ids of `a` missing from `b`, minus `taken`. */
-function onlyIn(a: Set<string>, b: Set<string>, taken: Set<string>): string[] {
+function onlyIn(
+  a: Set<string>,
+  b: Set<string>,
+  taken = new Set<string>()
+): string[] {
   return [...a].filter((id) => !b.has(id) && !taken.has(id));
 }
 
-/** Reference-only and live-only ids of `kind`, seed ids left out. */
+/** Reference-only and live-only ids. */
 function churn(
-  ctx: RenameContext,
-  kind: EntityKind,
   refIds: Set<string>,
   liveIds: Set<string>
 ): { removed: string[]; added: string[] } {
   return {
-    removed: onlyIn(refIds, liveIds, ctx.seeded[kind].ref),
-    added: onlyIn(liveIds, refIds, ctx.seeded[kind].live),
+    removed: onlyIn(refIds, liveIds),
+    added: onlyIn(liveIds, refIds),
   };
 }
 
@@ -154,7 +153,7 @@ function matchBySig(
   sigRef: (id: string) => Sig | null,
   sigLive: (id: string) => Sig | null
 ): void {
-  const { removed, added } = churn(ctx, kind, refIds, liveIds);
+  const { removed, added } = churn(refIds, liveIds);
   const groups = groupBySig(removed, added, sigRef, sigLive);
   let matched = 0;
   let ambiguous = 0;
@@ -171,7 +170,7 @@ function matchBySig(
     }
   }
   console.log(
-    `[DiffRenames] ${kind}: ${matched} matched, ${ctx.seeded[kind].ref.size} seeded, ` +
+    `[DiffRenames] ${kind}: ${matched} matched, ` +
       `${ambiguous} ambiguous groups (${ambiguousRef} reference, ${ambiguousLive} live ids), ` +
       `${removed.length} removed, ${added.length} added`
   );
@@ -234,12 +233,7 @@ function matchStops(ctx: RenameContext): void {
   const kind = 'stop_id';
   const ref = stopInfo(ctx.ref);
   const live = stopInfo(ctx.live);
-  const { removed, added } = churn(
-    ctx,
-    kind,
-    new Set(ref.keys()),
-    new Set(live.keys())
-  );
+  const { removed, added } = churn(new Set(ref.keys()), new Set(live.keys()));
   const groups = groupBySig(
     removed,
     added,
@@ -279,7 +273,7 @@ function matchStops(ctx: RenameContext): void {
     }
   }
   console.log(
-    `[DiffRenames] ${kind}: ${matched} matched, ${ctx.seeded[kind].ref.size} seeded, ` +
+    `[DiffRenames] ${kind}: ${matched} matched, ` +
       `near but ambiguous (${tiedRef.size} reference, ${tiedLive.size} live ids), ` +
       `${skipped} groups over ${MAX_STOP_GROUP}x${MAX_STOP_GROUP} skipped, ` +
       `${removed.length} removed, ${added.length} added`
@@ -571,28 +565,14 @@ export const RENAME_STEPS: RenameStep[] = [
   },
 ];
 
-/**
- * Rename maps from `ref` to `live`. `seed` pairs go in first and are never
- * overwritten; their ids are left out of content matching.
- */
+/** Rename maps from `ref` to `live`, by content only. */
 export function findRenames(
   ref: ReferenceStore,
-  live: ReferenceStore,
-  seed?: Partial<RenameMaps>
+  live: ReferenceStore
 ): RenameMaps {
-  const maps = noRenames();
-  const seeded = {} as RenameContext['seeded'];
-  for (const kind of Object.keys(maps) as EntityKind[]) {
-    const pairs = seed?.[kind] ?? new Map<string, string>();
-    pairs.forEach((to, from) => maps[kind].set(from, to));
-    seeded[kind] = {
-      ref: new Set(pairs.keys()),
-      live: new Set(pairs.values()),
-    };
-  }
-  const ctx: RenameContext = { ref, live, maps, seeded };
+  const ctx: RenameContext = { ref, live, maps: noRenames() };
   for (const step of RENAME_STEPS) {
     step.run(ctx);
   }
-  return maps;
+  return ctx.maps;
 }
