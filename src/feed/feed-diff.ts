@@ -12,7 +12,9 @@
  * (`findRenames`), so a row pairs with the live row of its renamed id. A
  * cell that differs only by a rename is equal: rows that only follow a
  * rename have no entry. A pair whose own id (`OWN_ID`) was renamed is
- * changed, with `renamedFrom` and that column listed.
+ * changed, with `renamedFrom` and that column listed. A renamed service
+ * with no calendar row on either side has no row of its own, so it gets
+ * one calendar_dates entry keyed by its live service_id.
  *
  * Entries are keyed by key string, never by row id: live row ids change on
  * every fold. Multiset-matched entries keep their live row, since their key
@@ -29,7 +31,8 @@
  * Tables matched other than by unique key are re-diffed whole, as are
  * tables whose key reads a non-empty rename map. A patch touching a table
  * a rename step reads runs that step and every later one again (later
- * signatures read earlier maps); changed maps re-diff all.
+ * signatures read earlier maps); changed maps re-diff all. A patch touching
+ * calendar or calendar_dates finds the calendar_dates-only renames again.
  */
 
 import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
@@ -513,6 +516,23 @@ function diffByOrder(d: TableDiff, refRows: IdRow[], liveRows: IdRow[]): void {
   liveRows.slice(n).forEach((b) => d.added(b));
 }
 
+function hasCalendar(s: ReferenceStore, serviceId: string): boolean {
+  return (
+    s.hasTable('calendar') &&
+    s.find('calendar', 'service_id', serviceId).length > 0
+  );
+}
+
+/** The entry of a renamed service defined in calendar_dates only. */
+function serviceRenameEntry(from: string): DiffEntry {
+  return {
+    kind: 'changed',
+    changed: ['service_id'],
+    formatting: false,
+    renamedFrom: from,
+  };
+}
+
 function readRows(s: ReferenceStore, table: string): IdRow[] {
   return s.hasTable(table) ? s.rows(table) : [];
 }
@@ -547,6 +567,12 @@ export class FeedDiff {
   private tables = new Map<string, TableResult>();
   /** Grouped table name to its entries by group id, when it differs. */
   private groups = new Map<string, GroupResult>();
+  /**
+   * Renamed services with no calendar row on either side, live service_id
+   * to reference service_id, sorted by live id: each is one calendar_dates
+   * entry.
+   */
+  private serviceRenames = new Map<string, string>();
   /** Tables whose last diff paired rows by unique raw key. */
   private byKey = new Set<string>();
   /** Per reference table: columns with a value, and whether it has rows. */
@@ -599,6 +625,7 @@ export class FeedDiff {
     for (const [table, { all }] of Object.entries(GROUP_DIFFS)) {
       this.setGroup(table, all(ref, live, maps));
     }
+    this.findServiceRenames(live);
     const s = this.summary();
     const counts = Object.values(s);
     const total = counts.reduce(
@@ -612,6 +639,16 @@ export class FeedDiff {
     console.log(
       `[FeedDiff] diffed ${tables.length} table(s), stop_times and shapes in ${Math.round(performance.now() - t0)}ms: ${total} differing row(s), trip(s) or shape(s), ${columns} added or removed column(s)`
     );
+  }
+
+  private findServiceRenames(live: ReferenceStore): void {
+    const pairs = [...this.maps.service_id]
+      .filter(
+        ([from, to]) => !hasCalendar(this.ref, from) && !hasCalendar(live, to)
+      )
+      .map(([from, to]) => [to, from] as [string, string])
+      .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
+    this.serviceRenames = new Map(pairs);
   }
 
   private setTable(table: string, result: TableResult): void {
@@ -667,6 +704,9 @@ export class FeedDiff {
       } else {
         this.updateTable(live, table, keys);
       }
+    }
+    if (touched.has('calendar') || touched.has('calendar_dates')) {
+      this.findServiceRenames(live);
     }
     const what = [...touched]
       .map(([t, k]) => `${t} (${k === 'all' ? 'all' : k.size})`)
@@ -786,9 +826,19 @@ export class FeedDiff {
     if (group) {
       return [...group.entries];
     }
-    return [...(this.tables.get(table)?.entries ?? [])].map(
-      ([key, { entry }]) => [key, entry]
-    );
+    const rows: [string, DiffEntry][] = [
+      ...(this.tables.get(table)?.entries ?? []),
+    ].map(([key, { entry }]) => [key, entry]);
+    if (table !== 'calendar_dates') {
+      return rows;
+    }
+    return [
+      ...rows,
+      ...[...this.serviceRenames].map(([to, from]): [string, DiffEntry] => [
+        to,
+        serviceRenameEntry(from),
+      ]),
+    ];
   }
 
   /**
@@ -797,10 +847,13 @@ export class FeedDiff {
    */
   summary(): Record<string, DiffCounts> {
     const out: Record<string, DiffCounts> = {};
-    const names = [...this.tables.keys(), ...this.groups.keys()];
+    const names = new Set([...this.tables.keys(), ...this.groups.keys()]);
+    if (this.serviceRenames.size > 0) {
+      names.add('calendar_dates');
+    }
     for (const table of names) {
-      const { addedColumns, removedColumns } =
-        this.groups.get(table) ?? this.tables.get(table)!;
+      const { addedColumns, removedColumns } = this.groups.get(table) ??
+        this.tables.get(table) ?? { addedColumns: [], removedColumns: [] };
       const c: DiffCounts = {
         added: 0,
         removed: 0,
@@ -839,7 +892,10 @@ export class FeedDiff {
    * One entry with both rows; null when unchanged. The live row is the kept
    * one for multiset-matched tables, else read from `live` now by key.
    * stop_times take a trip_id and shapes a shape_id, and give every row of
-   * the group on both sides, compared again from both stores.
+   * the group on both sides, compared again from both stores. A
+   * calendar_dates entry of a renamed service with no calendar row has
+   * just its service_id on each side; its date rows are entries of their
+   * own when they differ.
    */
   entity(
     live: ReferenceStore,
@@ -857,6 +913,16 @@ export class FeedDiff {
       return { key, ...entry, pairs: c.rows };
     }
     const at = this.tables.get(table)?.entries.get(key);
+    const from =
+      table === 'calendar_dates' ? this.serviceRenames.get(key) : undefined;
+    if (!at && from !== undefined) {
+      return {
+        key,
+        ...serviceRenameEntry(from),
+        reference: { service_id: from },
+        live: { service_id: key },
+      };
+    }
     if (!at) {
       return null;
     }

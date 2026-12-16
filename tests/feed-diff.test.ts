@@ -10,7 +10,10 @@
  * rows that only point at it stay unchanged; an ambiguous one stays removed
  * and added. A re-keyed trip pairs its stop_times, which have no entry
  * unless their rows differ; a re-keyed shape with the same points is one
- * renamed shape with no differing point.
+ * renamed shape with no differing point. A re-keyed service defined in
+ * calendar_dates only is one renamed calendar_dates entry, its date rows
+ * unchanged; one with a calendar row shows on calendar only, and adding a
+ * calendar row for it drops the calendar_dates entry.
  * The feed database runs on fake-indexeddb, a fresh one per test. Node has no
  * OPFS, so base files are bytes in memory, written and read by the real
  * base file format.
@@ -564,6 +567,111 @@ describe('feed diff: renames', () => {
         live: { shape_id: 'X1' },
       },
     ]);
+  });
+
+  /** A weekend service in calendar_dates only, with a trip on it. */
+  const WEEKEND: Csvs = {
+    ...CSVS,
+    calendar_dates:
+      'service_id,date,exception_type\nWE,20260103,1\nWE,20260104,1\n',
+    trips: CSVS.trips + 'R1,WE,T2,SH1\n',
+  };
+
+  it('shows a re-keyed calendar_dates-only service as one renamed calendar_dates entry', async () => {
+    const ref = await store(WEEKEND);
+    const live = await store({
+      ...WEEKEND,
+      calendar_dates: WEEKEND.calendar_dates.replaceAll('WE,', 'X1,'),
+      trips: WEEKEND.trips.replace(',WE,', ',X1,'),
+    });
+    const diff = FeedDiff.compute(ref, live);
+
+    expect(diff.summary()).toEqual({
+      calendar_dates: { ...NONE, changed: 1, renamed: 1 },
+    });
+    expect(diff.list('calendar_dates', 0, 10)).toEqual([
+      {
+        key: 'X1',
+        kind: 'changed',
+        changed: ['service_id'],
+        formatting: false,
+        renamedFrom: 'WE',
+      },
+    ]);
+    expect(diff.entity(live, 'calendar_dates', 'X1')).toEqual({
+      key: 'X1',
+      kind: 'changed',
+      changed: ['service_id'],
+      formatting: false,
+      renamedFrom: 'WE',
+      reference: { service_id: 'WE' },
+      live: { service_id: 'X1' },
+    });
+    expect(diff.entity(live, 'calendar_dates', 'X1:20260103')).toBeNull();
+  });
+
+  it('shows a re-keyed service with a calendar row on calendar only', async () => {
+    const withDates: Csvs = {
+      ...CSVS,
+      calendar_dates: 'service_id,date,exception_type\nWD,20260101,2\n',
+    };
+    const ref = await store(withDates);
+    const live = await store({
+      ...withDates,
+      calendar: withDates.calendar.replace('WD,', 'X1,'),
+      calendar_dates: withDates.calendar_dates.replace('WD,', 'X1,'),
+      trips: withDates.trips.replace(',WD,', ',X1,'),
+    });
+    const diff = FeedDiff.compute(ref, live);
+
+    expect(diff.summary()).toEqual({
+      calendar: { ...NONE, changed: 1, renamed: 1 },
+    });
+  });
+
+  it('drops the calendar_dates entry once a calendar row is added for the service', async () => {
+    const api = await imported(WEEKEND);
+    await api.openReference();
+    const dates = [
+      { service_id: 'WE', date: '20260103', exception_type: '1' },
+      { service_id: 'WE', date: '20260104', exception_type: '1' },
+    ];
+    const trip = {
+      route_id: 'R1',
+      service_id: 'WE',
+      trip_id: 'T2',
+      shape_id: 'SH1',
+    };
+    await api.edit(
+      batch([
+        ...dates.map((r) =>
+          updateOp('calendar_dates', r, { ...r, service_id: 'X1' })
+        ),
+        updateOp('trips', trip, { ...trip, service_id: 'X1' }),
+      ])!
+    );
+    expect(api.diffSummary()).toEqual({
+      calendar_dates: { ...NONE, changed: 1, renamed: 1 },
+    });
+    await api.edit(
+      batch([
+        insertOp('calendar', {
+          service_id: 'X1',
+          monday: '0',
+          tuesday: '0',
+          wednesday: '0',
+          thursday: '0',
+          friday: '0',
+          saturday: '0',
+          sunday: '0',
+          start_date: '20260101',
+          end_date: '20261231',
+        }),
+      ])!
+    );
+    const summary = api.diffSummary();
+    expect(summary.calendar_dates).toBeUndefined();
+    expect(summary.calendar).toEqual({ ...NONE, added: 1 });
   });
 
   it('keeps an ambiguous re-keyed stop as removed and added', async () => {
