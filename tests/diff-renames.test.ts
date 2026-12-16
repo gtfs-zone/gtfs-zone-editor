@@ -266,6 +266,17 @@ describe('findRenames: trips', () => {
     expect(findRenames(ref, live).maps.trip_id.size).toBe(0);
   });
 
+  it('leaves a re-keyed trip unmatched while its old id keeps stop_times', async () => {
+    const ref = await full(BASE);
+    const live = await full({
+      ...BASE,
+      trips: 'R1,WK,X1,0,North,\nR1,WE,T2,0,North,\n',
+      stopTimes:
+        BASE.stopTimes.replace(/^T1,/gm, 'X1,') + 'T1,07:00:00,07:00:00,S1,1\n',
+    });
+    expect(findRenames(ref, live).maps.trip_id.size).toBe(0);
+  });
+
   it('reads an edited trip from its rows like an unedited one', async () => {
     const ref = await full(BASE);
     const live = await full({

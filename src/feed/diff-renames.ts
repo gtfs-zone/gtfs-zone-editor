@@ -548,15 +548,22 @@ export const RENAME_STEPS: RenameStep[] = [
   {
     kind: 'trip_id',
     tables: ['trips', 'stop_times', ...CALENDAR_TABLES],
-    run: (ctx) =>
+    run: (ctx) => {
+      // stop_times diff by trip_id: a renamed id with stop_times on the
+      // other side would name two groups there.
+      const refStops = new Set(tripsOf(ctx.ref));
+      const liveStops = new Set(tripsOf(ctx.live));
+      const sigRef = tripSigs(ctx, 'ref');
+      const sigLive = tripSigs(ctx, 'live');
       matchBySig(
         ctx,
         'trip_id',
         idsOf(ctx.ref, 'trips', 'trip_id'),
         idsOf(ctx.live, 'trips', 'trip_id'),
-        tripSigs(ctx, 'ref'),
-        tripSigs(ctx, 'live')
-      ),
+        (id) => (liveStops.has(id) ? null : sigRef(id)),
+        (id) => (refStops.has(id) ? null : sigLive(id))
+      );
+    },
   },
   {
     kind: 'service_id',
