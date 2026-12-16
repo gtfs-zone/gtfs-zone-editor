@@ -8,7 +8,9 @@
  * with a value there; a column empty in every row counts as absent.
  * A re-keyed stop or route that pairs by content is one renamed entry, and
  * rows that only point at it stay unchanged; an ambiguous one stays removed
- * and added.
+ * and added. A re-keyed trip pairs its stop_times, which have no entry
+ * unless their rows differ; a re-keyed shape with the same points is one
+ * renamed shape with no differing point.
  * The feed database runs on fake-indexeddb, a fresh one per test. Node has no
  * OPFS, so base files are bytes in memory, written and read by the real
  * base file format.
@@ -429,9 +431,9 @@ describe('feed diff: renames', () => {
     });
     const diff = FeedDiff.compute(ref, live);
 
-    const s = diff.summary();
-    expect(s.stops).toEqual({ ...NONE, changed: 1, renamed: 1 });
-    expect(s.transfers).toBeUndefined();
+    expect(diff.summary()).toEqual({
+      stops: { ...NONE, changed: 1, renamed: 1 },
+    });
     expect(diff.list('stops', 0, 10)).toEqual([
       {
         key: 'X1',
@@ -466,6 +468,100 @@ describe('feed diff: renames', () => {
         changed: ['route_id'],
         formatting: false,
         renamedFrom: 'R1',
+      },
+    ]);
+  });
+
+  it('pairs the stop_times of a re-keyed trip; equal ones have no entry', async () => {
+    const ref = await store(CSVS);
+    const rekeyed = {
+      ...CSVS,
+      trips: CSVS.trips.replace(',T1,', ',X1,'),
+      stop_times: CSVS.stop_times.replaceAll('T1,', 'X1,'),
+    };
+    const live = await store(rekeyed);
+    const diff = FeedDiff.compute(ref, live);
+
+    expect(diff.summary()).toEqual({
+      trips: { ...NONE, changed: 1, renamed: 1 },
+    });
+    expect(diff.list('trips', 0, 10)).toMatchObject([
+      { key: 'X1', changed: ['trip_id'], renamedFrom: 'T1' },
+    ]);
+  });
+
+  it('keys the stop_times of a re-keyed trip by its live id', async () => {
+    const ref = await store(CSVS);
+    // Times in seconds match, so the trip still pairs by content.
+    const live = await store({
+      ...CSVS,
+      trips: CSVS.trips.replace(',T1,', ',X1,'),
+      stop_times: CSVS.stop_times
+        .replaceAll('T1,', 'X1,')
+        .replace('08:10:00,08:10:00', '8:10:00,8:10:00'),
+    });
+    const diff = FeedDiff.compute(ref, live);
+
+    expect(diff.summary().stop_times).toEqual({
+      ...NONE,
+      changed: 1,
+      formatting: 1,
+      renamed: 1,
+    });
+    expect(diff.list('stop_times', 0, 10)).toEqual([
+      {
+        key: 'X1',
+        kind: 'changed',
+        changed: ['arrival_time', 'departure_time'],
+        formatting: true,
+        rows: { added: 0, removed: 0, changed: 1, formatting: 1 },
+        renamedFrom: 'T1',
+      },
+    ]);
+    const entity = diff.entity(live, 'stop_times', 'X1');
+    expect(entity && 'pairs' in entity && entity.pairs).toMatchObject([
+      {
+        kind: 'unchanged',
+        reference: { trip_id: 'T1' },
+        live: { trip_id: 'X1' },
+      },
+      { kind: 'changed', changed: ['arrival_time', 'departure_time'] },
+    ]);
+  });
+
+  it('shows a re-keyed shape with the same points as one renamed shape', async () => {
+    const ref = await store(CSVS);
+    const live = await store({
+      ...CSVS,
+      trips: CSVS.trips.replace(',SH1', ',X1'),
+      shapes: CSVS.shapes.replaceAll('SH1,', 'X1,'),
+    });
+    const diff = FeedDiff.compute(ref, live);
+
+    expect(diff.summary()).toEqual({
+      shapes: { ...NONE, changed: 1, renamed: 1 },
+    });
+    expect(diff.list('shapes', 0, 10)).toEqual([
+      {
+        key: 'X1',
+        kind: 'changed',
+        changed: ['shape_id'],
+        formatting: false,
+        rows: { added: 0, removed: 0, changed: 0, formatting: 0 },
+        renamedFrom: 'SH1',
+      },
+    ]);
+    const entity = diff.entity(live, 'shapes', 'X1');
+    expect(entity && 'pairs' in entity && entity.pairs).toMatchObject([
+      {
+        kind: 'unchanged',
+        reference: { shape_id: 'SH1' },
+        live: { shape_id: 'X1' },
+      },
+      {
+        kind: 'unchanged',
+        reference: { shape_id: 'SH1' },
+        live: { shape_id: 'X1' },
       },
     ]);
   });

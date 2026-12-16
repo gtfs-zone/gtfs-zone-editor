@@ -1,8 +1,9 @@
 /**
  * shapes diff, per shape (runs in the feed worker).
  *
- * Shapes pair by shape_id, points by shape_pt_sequence (see
- * `diff-groups.ts`). Every shape is read with `shapeRows`, so edits are
+ * Shapes pair by shape_id or its rename, points by shape_pt_sequence (see
+ * `diff-groups.ts`). A renamed shape is changed even with the same points,
+ * since shapes is the table that defines shape_id. Every shape is read with `shapeRows`, so edits are
  * seen, and compared cell by cell: lat, lon and shape_dist_traveled compare
  * as numbers, with no distance tolerance.
  */
@@ -18,12 +19,14 @@ import {
   oneSidedColumns,
   pairEntry,
   type GroupComparison,
+  type GroupIds,
   type GroupResult,
 } from './diff-groups';
 import type { ReferenceStore } from './feed-reference';
 
 const TABLE = 'shapes';
 const SEQ = 'shape_pt_sequence';
+export const SHAPE_ID = 'shape_id';
 
 export function shapeIdsOf(s: ReferenceStore): string[] {
   return s.hasTable(TABLE) ? s.shapeIds() : [];
@@ -65,30 +68,32 @@ export function diffShapes(
       present.add(col);
     }
   };
-  const inA = new Set(idsA);
   const inB = new Set(idsB);
+  const paired = new Set<string>();
   let repeats = 0;
-  for (const id of idsA) {
-    const a = ref.shapeRows(id);
+  for (const idA of idsA) {
+    const a = ref.shapeRows(idA);
     addPresent(presentA, a);
-    if (!inB.has(id)) {
-      out.entries.set(id, oneSided('removed', a.length));
+    const idB = maps.shape_id.get(idA) ?? idA;
+    if (!inB.has(idB)) {
+      out.entries.set(idA, oneSided('removed', a.length));
       continue;
     }
-    const b = live.shapeRows(id);
+    paired.add(idB);
+    const b = live.shapeRows(idB);
     addPresent(presentB, b);
     const c = cmp.compare(a, b);
     repeats += c.repeats;
-    const entry = pairEntry(c);
+    const entry = pairEntry(c, idA === idB ? null : idA, SHAPE_ID);
     if (entry) {
-      out.entries.set(id, entry);
+      out.entries.set(idB, entry);
     }
   }
-  for (const id of idsB) {
-    if (!inA.has(id)) {
-      const b = live.shapeRows(id);
+  for (const idB of idsB) {
+    if (!paired.has(idB)) {
+      const b = live.shapeRows(idB);
       addPresent(presentB, b);
-      out.entries.set(id, oneSided('added', b.length));
+      out.entries.set(idB, oneSided('added', b.length));
     }
   }
   // shapes on one side only are all added or removed: no column list.
@@ -103,16 +108,16 @@ export function diffShapes(
   return out;
 }
 
-/** Shape `shapeId` compared point by point, read from both stores now. */
+/** Shape `ids` compared point by point, read from both stores now. */
 export function shapeGroup(
   ref: ReferenceStore,
   live: ReferenceStore,
-  shapeId: string,
+  ids: GroupIds,
   maps: RenameMaps
 ): GroupComparison {
   const cmp = new CellComparer(TABLE, columnsOf(ref, live, TABLE), maps);
   return new GroupComparer(cmp, SEQ).compare(
-    rowsOf(ref, shapeId),
-    rowsOf(live, shapeId)
+    rowsOf(ref, ids.ref),
+    rowsOf(live, ids.live)
   );
 }

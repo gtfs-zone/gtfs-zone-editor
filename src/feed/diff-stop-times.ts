@@ -1,9 +1,10 @@
 /**
  * stop_times diff, per trip (runs in the feed worker).
  *
- * Trips pair by trip_id, rows by stop_sequence (see `diff-groups.ts`). A
- * trip unedited on both sides whose pattern and encoded times are equal is
- * unchanged without reading a row. Every other trip is read with
+ * Trips pair by trip_id or its rename, rows by stop_sequence (see
+ * `diff-groups.ts`). A trip unedited on both sides whose pattern and encoded
+ * times are equal is unchanged without reading a row: patterns hold no
+ * trip_id, and raw-equal cells are equal whatever the rename maps. Every other trip is read with
  * `stopTimesForTrip`, so edits are seen, and compared cell by cell.
  */
 
@@ -22,6 +23,7 @@ import {
   oneSidedColumns,
   pairEntry,
   type GroupComparison,
+  type GroupIds,
   type GroupResult,
 } from './diff-groups';
 import type { ReferenceStore } from './feed-reference';
@@ -99,10 +101,10 @@ class FastPath {
     return eq;
   }
 
-  /** True when trip `id` is unedited on both sides and equal there. */
-  equal(id: string): boolean {
-    const t = this.pa.tripIndex(id);
-    const u = this.pb.tripIndex(id);
+  /** True when trips `a` and `b` are unedited and equal. */
+  equal(a: string, b: string): boolean {
+    const t = this.pa.tripIndex(a);
+    const u = this.pb.tripIndex(b);
     if (t < 0 || u < 0 || this.pa.isEdited(t) || this.pb.isEdited(u)) {
       return false;
     }
@@ -194,27 +196,29 @@ export function diffStopTimes(
   const pa = tripsA.length > 0 ? ref.patternReader() : null;
   const pb = tripsB.length > 0 ? live.patternReader() : null;
   const fast = pa && pb ? new FastPath(pa, pb) : null;
-  const inA = new Set(tripsA);
   const inB = new Set(tripsB);
+  const paired = new Set<string>();
   let repeats = 0;
-  for (const id of tripsA) {
-    if (!inB.has(id)) {
-      out.entries.set(id, oneSided('removed', ref.tripStops(id).length));
+  for (const a of tripsA) {
+    const b = maps.trip_id.get(a) ?? a;
+    if (!inB.has(b)) {
+      out.entries.set(a, oneSided('removed', ref.tripStops(a).length));
       continue;
     }
-    if (fast?.equal(id)) {
+    paired.add(b);
+    if (fast?.equal(a, b)) {
       continue;
     }
-    const c = cmp.compare(ref.stopTimesForTrip(id), live.stopTimesForTrip(id));
+    const c = cmp.compare(ref.stopTimesForTrip(a), live.stopTimesForTrip(b));
     repeats += c.repeats;
-    const entry = pairEntry(c);
+    const entry = pairEntry(c, a === b ? null : a, null);
     if (entry) {
-      out.entries.set(id, entry);
+      out.entries.set(b, entry);
     }
   }
-  for (const id of tripsB) {
-    if (!inA.has(id)) {
-      out.entries.set(id, oneSided('added', live.tripStops(id).length));
+  for (const b of tripsB) {
+    if (!paired.has(b)) {
+      out.entries.set(b, oneSided('added', live.tripStops(b).length));
     }
   }
   if (repeats > 0) {
@@ -225,15 +229,15 @@ export function diffStopTimes(
   return out;
 }
 
-/** Trip `tripId` compared row by row, read from both stores now. */
+/** Trip `ids` compared row by row, read from both stores now. */
 export function stopTimesTrip(
   ref: ReferenceStore,
   live: ReferenceStore,
-  tripId: string,
+  ids: GroupIds,
   maps: RenameMaps
 ): GroupComparison {
   const cmp = new CellComparer(TABLE, columnsOf(ref, live, TABLE), maps);
-  const a = ref.hasTable(TABLE) ? ref.stopTimesForTrip(tripId) : [];
-  const b = live.hasTable(TABLE) ? live.stopTimesForTrip(tripId) : [];
+  const a = ref.hasTable(TABLE) ? ref.stopTimesForTrip(ids.ref) : [];
+  const b = live.hasTable(TABLE) ? live.stopTimesForTrip(ids.live) : [];
   return new GroupComparer(cmp, 'stop_sequence').compare(a, b);
 }
