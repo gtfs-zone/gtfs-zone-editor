@@ -43,6 +43,10 @@ This will prompt you to fill out the commit message following the conventional f
 pipx install commitizen
 ```
 
+### Sign-off
+
+Every commit is signed off (`git commit -s`), certifying the [Developer Certificate of Origin](https://developercertificate.org/) as in other OpenRail Association projects. To sign off commits already on a branch, run `git rebase --signoff main`.
+
 ### Commit Message Format
 
 Each commit message consists of a **type**, an optional **scope**, and a **subject**:
@@ -84,34 +88,17 @@ refactor(utils): simplify field component logic
 
 ## Versioning
 
-This project uses [Commitizen](https://commitizen-tools.github.io/commitizen/) (`cz`) for versioning and changelog generation.
+Releases are made with [release-please](https://github.com/googleapis/release-please). On every push to `main` it opens or updates a release PR that bumps the version in `package.json` and `.release-please-manifest.json` from the Conventional Commits since the last release, and adds them to `CHANGELOG.md`.
 
-### Creating Releases
-
-When you're ready to release, run the Release workflow on `main`, from the
-Actions tab or with:
-
-```bash
-gh workflow run release.yml
-```
-
-It runs `cz bump`, which:
-- Bumps the version in `package.json` based on commit history
-- Updates `CHANGELOG.md`
-- Creates a git tag
-
-then pushes the commit and the tag. `main` only takes pull requests, so a
-local `cz bump` cannot be pushed; the workflow bypasses that rule.
-
-The tag push starts `.github/workflows/pages.yml`, which builds the app and publishes it to GitHub Pages.
+Merging the release PR tags the release (`v0.51.0`). The tag push starts `.github/workflows/deploy.yml`, which deploys the app, and `.github/workflows/screenshots.yml`.
 
 ## Development Workflow
 
 1. Create a feature branch from `main`
 2. Make your changes
-3. Commit using `pnpm commit` (this ensures proper commit format)
+3. Commit with `git commit -s` (see [Sign-off](#sign-off))
 4. Push your branch and create a pull request
-5. After merge to `main`, run the Release workflow when ready
+5. After merge to `main`, merge the release PR when ready to release
 
 ## Changing gtfs-zone-web-common
 
