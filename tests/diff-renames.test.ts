@@ -32,7 +32,7 @@ describe('findRenames', () => {
     const live = await feed(
       'B,Bus Co,https://b.example,Europe/Zurich\nK,Kept,https://k.example,Europe/Zurich\n'
     );
-    const maps = findRenames(ref, live);
+    const maps = findRenames(ref, live).maps;
     expect([...maps.agency_id]).toEqual([['A', 'B']]);
   });
 
@@ -45,7 +45,7 @@ describe('findRenames', () => {
       'B,Bus Co,https://a.example,Europe/Zurich\n',
       'X1,B,1,Main,3\nR2,B,2,Side,3\n'
     );
-    const maps = findRenames(ref, live);
+    const maps = findRenames(ref, live).maps;
     expect([...maps.agency_id]).toEqual([['A', 'B']]);
     expect([...maps.route_id]).toEqual([['R1', 'X1']]);
   });
@@ -59,7 +59,7 @@ describe('findRenames', () => {
       'A,Bus Co,https://a.example,Europe/Zurich\n',
       'X1,A,1,Main,0\n'
     );
-    expect(findRenames(ref, live).route_id.size).toBe(0);
+    expect(findRenames(ref, live).maps.route_id.size).toBe(0);
   });
 
   it('leaves a tie unmatched', async () => {
@@ -67,11 +67,11 @@ describe('findRenames', () => {
     // Two live candidates for one reference route.
     const ref = await feed(agency, 'R1,A,1,Main,3\n');
     const live = await feed(agency, 'X1,A,1,Main,3\nX2,A,1,Main,3\n');
-    expect(findRenames(ref, live).route_id.size).toBe(0);
+    expect(findRenames(ref, live).maps.route_id.size).toBe(0);
     // Two reference candidates for one live route.
     const ref2 = await feed(agency, 'R1,A,1,Main,3\nR2,A,1,Main,3\n');
     const live2 = await feed(agency, 'X1,A,1,Main,3\n');
-    expect(findRenames(ref2, live2).route_id.size).toBe(0);
+    expect(findRenames(ref2, live2).maps.route_id.size).toBe(0);
   });
 
   it('maps only reference-only ids to live-only ids', async () => {
@@ -83,7 +83,7 @@ describe('findRenames', () => {
       'B,Bus Co,https://a.example,Europe/Zurich\nC,Other,https://c.example,Europe/Zurich\n',
       'X1,B,1,Main,3\nR2,C,2,Side,3\nR3,B,3,Third,3\nX4,C,4,New,3\n'
     );
-    const maps = findRenames(ref, live);
+    const maps = findRenames(ref, live).maps;
     const ids = (store: typeof ref, table: string, col: string) => {
       const out = new Set<string>();
       store.scan(table, [col], ([v]) => out.add(v));
@@ -123,19 +123,19 @@ describe('findRenames: stops', () => {
   it('pairs a re-keyed stop within 100 m', async () => {
     const ref = await stops('S1,Main St,0,47.0,8.0\nK,Kept,0,47.1,8.1\n');
     const live = await stops('X1,Main St,0,47.0005,8.0\nK,Kept,0,47.1,8.1\n');
-    expect([...findRenames(ref, live).stop_id]).toEqual([['S1', 'X1']]);
+    expect([...findRenames(ref, live).maps.stop_id]).toEqual([['S1', 'X1']]);
   });
 
   it('leaves a stop 150 m off unmatched', async () => {
     const ref = await stops('S1,Main St,0,47.0,8.0\n');
     const live = await stops('X1,Main St,0,47.00135,8.0\n');
-    expect(findRenames(ref, live).stop_id.size).toBe(0);
+    expect(findRenames(ref, live).maps.stop_id.size).toBe(0);
   });
 
   it('leaves a stop with a different location_type unmatched', async () => {
     const ref = await stops('S1,Main St,0,47.0,8.0\n');
     const live = await stops('X1,Main St,1,47.0,8.0\n');
-    expect(findRenames(ref, live).stop_id.size).toBe(0);
+    expect(findRenames(ref, live).maps.stop_id.size).toBe(0);
   });
 
   it('leaves two equally near candidates unmatched', async () => {
@@ -143,7 +143,7 @@ describe('findRenames: stops', () => {
     const live = await stops(
       'X1,Main St,0,47.0003,8.0\nX2,Main St,0,46.9997,8.0\n'
     );
-    expect(findRenames(ref, live).stop_id.size).toBe(0);
+    expect(findRenames(ref, live).maps.stop_id.size).toBe(0);
   });
 
   it('pairs the near candidate when the other is far', async () => {
@@ -151,13 +151,13 @@ describe('findRenames: stops', () => {
     const live = await stops(
       'X1,Main St,0,47.0003,8.0\nX2,Main St,0,47.1,8.0\n'
     );
-    expect([...findRenames(ref, live).stop_id]).toEqual([['S1', 'X1']]);
+    expect([...findRenames(ref, live).maps.stop_id]).toEqual([['S1', 'X1']]);
   });
 
   it('never pairs stops without coordinates', async () => {
     const ref = await stops('S1,Station,1,,\nS2,Main St,0,abc,8.0\n');
     const live = await stops('X1,Station,1,,\nX2,Main St,0,abc,8.0\n');
-    expect(findRenames(ref, live).stop_id.size).toBe(0);
+    expect(findRenames(ref, live).maps.stop_id.size).toBe(0);
   });
 });
 
@@ -165,13 +165,13 @@ describe('findRenames: shapes', () => {
   it('pairs a re-keyed shape with identical points', async () => {
     const ref = await shapes('A,47.0,8.0,1\nA,47.1,8.1,2\nK,46.0,7.0,1\n');
     const live = await shapes('B,47.0,8.0,1\nB,47.1,8.1,2\nK,46.0,7.0,1\n');
-    expect([...findRenames(ref, live).shape_id]).toEqual([['A', 'B']]);
+    expect([...findRenames(ref, live).maps.shape_id]).toEqual([['A', 'B']]);
   });
 
   it('leaves a shape with one point moved unmatched', async () => {
     const ref = await shapes('A,47.0,8.0,1\nA,47.1,8.1,2\n');
     const live = await shapes('B,47.0,8.0,1\nB,47.1,8.10001,2\n');
-    expect(findRenames(ref, live).shape_id.size).toBe(0);
+    expect(findRenames(ref, live).maps.shape_id.size).toBe(0);
   });
 });
 
@@ -220,26 +220,26 @@ describe('findRenames: services', () => {
   it('pairs a re-keyed service with identical days', async () => {
     const ref = await calendars(`WK,${WEEKDAYS_2026}\nWE,${WEEKENDS_2026}\n`);
     const live = await calendars(`X,${WEEKDAYS_2026}\nWE,${WEEKENDS_2026}\n`);
-    expect([...findRenames(ref, live).service_id]).toEqual([['WK', 'X']]);
+    expect([...findRenames(ref, live).maps.service_id]).toEqual([['WK', 'X']]);
   });
 
   it('compares days only inside the shared window', async () => {
     // The live feed starts later: the days before it do not count.
     const ref = await calendars(`WK,${WEEKDAYS_2026}\n`);
     const live = await calendars('X,1,1,1,1,1,0,0,20260601,20261231\n');
-    expect([...findRenames(ref, live).service_id]).toEqual([['WK', 'X']]);
+    expect([...findRenames(ref, live).maps.service_id]).toEqual([['WK', 'X']]);
   });
 
   it('leaves a service with different days unmatched', async () => {
     const ref = await calendars(`WK,${WEEKDAYS_2026}\n`);
     const live = await calendars('X,1,1,1,1,0,0,0,20260105,20261231\n');
-    expect(findRenames(ref, live).service_id.size).toBe(0);
+    expect(findRenames(ref, live).maps.service_id.size).toBe(0);
   });
 
   it('pairs no services when the windows do not overlap', async () => {
     const ref = await calendars('WK,1,1,1,1,1,0,0,20250105,20251231\n');
     const live = await calendars(`X,${WEEKDAYS_2026}\n`);
-    expect(findRenames(ref, live).service_id.size).toBe(0);
+    expect(findRenames(ref, live).maps.service_id.size).toBe(0);
   });
 });
 
@@ -251,7 +251,7 @@ describe('findRenames: trips', () => {
       trips: 'R1,WK,X1,0,North,\nR1,WE,T2,0,North,\n',
       stopTimes: BASE.stopTimes.replace(/^T1,/gm, 'X1,'),
     });
-    expect([...findRenames(ref, live).trip_id]).toEqual([['T1', 'X1']]);
+    expect([...findRenames(ref, live).maps.trip_id]).toEqual([['T1', 'X1']]);
   });
 
   it('leaves a re-keyed trip with a changed time unmatched', async () => {
@@ -263,7 +263,7 @@ describe('findRenames: trips', () => {
         .replace(/^T1,/gm, 'X1,')
         .replace('08:10:00,08:10:00', '08:11:00,08:11:00'),
     });
-    expect(findRenames(ref, live).trip_id.size).toBe(0);
+    expect(findRenames(ref, live).maps.trip_id.size).toBe(0);
   });
 
   it('reads an edited trip from its rows like an unedited one', async () => {
@@ -275,7 +275,7 @@ describe('findRenames: trips', () => {
     });
     live.setTripStopTimes('X1', live.stopTimesForTrip('X1'));
     expect(live.editedTripIds()).toEqual(['X1']);
-    expect([...findRenames(ref, live).trip_id]).toEqual([['T1', 'X1']]);
+    expect([...findRenames(ref, live).maps.trip_id]).toEqual([['T1', 'X1']]);
   });
 
   it('pairs chained renames: route, stop, service and trip all re-keyed', async () => {
@@ -289,7 +289,7 @@ describe('findRenames: trips', () => {
         'X1,08:00:00,08:00:00,P1,1\nX1,08:10:00,08:10:00,S2,2\n' +
         'T2,09:00:00,09:00:00,P1,1\nT2,09:10:00,09:10:00,S2,2\n',
     });
-    const maps = findRenames(ref, live);
+    const maps = findRenames(ref, live).maps;
     expect([...maps.route_id]).toEqual([['R1', 'Q1']]);
     expect([...maps.stop_id]).toEqual([['S1', 'P1']]);
     expect([...maps.service_id]).toEqual([['WK', 'XK']]);
@@ -305,7 +305,7 @@ describe('findRenames: trips', () => {
         BASE.stopTimes.replace(/^T1,/gm, 'X1,') +
         'X2,08:00:00,08:00:00,S1,1\nX2,08:10:00,08:10:00,S2,2\n',
     });
-    expect(findRenames(ref, live).trip_id.size).toBe(0);
+    expect(findRenames(ref, live).maps.trip_id.size).toBe(0);
   });
 
   it('settles a service whose days changed through its trips', async () => {
@@ -316,7 +316,7 @@ describe('findRenames: trips', () => {
       calendar: `XK,1,1,1,1,0,0,0,20260105,20261231\nWE,${WEEKENDS_2026}\n`,
       trips: 'R1,XK,T1,0,North,\nR1,WE,T2,0,North,\n',
     });
-    expect([...findRenames(ref, live).service_id]).toEqual([['WK', 'XK']]);
+    expect([...findRenames(ref, live).maps.service_id]).toEqual([['WK', 'XK']]);
   });
 
   it('does not settle a service whose trips split over two services', async () => {
@@ -330,6 +330,6 @@ describe('findRenames: trips', () => {
         'XA,1,1,0,0,0,0,0,20260105,20261231\nXB,0,0,1,1,0,0,0,20260105,20261231\n',
       trips: 'R1,XA,T1,0,North,\nR1,XB,T2,0,North,\n',
     });
-    expect(findRenames(ref, live).service_id.size).toBe(0);
+    expect(findRenames(ref, live).maps.service_id.size).toBe(0);
   });
 });

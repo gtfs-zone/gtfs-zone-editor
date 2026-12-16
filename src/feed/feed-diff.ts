@@ -28,7 +28,8 @@
  * groups the patch touched, and the column lists of each touched table.
  * Tables matched other than by unique key are re-diffed whole, as are
  * tables whose key reads a non-empty rename map. A patch touching a table
- * the rename matchers read runs them again; changed maps re-diff all.
+ * a rename step reads runs that step and every later one again (later
+ * signatures read earlier maps); changed maps re-diff all.
  */
 
 import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
@@ -39,6 +40,7 @@ import {
   noRenames,
   RENAME_STEPS,
   type RenameMaps,
+  type Renames,
 } from './diff-renames';
 import {
   columnsOf,
@@ -285,9 +287,6 @@ const OWN_ID: Record<string, string> = {
   calendar: 'service_id',
   trips: 'trip_id',
 };
-
-/** Tables the rename matchers read. */
-const RENAME_TABLES = new Set(RENAME_STEPS.flatMap((s) => s.tables));
 
 class TableDiff {
   private cmp: CellComparer;
@@ -553,7 +552,14 @@ export class FeedDiff {
   >();
 
   /** Content renames from the reference to the live store. */
-  private maps = noRenames();
+  private renames: Renames = {
+    maps: noRenames(),
+    before: RENAME_STEPS.map(() => 0),
+  };
+
+  private get maps(): RenameMaps {
+    return this.renames.maps;
+  }
 
   constructor(private readonly ref: ReferenceStore) {}
 
@@ -564,10 +570,11 @@ export class FeedDiff {
     return diff;
   }
 
-  private full(live: ReferenceStore, maps: RenameMaps): void {
+  private full(live: ReferenceStore, renames: Renames): void {
     const t0 = performance.now();
     const ref = this.ref;
-    this.maps = maps;
+    const maps = renames.maps;
+    this.renames = renames;
     this.tables.clear();
     this.groups.clear();
     this.byKey.clear();
@@ -623,13 +630,23 @@ export class FeedDiff {
    */
   update(live: ReferenceStore, touched: TouchedKeys): void {
     const t0 = performance.now();
-    if ([...touched.keys()].some((t) => RENAME_TABLES.has(t))) {
-      const maps = findRenames(this.ref, live);
-      if (!sameMaps(maps, this.maps)) {
+    const step = RENAME_STEPS.findIndex((s) =>
+      s.tables.some((t) => touched.has(t))
+    );
+    if (step >= 0) {
+      console.log(
+        `[FeedDiff] finding renames again from step ${step} (${RENAME_STEPS[step].kind})`
+      );
+      const renames = findRenames(this.ref, live, {
+        step,
+        prior: this.renames,
+      });
+      if (!sameMaps(renames.maps, this.maps)) {
         console.log('[FeedDiff] rename maps changed, re-diffing everything');
-        this.full(live, maps);
+        this.full(live, renames);
         return;
       }
+      this.renames = renames;
     }
     for (const [table, keys] of touched) {
       if (table in GROUP_DIFFS) {
