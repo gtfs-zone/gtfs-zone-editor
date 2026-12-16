@@ -1,9 +1,10 @@
 /**
  * Diff reference store: while the reference is open, the diff after every
  * edit, undo, redo and jump of a random sequence equals a fresh full diff,
- * as it does after re-keying a stop, a trip and a shape;
- * a patch then its undo gives an empty diff; compaction leaves the diff
- * unchanged.
+ * re-keys and edits that pair or un-pair a rename included; a patch then
+ * its undo gives an empty diff; compaction leaves the diff unchanged; an
+ * edit finds renames again only from the first rename step reading a
+ * table it touched.
  * The feed database runs on fake-indexeddb. Node has no OPFS, so base files
  * are bytes in memory, written and read by the real base file format.
  * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#diff-reference-store
@@ -25,6 +26,7 @@ import {
   type DiffEntry,
   type DiffGroupEntity,
 } from '../src/feed/feed-diff';
+import { RENAME_STEPS } from '../src/feed/diff-renames';
 import { FeedReference } from '../src/feed/feed-reference';
 import { applyPatch } from '../src/feed/patch-apply';
 import { batch, deleteOp, insertOp, updateOp } from '../src/feed/patch-build';
@@ -117,6 +119,7 @@ const CSVS: Csvs = {
 };
 
 const STOP_IDS = ['S1', 'S2', 'S3', 'S4', 'S:5'];
+const ROUTE_IDS = ['R1', 'R2', 'R:3'];
 const AREA_IDS = ['A1', 'A2', 'A3'];
 const DATES = ['20260101', '20260102', '20260103'];
 const TRIP_IDS = ['T1', 'T2', 'T:3', 'T4'];
@@ -130,6 +133,11 @@ const ACTIONS = [
   'stop.rename',
   'stop.reid',
   'stop.delete',
+  'stop.rekey',
+  'route.rekey',
+  'route.rename',
+  'trip.rekey',
+  'shape.rekey',
   'area.insert',
   'area.move',
   'area.delete',
@@ -172,18 +180,37 @@ function rowsOf(s: FeedStore, table: string): Row[] {
   return s.hasTable(table) ? s.rows(table).map(({ row }) => row) : [];
 }
 
+/** Ops moving every row of `table` from `col` = `from` to `to`. */
+function rekey(
+  table: string,
+  rows: Row[],
+  col: string,
+  from: string,
+  to: string
+): SingleGTFSPatch[] {
+  return rows
+    .filter((r) => r[col] === from)
+    .flatMap((r) => updateOp(table, r, { ...r, [col]: to }) ?? []);
+}
+
 /**
- * The op an intent makes against the store as it is now, or null when it
+ * The ops an intent makes against the store as it is now, or null when it
  * does not apply. Keys stay unique, as the editor's own forms keep them.
- * Some inserts add a column the table did not have.
+ * Some inserts add a column the table did not have. A re-key moves an id
+ * and every reference to it, so the diff pairs it as a rename.
  */
-function opFor(s: FeedStore, i: Intent): SingleGTFSPatch | null {
+function opFor(
+  s: FeedStore,
+  i: Intent
+): SingleGTFSPatch | SingleGTFSPatch[] | null {
   const stops = rowsOf(s, 'stops');
   const areas = rowsOf(s, 'stop_areas');
   const dates = rowsOf(s, 'calendar_dates');
   const freqs = rowsOf(s, 'frequencies');
   const times = s.tripsWithStopTimes().flatMap((t) => s.stopTimesForTrip(t));
   const points = s.shapeIds().flatMap((id) => s.shapeRows(id));
+  const routes = rowsOf(s, 'routes');
+  const trips = rowsOf(s, 'trips');
   const hasStop = (id: string) => stops.some((r) => r.stop_id === id);
   const hasArea = (area: string, stop: string) =>
     areas.some((r) => r.area_id === area && r.stop_id === stop);
@@ -223,6 +250,71 @@ function opFor(s: FeedStore, i: Intent): SingleGTFSPatch | null {
     }
     case 'stop.delete':
       return stops.length ? deleteOp('stops', pick(stops, i.a)) : null;
+    case 'stop.rekey': {
+      if (!stops.length) {
+        return null;
+      }
+      const from = pick(stops, i.a).stop_id;
+      const to = pick(STOP_IDS, i.b);
+      return hasStop(to) || areas.some((r) => r.stop_id === to)
+        ? null
+        : [
+            ...rekey('stops', stops, 'stop_id', from, to),
+            ...rekey('stop_areas', areas, 'stop_id', from, to),
+            ...rekey('stop_times', times, 'stop_id', from, to),
+          ];
+    }
+    case 'route.rekey': {
+      if (!routes.length) {
+        return null;
+      }
+      const from = pick(routes, i.a).route_id;
+      const to = pick(ROUTE_IDS, i.b);
+      return routes.some((r) => r.route_id === to)
+        ? null
+        : [
+            ...rekey('routes', routes, 'route_id', from, to),
+            ...rekey('trips', trips, 'route_id', from, to),
+          ];
+    }
+    case 'route.rename': {
+      if (!routes.length) {
+        return null;
+      }
+      const row = pick(routes, i.a);
+      return updateOp('routes', row, {
+        ...row,
+        route_short_name: pick(['1', '2'], i.b),
+      });
+    }
+    case 'trip.rekey': {
+      if (!trips.length) {
+        return null;
+      }
+      const from = pick(trips, i.a).trip_id;
+      const to = pick(TRIP_IDS, i.b);
+      const used = [...trips, ...times, ...freqs].some((r) => r.trip_id === to);
+      return used
+        ? null
+        : [
+            ...rekey('trips', trips, 'trip_id', from, to),
+            ...rekey('stop_times', times, 'trip_id', from, to),
+            ...rekey('frequencies', freqs, 'trip_id', from, to),
+          ];
+    }
+    case 'shape.rekey': {
+      if (!points.length) {
+        return null;
+      }
+      const from = pick(points, i.a).shape_id;
+      const to = pick(SHAPE_IDS, i.b);
+      return s.shapeIds().includes(to)
+        ? null
+        : [
+            ...rekey('shapes', points, 'shape_id', from, to),
+            ...rekey('trips', trips, 'shape_id', from, to),
+          ];
+    }
     case 'area.insert': {
       const area = pick(AREA_IDS, i.a);
       const stop = pick(STOP_IDS, i.b);
@@ -387,8 +479,7 @@ function opFor(s: FeedStore, i: Intent): SingleGTFSPatch | null {
 function patchFor(s: FeedStore, group: Intent[]) {
   const ops: SingleGTFSPatch[] = [];
   for (const i of group) {
-    const op = opFor(s, i);
-    if (op) {
+    for (const op of [opFor(s, i) ?? []].flat()) {
       applyPatch(s, op, 'forward');
       ops.push(op);
     }
@@ -522,72 +613,6 @@ describe('incremental feed diff', () => {
     );
   }, 60_000);
 
-  it('equals a full diff after re-keying a stop, a trip and a shape', async () => {
-    const o = await opened();
-    const reid = (
-      table: string,
-      rows: Row[],
-      col: string,
-      from: string,
-      to: string
-    ) =>
-      rows
-        .filter((r) => r[col] === from)
-        .map((r) => updateOp(table, r, { ...r, [col]: to }));
-    const times = () =>
-      o
-        .store()
-        .tripsWithStopTimes()
-        .flatMap((t) => o.store().stopTimesForTrip(t));
-    const edit = async (ops: (SingleGTFSPatch | null)[]) => {
-      await o.api.edit(batch(ops.filter((op) => op !== null))!);
-      expect(view(o.live)).toEqual(view(o.fresh()));
-    };
-
-    await edit([
-      ...reid('stops', rowsOf(o.store(), 'stops'), 'stop_id', 'S3', 'X3'),
-      ...reid(
-        'stop_areas',
-        rowsOf(o.store(), 'stop_areas'),
-        'stop_id',
-        'S3',
-        'X3'
-      ),
-      ...reid('stop_times', times(), 'stop_id', 'S3', 'X3'),
-    ]);
-    expect(Object.keys(o.api.diffSummary())).toEqual(['stops']);
-
-    await edit([
-      ...reid('trips', rowsOf(o.store(), 'trips'), 'trip_id', 'T1', 'X1'),
-      ...reid('stop_times', times(), 'trip_id', 'T1', 'X1'),
-    ]);
-    expect(Object.keys(o.api.diffSummary()).sort()).toEqual(['stops', 'trips']);
-
-    // Same seconds: the trip map holds, so only this trip is re-diffed.
-    const [first] = o.store().stopTimesForTrip('X1');
-    await edit([
-      updateOp('stop_times', first, { ...first, arrival_time: '8:00:00' }),
-    ]);
-    expect(o.api.diffList('stop_times', 0, 10)).toMatchObject([
-      { key: 'X1', formatting: true, renamedFrom: 'T1' },
-    ]);
-
-    await edit([
-      ...reid('shapes', o.store().shapeRows('SH2'), 'shape_id', 'SH2', 'X2'),
-      ...reid('trips', rowsOf(o.store(), 'trips'), 'shape_id', 'SH2', 'X2'),
-    ]);
-    expect(o.api.diffSummary().shapes).toMatchObject({
-      changed: 1,
-      renamed: 1,
-    });
-
-    for (let n = 0; n < 4; n++) {
-      await o.api.undo();
-      expect(view(o.live)).toEqual(view(o.fresh()));
-    }
-    expect(o.api.diffSummary()).toEqual({});
-  });
-
   it('is empty after a patch and its undo', async () => {
     await fc.assert(
       fc.asyncProperty(
@@ -623,4 +648,32 @@ describe('incremental feed diff', () => {
       { numRuns: 50 }
     );
   }, 60_000);
+
+  it('finds renames again only from the first step reading a touched table', async () => {
+    const o = await opened();
+    const spies = RENAME_STEPS.map((step) => vi.spyOn(step, 'run'));
+    /** Runs of each step while the edit is applied. */
+    const edit = async (op: SingleGTFSPatch | null) => {
+      spies.forEach((spy) => spy.mockClear());
+      await o.api.edit(op!);
+      const calls = spies.map((spy) => spy.mock.calls.length);
+      expect(view(o.live)).toEqual(view(o.fresh()));
+      return calls;
+    };
+    const kinds = RENAME_STEPS.map((step) => step.kind);
+    const from = (kind: string) => {
+      const at = kinds.indexOf(kind as (typeof kinds)[number]);
+      return kinds.map((_, n) => (n >= at ? 1 : 0));
+    };
+
+    const [time] = o.store().stopTimesForTrip('T1');
+    expect(
+      await edit(updateOp('stop_times', time, { ...time, stop_headsign: 'X' }))
+    ).toEqual(from('trip_id'));
+
+    const [stop] = rowsOf(o.store(), 'stops');
+    expect(
+      await edit(updateOp('stops', stop, { ...stop, stop_name: 'Other' }))
+    ).toEqual(from('stop_id'));
+  });
 });
