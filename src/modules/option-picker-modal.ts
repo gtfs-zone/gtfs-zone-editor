@@ -386,6 +386,8 @@ export async function showOptionPickerModal(
         : []),
       { label: t('common.cancel'), onClick: () => {} },
     ],
+    // Enter picks the highlighted row, so the action bar has none.
+    enterAction: null,
     escapeAction: footer ? 1 : 0,
     onMount: (close) => {
       mountPicker(
