@@ -1,6 +1,7 @@
 /**
  * Diff reference store: while the reference is open, the diff after every
- * edit, undo, redo and jump of a random sequence equals a fresh full diff;
+ * edit, undo, redo and jump of a random sequence equals a fresh full diff,
+ * as it does after re-keying a stop, a trip and a shape;
  * a patch then its undo gives an empty diff; compaction leaves the diff
  * unchanged.
  * The feed database runs on fake-indexeddb. Node has no OPFS, so base files
@@ -523,6 +524,72 @@ describe('incremental feed diff', () => {
       { numRuns: 300 }
     );
   }, 60_000);
+
+  it('equals a full diff after re-keying a stop, a trip and a shape', async () => {
+    const o = await opened();
+    const reid = (
+      table: string,
+      rows: Row[],
+      col: string,
+      from: string,
+      to: string
+    ) =>
+      rows
+        .filter((r) => r[col] === from)
+        .map((r) => updateOp(table, r, { ...r, [col]: to }));
+    const times = () =>
+      o
+        .store()
+        .tripsWithStopTimes()
+        .flatMap((t) => o.store().stopTimesForTrip(t));
+    const edit = async (ops: (SingleGTFSPatch | null)[]) => {
+      await o.api.edit(batch(ops.filter((op) => op !== null))!);
+      expect(view(o.live)).toEqual(view(o.fresh()));
+    };
+
+    await edit([
+      ...reid('stops', rowsOf(o.store(), 'stops'), 'stop_id', 'S3', 'X3'),
+      ...reid(
+        'stop_areas',
+        rowsOf(o.store(), 'stop_areas'),
+        'stop_id',
+        'S3',
+        'X3'
+      ),
+      ...reid('stop_times', times(), 'stop_id', 'S3', 'X3'),
+    ]);
+    expect(Object.keys(o.api.diffSummary())).toEqual(['stops']);
+
+    await edit([
+      ...reid('trips', rowsOf(o.store(), 'trips'), 'trip_id', 'T1', 'X1'),
+      ...reid('stop_times', times(), 'trip_id', 'T1', 'X1'),
+    ]);
+    expect(Object.keys(o.api.diffSummary()).sort()).toEqual(['stops', 'trips']);
+
+    // Same seconds: the trip map holds, so only this trip is re-diffed.
+    const [first] = o.store().stopTimesForTrip('X1');
+    await edit([
+      updateOp('stop_times', first, { ...first, arrival_time: '8:00:00' }),
+    ]);
+    expect(o.api.diffList('stop_times', 0, 10)).toMatchObject([
+      { key: 'X1', formatting: true, renamedFrom: 'T1' },
+    ]);
+
+    await edit([
+      ...reid('shapes', o.store().shapeRows('SH2'), 'shape_id', 'SH2', 'X2'),
+      ...reid('trips', rowsOf(o.store(), 'trips'), 'shape_id', 'SH2', 'X2'),
+    ]);
+    expect(o.api.diffSummary().shapes).toMatchObject({
+      changed: 1,
+      renamed: 1,
+    });
+
+    for (let n = 0; n < 4; n++) {
+      await o.api.undo();
+      expect(view(o.live)).toEqual(view(o.fresh()));
+    }
+    expect(o.api.diffSummary()).toEqual({});
+  });
 
   it('is empty after a patch and its undo', async () => {
     await fc.assert(
