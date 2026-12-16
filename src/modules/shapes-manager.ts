@@ -834,6 +834,7 @@ export async function deleteShape(
             { id }
           )
     }</p>`,
+    enterAction: 0,
     escapeAction: 1,
     actions: [
       {

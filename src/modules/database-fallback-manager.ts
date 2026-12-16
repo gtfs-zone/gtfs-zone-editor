@@ -318,6 +318,7 @@ export class DatabaseFallbackManager {
     await showModal({
       title: t('db.recoveryPartialTitle'),
       body: `<p>${note}</p>`,
+      enterAction: 1,
       escapeAction: 1,
       actions: [
         {
