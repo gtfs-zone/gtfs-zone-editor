@@ -44,7 +44,9 @@ import {
   columnsOf,
   emptyResult,
   groupEntry,
+  groupIds,
   oneSidedColumns,
+  type GroupIds,
   type DiffGroupRow,
   type DiffRowCounts,
   type GroupComparison,
@@ -53,6 +55,7 @@ import {
 import {
   diffShapes,
   presentShapeColumns,
+  SHAPE_ID,
   shapeGroup,
   shapeIdsOf,
 } from './diff-shapes';
@@ -79,7 +82,10 @@ export interface DiffEntry {
    * shapes (one entry per shape).
    */
   rows?: DiffRowCounts;
-  /** Reference key of a row paired with a live row of a renamed id. */
+  /**
+   * Reference key of a row paired with a live row of a renamed id; for
+   * stop_times and shapes, the reference trip_id or shape_id.
+   */
   renamedFrom?: string;
 }
 
@@ -131,9 +137,13 @@ const GROUP_DIFFS: Record<
     one: (
       a: ReferenceStore,
       b: ReferenceStore,
-      id: string,
+      ids: GroupIds,
       m: RenameMaps
     ) => GroupComparison;
+    /** The entity a group id names, whose rename map pairs groups. */
+    idKind: 'trip_id' | 'shape_id';
+    /** The group id column when the table defines that id, else null. */
+    ownCol: string | null;
     /** Group ids of one side. */
     ids: (s: ReferenceStore) => string[];
     /** Columns with a value in any row of one side. */
@@ -145,12 +155,16 @@ const GROUP_DIFFS: Record<
     one: stopTimesTrip,
     ids: tripsOf,
     present: presentStopTimeColumns,
+    idKind: 'trip_id',
+    ownCol: null,
   },
   shapes: {
     all: diffShapes,
     one: shapeGroup,
     ids: shapeIdsOf,
     present: presentShapeColumns,
+    idKind: 'shape_id',
+    ownCol: SHAPE_ID,
   },
 };
 
@@ -562,9 +576,8 @@ export class FeedDiff {
     for (const table of tables) {
       this.setTable(table, diffTable(ref, live, table, maps));
     }
-    // Groups pair without renames for now.
     for (const [table, { all }] of Object.entries(GROUP_DIFFS)) {
-      this.setGroup(table, all(ref, live, noRenames()));
+      this.setGroup(table, all(ref, live, maps));
     }
     const s = this.summary();
     const counts = Object.values(s);
@@ -708,16 +721,21 @@ export class FeedDiff {
   ): void {
     const g = GROUP_DIFFS[table];
     if (ids === 'all') {
-      this.setGroup(table, g.all(this.ref, live, noRenames()));
+      this.setGroup(table, g.all(this.ref, live, this.maps));
       return;
     }
     const result = this.groups.get(table) ?? emptyResult();
     for (const id of ids) {
-      const entry = groupEntry(g.one(this.ref, live, id, noRenames()));
-      if (entry) {
-        result.entries.set(id, entry);
-      } else {
-        result.entries.delete(id);
+      const at = groupIds(id, this.maps[g.idKind]);
+      result.entries.delete(at.ref);
+      result.entries.delete(at.live);
+      const keyed = groupEntry(
+        g.one(this.ref, live, at, this.maps),
+        at,
+        g.ownCol
+      );
+      if (keyed) {
+        result.entries.set(...keyed);
       }
     }
     const ref = this.refColumns(table);
@@ -803,7 +821,9 @@ export class FeedDiff {
       if (!entry) {
         return null;
       }
-      const c = GROUP_DIFFS[table].one(this.ref, live, key, noRenames());
+      const g = GROUP_DIFFS[table];
+      const at = groupIds(key, this.maps[g.idKind]);
+      const c = g.one(this.ref, live, at, this.maps);
       return { key, ...entry, pairs: c.rows };
     }
     const at = this.tables.get(table)?.entries.get(key);

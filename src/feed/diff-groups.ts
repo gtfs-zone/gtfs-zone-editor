@@ -8,6 +8,12 @@
  * A group is added or removed when only one side has it, else changed when
  * any row is added, removed or changed. It is formatting only when no row
  * is added or removed and every changed row is formatting only.
+ *
+ * Groups pair through the rename map of their id, and a cell that differs
+ * only by a rename is equal. A renamed pair is keyed by its live id with
+ * `renamedFrom`. A group whose rows only follow its id's rename has no
+ * entry, unless the table defines that id (shapes): then it is changed,
+ * with the id column listed, as a renamed row of an ordinary table.
  */
 
 import type { Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
@@ -23,7 +29,10 @@ export interface DiffRowCounts {
   formatting: number;
 }
 
-/** One differing group; `changed` is every column changed in any row. */
+/**
+ * One differing group; `changed` is every column changed in any row, after
+ * the own id column when the group was renamed.
+ */
 export interface GroupEntry extends DiffEntry {
   rows: DiffRowCounts;
 }
@@ -156,12 +165,11 @@ export class GroupComparer {
       let real = false;
       cmp.cols.forEach((col, c) => {
         const kind = cmp.cell(c, row[col], other[col]);
-        if (kind === 'equal') {
+        if (kind === 'equal' || kind === 'renamed') {
           return;
         }
         changed.push(col);
         changedCols.add(col);
-        // Renames are reported as plain changes for now.
         if (kind !== 'formatting') {
           real = true;
         }
@@ -207,17 +215,38 @@ export class GroupComparer {
   }
 }
 
-/** The entry for a compared group pair, or null when nothing differs. */
-export function pairEntry(c: GroupComparison): GroupEntry | null {
+/**
+ * The entry for a compared group pair, or null when nothing differs. `from`
+ * is the reference id when the pair was renamed, `ownCol` the id column the
+ * table defines, if any.
+ */
+export function pairEntry(
+  c: GroupComparison,
+  from: string | null,
+  ownCol: string | null
+): GroupEntry | null {
   const { added, removed, changed, formatting } = c.counts;
-  if (added + removed + changed === 0) {
-    return null;
+  const entry: GroupEntry | null =
+    added + removed + changed === 0
+      ? null
+      : {
+          kind: 'changed',
+          changed: c.changed,
+          formatting: added === 0 && removed === 0 && formatting === changed,
+          rows: c.counts,
+        };
+  if (from === null) {
+    return entry;
+  }
+  if (ownCol === null) {
+    return entry && { ...entry, renamedFrom: from };
   }
   return {
     kind: 'changed',
-    changed: c.changed,
-    formatting: added === 0 && removed === 0 && formatting === changed,
-    rows: c.counts,
+    changed: [ownCol, ...(entry?.changed ?? [])],
+    formatting: false,
+    rows: entry?.rows ?? zeroCounts(),
+    renamedFrom: from,
   };
 }
 
@@ -231,19 +260,53 @@ export function oneSided(kind: 'added' | 'removed', n: number): GroupEntry {
   };
 }
 
+/** A group's id on each side, through a rename map. */
+export interface GroupIds {
+  ref: string;
+  live: string;
+}
+
 /**
- * The entry for a group compared from both stores, which may hold it on one
- * side only; null when nothing differs or neither side has it.
+ * The ids of the group named by `id`, a reference or live id, through `map`
+ * (reference id to live id). Mapped ids exist on one side only, so `id`
+ * names at most one pair.
  */
-export function groupEntry(c: GroupComparison): GroupEntry | null {
+export function groupIds(id: string, map: Map<string, string>): GroupIds {
+  const live = map.get(id);
+  if (live !== undefined) {
+    return { ref: id, live };
+  }
+  for (const [from, to] of map) {
+    if (to === id) {
+      return { ref: from, live: id };
+    }
+  }
+  return { ref: id, live: id };
+}
+
+/**
+ * The entry for group `ids` compared from both stores, with its key: the
+ * reference id when only the reference has rows, else the live id. Null
+ * when nothing differs or neither side has rows.
+ */
+export function groupEntry(
+  c: GroupComparison,
+  ids: GroupIds,
+  ownCol: string | null
+): [string, GroupEntry] | null {
   const n = c.rows.length;
-  if (n > 0 && c.counts.removed === n) {
-    return oneSided('removed', n);
+  if (n === 0) {
+    return null;
   }
-  if (n > 0 && c.counts.added === n) {
-    return oneSided('added', n);
+  if (c.counts.removed === n) {
+    return [ids.ref, oneSided('removed', n)];
   }
-  return pairEntry(c);
+  if (c.counts.added === n) {
+    return [ids.live, oneSided('added', n)];
+  }
+  const from = ids.ref === ids.live ? null : ids.ref;
+  const entry = pairEntry(c, from, ownCol);
+  return entry && [ids.live, entry];
 }
 
 /** Columns of `table` on either side, reference order first. */
