@@ -401,14 +401,23 @@ export async function showCheckModal(
     instanceList = null;
   };
 
+  /**
+   * Level 1: the pass's progress and the deeper validation stay put above the
+   * issue list, which scrolls on its own. A publish redraws only the list, so
+   * its scroll position holds.
+   */
   const renderLevel1 = (root: HTMLElement): void => {
-    const rows = getFeedIssueGroups().map(feedIssueListRow);
+    const list = renderIssueList(getFeedIssueGroups().map(feedIssueListRow));
+    const existing = root.querySelector('[data-check-issues]');
+    if (existing) {
+      existing.innerHTML = list;
+      return;
+    }
+    // Opaque, so Chrome scrolls it on the compositor at 1x DPI.
     root.innerHTML = `
-      <div class="flex-1 min-h-0 overflow-y-auto">
-        ${renderPassProgress()}
-        ${renderDeepControls(deps.feed)}
-        ${renderIssueList(rows)}
-      </div>
+      ${renderPassProgress()}
+      ${renderDeepControls(deps.feed)}
+      <div class="flex-1 min-h-0 overflow-y-auto bg-base-100" data-check-issues>${list}</div>
     `;
   };
 
