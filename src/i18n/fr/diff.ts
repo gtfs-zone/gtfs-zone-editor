@@ -30,5 +30,19 @@ export const diff: Translation<typeof en> = {
     "Le tracé {id} a été supprimé. Il n'existe que dans le flux de référence.",
   'diff.mapRemoved.trips':
     "Le voyage {id} a été supprimé. Il n'existe que dans le flux de référence.",
+  'diff.fieldChanged': 'Modifié par rapport à la référence',
+  'diff.fieldFormatting':
+    'Mise en forme seulement : la valeur se lit de la même façon',
+  'diff.fieldColumnAdded': "Colonne ajoutée : la référence n'y a aucune valeur",
+  'diff.fieldAdded': 'Ajouté',
+  'diff.fieldRemoved': 'Supprimé',
+  'diff.fieldOldValue': 'Valeur de référence',
+  'diff.fieldWasEmpty': 'vide',
+  'diff.fieldRenamedFrom': 'renommé depuis',
+  'diff.badgeAdded': 'Ajouté',
+  'diff.badgeChanged': 'Modifié',
+  'diff.badgeFormatting': 'Mise en forme seulement',
+  'diff.badgeRenamed': 'Renommé depuis {id}',
+  'diff.badgeRemoved': 'Supprimé',
   'shortcut.diff': 'Activer ou désactiver le mode diff',
 };

@@ -46,6 +46,7 @@ import type { ModalState, PageState } from './types/page-state';
 import { HistoryController } from './modules/history-controller';
 import { DiffController } from './modules/diff-controller';
 import { DiffChangesList } from './modules/diff-changes-list';
+import { installPageDiff, onPageDiffChanged } from './modules/page-diff';
 import { TabLockController } from './modules/tab-lock';
 import { humanLabel } from './utils/patch-label';
 import { bindExtensionColumns } from './utils/extension-fields';
@@ -214,6 +215,7 @@ export class GTFSEditor {
     this.pageStateManager = initializePageStateWithGTFS(this.feed);
     createModalRouter<ModalState>(this.pageStateManager);
     this.diffController = new DiffController(this.feed, this.pageStateManager);
+    installPageDiff({ feed: this.feed, diff: this.diffController });
 
     // A route_color shared by every route renders as no color. Registered
     // before the map's edit listener so its re-render reads the new state.
@@ -518,6 +520,17 @@ export class GTFSEditor {
           console.log('[GTFSEditor] row issues changed, redrawing the page');
           this.refreshBrowse().catch((err: unknown) =>
             console.error('[GTFSEditor] redraw after issues failed:', err)
+          );
+        }
+      });
+
+      // The page's fields read the diff from a cache that every change of diff
+      // mode clears; redraw once so they show the new one.
+      onPageDiffChanged(() => {
+        if (document.querySelector('#panel-content [data-diff-slot]')) {
+          console.log('[GTFSEditor] diff changed, redrawing the page');
+          this.refreshBrowse().catch((err: unknown) =>
+            console.error('[GTFSEditor] redraw after diff failed:', err)
           );
         }
       });

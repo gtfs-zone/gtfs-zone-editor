@@ -27,6 +27,13 @@ import {
   rowIssuesSlotAttrs,
 } from '../modules/feed-issues';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
+import {
+  fieldDiff,
+  loadDiff,
+  pageDiffOn,
+  type FieldDiff,
+} from '../modules/page-diff';
+import { diffDot, diffOldValueHtml } from './diff-field';
 import { renderPickerTrigger, setPickerTriggerContent } from './picker-trigger';
 import { renderRenameTrigger } from './rename-action';
 import { openInlineEditor, openInlineMenu } from './inline-edit';
@@ -275,6 +282,38 @@ function renderIdTrigger(
 }
 
 /**
+ * The reference value under a field that differs from it, read like the
+ * value itself (enum label, foreign label) unless only its formatting
+ * differs: then both raw values, which a display format would make alike.
+ */
+async function oldValueHtml(
+  config: FieldConfig,
+  spec: GTFSFieldSpec | undefined,
+  raw: string,
+  diff: FieldDiff | null
+): Promise<string> {
+  if (!diff || diff.old === null) {
+    return '';
+  }
+  if (diff.renamed) {
+    return diffOldValueHtml(diff.old, { prefix: t('diff.fieldRenamedFrom') });
+  }
+  if (diff.formatting) {
+    return diffOldValueHtml(diff.old, { now: raw });
+  }
+  if (!spec) {
+    return diffOldValueHtml(diff.old);
+  }
+  const foreignLabel =
+    specFieldKind(spec) === 'foreign' && deps
+      ? await resolveForeignLabel(deps.feed, spec, diff.old)
+      : diff.old;
+  return diffOldValueHtml(
+    displayText({ ...config, value: diff.old }, spec, foreignLabel)
+  );
+}
+
+/**
  * Render one field as a label plus an editable display span.
  *
  * Primary keys, which `generateFieldConfigsFromSchema` marks readonly, render
@@ -301,16 +340,29 @@ export async function renderInlineEditableField(
     draft || config.recordId === undefined
       ? { marker: '', fieldClass: '' }
       : fieldIssueMarker(config.tableName ?? '', config.recordId, config.field);
-  const label = marker
-    ? `<div class="flex items-center gap-1">${renderFieldLabel(config)}${marker}</div>`
-    : renderFieldLabel(config);
+  // A field of a stored row is a diff slot even while diff mode is off, so
+  // turning it on redraws the page that holds it.
+  const diffSlot = !draft && config.recordId !== undefined;
+  let diff: FieldDiff | null = null;
+  if (diffSlot && config.recordId !== undefined && pageDiffOn()) {
+    const store = specStoreName(config.tableName ?? '');
+    await loadDiff(store, [config.recordId]);
+    diff = fieldDiff(store, config.recordId, config.field);
+  }
+  const dot = diff ? diffDot(diff.state, diff.formatting) : '';
+  const label =
+    marker || dot
+      ? `<div class="flex items-center gap-1">${renderFieldLabel(config)}${marker}${dot}</div>`
+      : renderFieldLabel(config);
+  const old = await oldValueHtml(config, spec, raw, diff);
+  const fieldsetAttrs = diffSlot ? ' data-diff-slot' : '';
 
   if (!spec || (!draft && (config.readonly || config.recordId === undefined))) {
     const trigger = renderIdTrigger(config, raw, fieldClass);
     const body =
       trigger ||
       `<span class="${readOnlyValueClass(fieldClass)}">${displayHtml(raw, '-')}</span>`;
-    return `<fieldset class="fieldset isolate">${label}${body}</fieldset>`;
+    return `<fieldset class="fieldset isolate"${fieldsetAttrs}>${label}${body}${old}</fieldset>`;
   }
 
   const kind = specFieldKind(spec);
@@ -351,9 +403,10 @@ export async function renderInlineEditableField(
       : `<span class="${boxClass} block truncate" ${attrs}>${content}</span>`;
 
   return `
-    <fieldset class="fieldset isolate">
+    <fieldset class="fieldset isolate"${fieldsetAttrs}>
       ${label}
       ${span}
+      ${old}
     </fieldset>
   `;
 }
@@ -391,6 +444,9 @@ export async function renderInlineEntityFields(
         specFieldShown(tableName, c.field, [record])
     )
     .map<FieldConfig>((c) => ({ ...c, recordId, draftId }));
+  if (draftId === undefined) {
+    await loadDiff(specStoreName(tableName), [recordId]);
+  }
 
   const fieldsHtml: string[] = [];
   for (const config of configs) {

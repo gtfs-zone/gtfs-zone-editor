@@ -1,0 +1,200 @@
+/**
+ * The diff of the rows an open page shows, for its fields to read
+ * synchronously while they render (ADR 0001). A page awaits `loadDiff` for
+ * its rows, then each field asks `fieldDiff`. Cleared whenever diff mode
+ * changes (on, off, or a summary refresh after an edit) and when the feed is
+ * replaced; listeners of `onPageDiffChanged` then redraw.
+ *
+ * Tables are store names (`stops`, not `stops.txt`), keys the diff's entry
+ * keys, which for a keyed table are `generateCompositeKeyFromRecord`.
+ */
+
+import { getNaturalKeyField } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
+import { sameValueFor } from '../feed/diff-cells';
+import type { EditorFeed } from '../feed/editor-feed';
+import type { DiffEntity, DiffEntry, DiffGroupEntity } from '../feed/feed-diff';
+import type { DiffController } from './diff-controller';
+
+export interface PageDiffDeps {
+  feed: Pick<
+    EditorFeed,
+    'diffList' | 'diffEntities' | 'onEdit' | 'onFeedReplaced'
+  >;
+  diff: Pick<DiffController, 'onChange' | 'view'>;
+}
+
+/** How one field of a live row differs from the reference. */
+export interface FieldDiff {
+  /**
+   * `columnAdded`: the column has values in live only and this row gives it
+   * one, so there is no old value to show.
+   */
+  state: 'changed' | 'columnAdded';
+  /** Only formatting differs (`08:00:00` against `8:00:00`). */
+  formatting: boolean;
+  /** The reference value, raw; null for `columnAdded`. */
+  old: string | null;
+  /** The field is the row's id and the row was renamed from `old`. */
+  renamed: boolean;
+}
+
+let deps: PageDiffDeps | null = null;
+/** Bumps on every clear, so a load that spans one drops its result. */
+let epoch = 0;
+/** Whether the last change seen had diff mode on. */
+let wasOn = false;
+const entryLists = new Map<string, Promise<Map<string, DiffEntry>>>();
+const entities = new Map<string, DiffEntity | DiffGroupEntity>();
+const listeners = new Set<() => void>();
+
+function entityId(table: string, key: string): string {
+  return `${table}\u0000${key}`;
+}
+
+/** Wire the cache to the feed and diff mode. Call once, at startup. */
+export function installPageDiff(newDeps: PageDiffDeps): void {
+  if (deps) {
+    throw new Error('[PageDiff] already installed');
+  }
+  deps = newDeps;
+  wasOn = newDeps.diff.view.status === 'on';
+  newDeps.diff.onChange((view) => {
+    const on = view.status === 'on';
+    if (!on && !wasOn) {
+      return;
+    }
+    wasOn = on;
+    clear('diff mode changed');
+    emit();
+  });
+  // The worker updates its diff before the edit resolves, so the edit's own
+  // redraw can read fresh entities instead of the ones from before it.
+  newDeps.feed.onEdit(() => clear(null));
+  newDeps.feed.onFeedReplaced(() => clear('feed replaced'));
+}
+
+/** True while diff mode is on and pages should show the diff. */
+export function pageDiffOn(): boolean {
+  return deps?.diff.view.status === 'on';
+}
+
+function clear(reason: string | null): void {
+  epoch++;
+  entryLists.clear();
+  entities.clear();
+  if (reason) {
+    console.log(`[PageDiff] cleared: ${reason}`);
+  }
+}
+
+function emit(): void {
+  for (const listener of listeners) {
+    try {
+      listener();
+    } catch (err) {
+      console.error('[PageDiff] change listener threw:', err);
+    }
+  }
+}
+
+/**
+ * Run `listener` after every clear that should redraw what shows the diff;
+ * returns the unsubscribe.
+ */
+export function onPageDiffChanged(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/**
+ * Fetch the diff of `keys` in `table` into the cache, so `entityDiff` and
+ * `fieldDiff` can answer for them. Does nothing while diff mode is off. The
+ * table's entry keys are listed once per clear; only keys among them are
+ * fetched, in one call.
+ */
+export async function loadDiff(table: string, keys: string[]): Promise<void> {
+  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
+    return;
+  }
+  const feed = deps.feed;
+  const at = epoch;
+  let list = entryLists.get(table);
+  if (!list) {
+    list = feed
+      .diffList(table, 0, Number.MAX_SAFE_INTEGER)
+      .then((entries) => new Map(entries.map((e) => [e.key, e])));
+    entryLists.set(table, list);
+    // A failed list is dropped so the next load asks again.
+    list.catch(() => {
+      if (entryLists.get(table) === list) {
+        entryLists.delete(table);
+      }
+    });
+  }
+  const listed = await list;
+  if (at !== epoch) {
+    return;
+  }
+  const wanted = [
+    ...new Set(
+      keys.filter((k) => listed.has(k) && !entities.has(entityId(table, k)))
+    ),
+  ];
+  if (wanted.length === 0) {
+    return;
+  }
+  const found = await feed.diffEntities(table, wanted);
+  if (at !== epoch) {
+    return;
+  }
+  for (const entity of found) {
+    entities.set(entityId(table, entity.key), entity);
+  }
+}
+
+/** A loaded row's diff; null when it is unchanged or was not loaded. */
+export function entityDiff(
+  table: string,
+  key: string
+): DiffEntity | DiffGroupEntity | null {
+  return entities.get(entityId(table, key)) ?? null;
+}
+
+/**
+ * How `field` of a loaded, changed row differs; null when it does not, or
+ * when the row is added (its title says so, not every field) or removed.
+ */
+export function fieldDiff(
+  table: string,
+  key: string,
+  field: string
+): FieldDiff | null {
+  const entity = entityDiff(table, key);
+  if (
+    !entity ||
+    entity.kind !== 'changed' ||
+    !('reference' in entity) ||
+    !entity.changed.includes(field)
+  ) {
+    return null;
+  }
+  const old = entity.reference?.[field] ?? '';
+  const now = entity.live?.[field] ?? '';
+  const addedColumns = deps?.diff.view.summary?.[table]?.addedColumns ?? [];
+  if (old === '' && addedColumns.includes(field)) {
+    return {
+      state: 'columnAdded',
+      formatting: false,
+      old: null,
+      renamed: false,
+    };
+  }
+  return {
+    state: 'changed',
+    formatting:
+      entity.formatting || (sameValueFor(table, field)?.(old, now) ?? false),
+    old,
+    renamed:
+      entity.renamedFrom !== undefined && getNaturalKeyField(table) === field,
+  };
+}

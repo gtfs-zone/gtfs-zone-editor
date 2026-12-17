@@ -16,7 +16,7 @@
  *
  * Diff mode: `openReference()` loads the reference file as a second,
  * read-only store and diffs it against the live one; `closeReference()`
- * drops both. `diffSummary`, `diffList`, `diffEntity` and
+ * drops both. `diffSummary`, `diffList`, `diffEntity`, `diffEntities` and
  * `diffGeometry` read the diff.
  */
 
@@ -1077,6 +1077,13 @@ export function feedWorkerApi(
       key: string
     ): DiffEntity | DiffGroupEntity | null =>
       requireDiff().entity(ctx.store(), table, key),
+
+    /** `diffEntity` for many keys in one call, leaving out unchanged ones. */
+    diffEntities: (
+      table: string,
+      keys: string[]
+    ): (DiffEntity | DiffGroupEntity)[] =>
+      requireDiff().entities(ctx.store(), table, keys),
 
     /** Map geometry of the differing stops, shapes and shapeless stop lists. */
     diffGeometry: (): DiffGeometry => requireDiff().geometry(ctx.store()),

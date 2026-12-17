@@ -14,6 +14,7 @@
  * calendar_dates only is one renamed calendar_dates entry, its date rows
  * unchanged; one with a calendar row shows on calendar only, and adding a
  * calendar row for it drops the calendar_dates entry.
+ * Asking for many keys at once gives only the ones that differ.
  * The feed database runs on fake-indexeddb, a fresh one per test. Node has no
  * OPFS, so base files are bytes in memory, written and read by the real
  * base file format.
@@ -263,6 +264,31 @@ describe('feed diff', () => {
 
     api.closeReference();
     expect(() => api.diffSummary()).toThrow(/no diff/);
+  });
+
+  it('gives the differing entities of many keys in one call', async () => {
+    const api = await imported();
+    const s1 = {
+      stop_id: 'S1',
+      stop_name: 'One',
+      stop_lat: '47.0',
+      stop_lon: '8.0',
+    };
+    await api.edit(
+      batch([updateOp('stops', s1, { ...s1, stop_name: 'Uno' })])!
+    );
+    await api.openReference();
+
+    const entities = api.diffEntities('stops', ['S2', 'S1', 'nope']);
+    expect(entities).toHaveLength(1);
+    expect(entities[0]).toMatchObject({
+      key: 'S1',
+      kind: 'changed',
+      changed: ['stop_name'],
+      reference: { stop_name: 'One' },
+      live: { stop_name: 'Uno' },
+    });
+    expect(api.diffEntities('stops', [])).toEqual([]);
   });
 
   it('shows the matched live row when keys are duplicated', async () => {

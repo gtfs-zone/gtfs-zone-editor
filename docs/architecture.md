@@ -10,15 +10,15 @@ All modules live in `src/modules/` and are instantiated and wired together by
 framework). Circular references are resolved post-construction by passing
 references explicitly.
 
-| Group | Modules |
-|-------|---------|
-| Feed | `src/feed/`: `editor-feed.ts` (main-thread client), `feed-worker-api.ts` (store worker, patch log), `feed-loader.ts`, `patch-build.ts`, `patch-apply.ts`, `route-refs.ts` |
-| Data | `gtfs-validator.ts`, `zone-store.ts` |
-| Map | `map-controller.ts`, `route-renderer.ts`, `layer-manager.ts`, `interaction-handler.ts` |
-| Editor | `editor.ts` (Files table viewer, Clusterize grid), `ui.ts` (file list / editor / preview state machine), `history-controller.ts` (Changes panel UI) |
-| Navigation | `page-state-manager.ts`, `breadcrumbs.ts`, `objects-navigation.ts`, `page-content-renderer.ts` |
-| Views | `schedule-controller.ts`, `service-days-controller.ts`, `stop-view-controller.ts`, `timetable-*.ts` |
-| UI | `navbar-action-list.ts`, `shortcut-list.ts`, `help-pages.ts`, `tab-lock.ts` |
+| Group      | Modules                                                                                                                                                                   |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Feed       | `src/feed/`: `editor-feed.ts` (main-thread client), `feed-worker-api.ts` (store worker, patch log), `feed-loader.ts`, `patch-build.ts`, `patch-apply.ts`, `route-refs.ts` |
+| Data       | `gtfs-validator.ts`, `zone-store.ts`                                                                                                                                      |
+| Map        | `map-controller.ts`, `route-renderer.ts`, `layer-manager.ts`, `interaction-handler.ts`                                                                                    |
+| Editor     | `editor.ts` (Files table viewer, Clusterize grid), `ui.ts` (file list / editor / preview state machine), `history-controller.ts` (Changes panel UI)                       |
+| Navigation | `page-state-manager.ts`, `breadcrumbs.ts`, `objects-navigation.ts`, `page-content-renderer.ts`                                                                            |
+| Views      | `schedule-controller.ts`, `service-days-controller.ts`, `stop-view-controller.ts`, `timetable-*.ts`                                                                       |
+| UI         | `navbar-action-list.ts`, `shortcut-list.ts`, `help-pages.ts`, `tab-lock.ts`                                                                                               |
 
 ## State model
 
@@ -199,6 +199,19 @@ faint. The layers are kept on top of any added later. A click opens the
 live page of the stop, shape or trip's timetable from any side of it; a
 removed element has no page and shows a popup instead.
 `tests/diff-map-style.test.ts` holds this.
+
+**Pages.** An entity page shows the diff through `src/modules/page-diff.ts`,
+a module cache like the issue markers: a page awaits `loadDiff(table, keys)`,
+which lists the table's entry keys once and fetches the differing ones in one
+`diffEntities` call, then its fields read `entityDiff` and `fieldDiff`
+synchronously as they render. Every change of diff mode (on, off, the summary
+refresh after an edit) and every feed swap clears it and fires
+`onPageDiffChanged`; the open page then redraws if it holds a
+`[data-diff-slot]`, which every field of a stored row carries even while diff
+mode is off. An edit clears it too, without a redraw, so the edit's own
+redraw already reads the updated entities. The HTML of the dot, the struck
+old value and the title badge is in `src/utils/diff-field.ts`.
+`tests/page-diff.test.ts` and `tests/diff-field.test.ts` hold this.
 
 **Cost.** Measured in Node on MBTA (126614 trips, 3.24 M stop_times rows,
 452737 shape points, 2000 frequencies added), on a busy machine, so times
