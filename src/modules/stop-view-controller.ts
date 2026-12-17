@@ -51,6 +51,11 @@ import {
   renderRemovedStopRow,
   type RemovedStop,
 } from '../utils/stop-diff';
+import {
+  removedPathwaysAt,
+  renderRemovedPathwayRow,
+  type RemovedPathway,
+} from '../utils/pathway-diff';
 
 /** How many `via` stop names are spelled out before collapsing to "+N more". */
 const MAX_VIA_LABELS = 3;
@@ -132,19 +137,23 @@ export class StopViewController {
         );
       }
 
-      const [childStops, connectedPathways, removedStops] = await Promise.all([
-        isStation
-          ? this.getChildStops(stop_id)
-          : Promise.resolve([] as Stops[]),
-        !isStation
-          ? this.getConnectedPathways(stop_id)
-          : Promise.resolve({ out: [] as Pathways[], in: [] as Pathways[] }),
-        // Only stations and platforms list children.
-        isStation || locationType === 0
-          ? removedEntities('stops')
-          : Promise.resolve([]),
-      ]);
+      const [childStops, connectedPathways, removedStops, removedPathways] =
+        await Promise.all([
+          isStation
+            ? this.getChildStops(stop_id)
+            : Promise.resolve([] as Stops[]),
+          !isStation
+            ? this.getConnectedPathways(stop_id)
+            : Promise.resolve({ out: [] as Pathways[], in: [] as Pathways[] }),
+          // Only stations and platforms list children.
+          isStation || locationType === 0
+            ? removedEntities('stops')
+            : Promise.resolve([]),
+          !isStation ? removedEntities('pathways') : Promise.resolve([]),
+        ]);
       const removedChildren = removedChildStops(removedStops, stop_id);
+      const removedOut = removedPathwaysAt(removedPathways, stop_id, 'to');
+      const removedIn = removedPathwaysAt(removedPathways, stop_id, 'from');
       await Promise.all([
         loadDiff(
           'stops',
@@ -154,6 +163,10 @@ export class StopViewController {
           'routes',
           routes.map((r) => String(r.route_id))
         ),
+        loadDiff('pathways', [
+          ...connectedPathways.out.map((p) => String(p.pathway_id)),
+          ...connectedPathways.in.map((p) => String(p.pathway_id)),
+        ]),
       ]);
 
       // Build other-stop lookup and optional boarding-areas section for non-stations
@@ -165,7 +178,11 @@ export class StopViewController {
           in: Pathways[];
         };
         const otherStopIds = new Set<string>();
-        for (const p of [...out, ...inPathways]) {
+        for (const p of [
+          ...out,
+          ...inPathways,
+          ...[...removedOut, ...removedIn].map((r) => r.reference),
+        ]) {
           otherStopIds.add(String(p.from_stop_id));
           otherStopIds.add(String(p.to_stop_id));
         }
@@ -194,8 +211,8 @@ export class StopViewController {
           ${await this.renderStopProperties(stop)}
           ${isStation ? this.renderChildStopsSections(stop_id, childStops as Stops[], removedChildren) : ''}
           ${!isStation ? boardingAreasHtml : ''}
-          ${!isStation ? this.renderPathwaySection(t('view.pathwaysOut'), outPathways, 'to', otherStopLookup) : ''}
-          ${!isStation ? this.renderPathwaySection(t('view.pathwaysIn'), inPathways, 'from', otherStopLookup) : ''}
+          ${!isStation ? this.renderPathwaySection(t('view.pathwaysOut'), outPathways, removedOut, 'to', otherStopLookup) : ''}
+          ${!isStation ? this.renderPathwaySection(t('view.pathwaysIn'), inPathways, removedIn, 'from', otherStopLookup) : ''}
           ${await this.renderTransfersSection(stop_id)}
           ${this.renderTimetablesSection(timetableKeys, routes, serviceData)}
         </div>
@@ -376,10 +393,11 @@ export class StopViewController {
   private renderPathwaySection(
     title: string,
     pathways: Pathways[],
+    removed: RemovedPathway[],
     direction: 'to' | 'from',
     otherStopLookup: Map<string, Stops>
   ): string {
-    if (pathways.length === 0) {
+    if (pathways.length === 0 && removed.length === 0) {
       return '';
     }
     const rows = pathways
@@ -395,7 +413,22 @@ export class StopViewController {
           otherStopId,
           direction,
           viewStopButton: true,
+          marker: this.diffDotOf('pathways', String(p.pathway_id)),
         });
+      })
+      .join('');
+    const gone = removed
+      .map((r) => {
+        const otherStopId =
+          direction === 'to'
+            ? r.reference.to_stop_id
+            : r.reference.from_stop_id;
+        return renderRemovedPathwayRow(
+          r,
+          direction,
+          otherStopLookup.get(String(otherStopId)) as
+            Record<string, unknown> | undefined
+        );
       })
       .join('');
     return `
@@ -403,7 +436,7 @@ export class StopViewController {
         <h3 class="text-base font-semibold">${title}</h3>
         <div class="card bg-base-100 shadow-lg">
           <div class="card-body p-4">
-            <div class="space-y-1">${rows}</div>
+            <div class="space-y-1">${rows}${gone}</div>
           </div>
         </div>
       </div>
@@ -820,7 +853,7 @@ export class StopViewController {
             removedLink.getAttribute('href')!.replace(/^#/, '')
           );
           console.log(
-            `[StopViewController] opening removed stop ${removedLink.dataset.diffRemoved}`
+            `[StopViewController] opening removed entity ${removedLink.dataset.diffRemoved}`
           );
           await manager.navigateTo(state);
           return;
