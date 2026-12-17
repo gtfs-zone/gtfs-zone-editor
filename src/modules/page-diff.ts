@@ -142,6 +142,11 @@ export async function diffEntries(
   return at === epoch ? listed : null;
 }
 
+/** Every differing table's and file's counts while diff mode is on. */
+export function pageDiffSummary(): Readonly<Record<string, DiffCounts>> | null {
+  return pageDiffOn() ? (deps?.diff.view.summary ?? null) : null;
+}
+
 /** The table's counts and one-sided columns while diff mode is on. */
 export function tableDiffCounts(table: string): DiffCounts | null {
   return pageDiffOn() ? (deps?.diff.view.summary?.[table] ?? null) : null;
