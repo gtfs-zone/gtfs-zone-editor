@@ -93,18 +93,19 @@ export function emptyDiffCollection(): FeatureCollection<
 export type DiffClickTarget =
   | { kind: 'page'; state: PageState }
   /** The timetable that holds the trip; its route and service are looked up. */
-  | { kind: 'trip'; trip_id: string }
-  /** No live page: the element is only in the reference. */
-  | { kind: 'removed'; table: DiffFeatureProps['table']; key: string };
+  | { kind: 'trip'; trip_id: string };
 
 /**
  * Where a click on a feature leads. Every side of an added or changed
- * element opens its live page (an old point included); a removed element has
- * none.
+ * element opens its live page (an old point included); a removed element
+ * opens its read-only page.
  */
 export function diffClickTarget(props: DiffFeatureProps): DiffClickTarget {
   if (props.state === 'removed') {
-    return { kind: 'removed', table: props.table, key: props.key };
+    return {
+      kind: 'page',
+      state: { type: 'removed', table: props.table, key: props.key },
+    };
   }
   switch (props.table) {
     case 'stops':

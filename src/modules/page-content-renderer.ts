@@ -32,6 +32,7 @@ import {
   LocationGroupViewDependencies,
 } from './location-group-view-controller';
 import { ShapeViewController } from './shape-view-controller';
+import { renderRemovedEntity } from './removed-entity-view';
 import {
   installInlineEditableFields,
   renderInlineEntityFields,
@@ -368,6 +369,9 @@ export class PageContentRenderer {
       case 'shape':
         map.highlightShape(pageState.shape_id);
         break;
+      case 'removed':
+        // Not in live: keep the camera where the click that opened it was.
+        break;
       default:
         // home and service: no single object to focus, frame the whole feed
         map.focusFeed();
@@ -416,6 +420,8 @@ export class PageContentRenderer {
           return await this.shapeViewController.renderShapeView(
             pageState.shape_id
           );
+        case 'removed':
+          return await renderRemovedEntity(pageState.table, pageState.key);
         default:
           // TypeScript should prevent this, but fallback to home
           return await this.renderHome();
@@ -494,8 +500,8 @@ export class PageContentRenderer {
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
     const agencyDiffs = await diffEntries('agency');
     const removedAgencies = renderRemovedList(
-      (await removedEntities('agency')).map(({ key, reference }) => ({
-        label: renderCardLabel(getAgencyDisplay(reference ?? {})),
+      (await removedEntities('agency')).map(({ key, row }) => ({
+        label: renderCardLabel(getAgencyDisplay(row)),
         href: removedEntityHref('agency', key),
       }))
     );
@@ -507,7 +513,7 @@ export class PageContentRenderer {
         row: ({ agency }) =>
           `<li>${withDiffDot(
             renderAgencyReference(agency),
-            entryDot(agencyDiffs.get(normalizeAgencyId(agency.agency_id)))
+            entryDot(agencyDiffs?.get(normalizeAgencyId(agency.agency_id)))
           )}</li>`,
         searchText: ({ agency, name }) => `${name} ${agency.agency_id}`,
         empty: t('page.noAgencies'),
@@ -795,7 +801,7 @@ export class PageContentRenderer {
       'feed_info'
     );
 
-    const diff = (await diffEntries('feed_info')).get('feed_info');
+    const diff = (await diffEntries('feed_info'))?.get('feed_info');
 
     return `
       <div class="space-y-4">
@@ -852,7 +858,7 @@ export class PageContentRenderer {
       route_id,
       ['network_id']
     );
-    const routeDiff = (await diffEntries('routes')).get(route_id);
+    const routeDiff = (await diffEntries('routes'))?.get(route_id);
     const networkFieldHtml = await this.renderRouteNetworkField(
       route_id,
       routeDiff?.kind === 'added'
@@ -1093,7 +1099,7 @@ export class PageContentRenderer {
     // An added route marks its title only, not each of its fields.
     const diff = routeAdded
       ? undefined
-      : (await diffEntries('route_networks')).get(route_id);
+      : (await diffEntries('route_networks'))?.get(route_id);
     let dot = '';
     let old = '';
     if (diff) {
@@ -1142,8 +1148,8 @@ export class PageContentRenderer {
     ]);
     const diffs = new Map<string, RouteTripDiff>();
     for (const { trip_id } of trips) {
-      const trip = tripEntries.get(trip_id);
-      const stopTimes = stopTimeEntries.get(trip_id);
+      const trip = tripEntries?.get(trip_id);
+      const stopTimes = stopTimeEntries?.get(trip_id);
       if (trip || stopTimes) {
         diffs.set(trip_id, {
           ...(trip && { trip }),
@@ -1151,7 +1157,7 @@ export class PageContentRenderer {
         });
       }
     }
-    const left = [...tripEntries]
+    const left = [...(tripEntries ?? [])]
       .filter(
         ([, e]) =>
           e.kind === 'removed' ||

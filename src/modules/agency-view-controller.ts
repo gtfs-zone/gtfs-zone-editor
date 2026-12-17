@@ -69,7 +69,7 @@ export class AgencyViewController {
         routes.map((r) => [r.route_id, tripsPerRoute[r.route_id] ?? 0])
       );
 
-      const routeDiffs = await diffEntries('routes');
+      const routeDiffs = (await diffEntries('routes')) ?? new Map();
       const removedRoutes = await this.removedRoutesHtml(agency_id);
 
       // Render complete view
@@ -96,7 +96,7 @@ export class AgencyViewController {
       agency as Record<string, string | number | undefined>,
       this.currentAgencyId ?? ''
     );
-    const diff = (await diffEntries('agency')).get(
+    const diff = (await diffEntries('agency'))?.get(
       normalizeAgencyId(agency.agency_id)
     );
 
@@ -196,14 +196,14 @@ export class AgencyViewController {
         this.dependencies.feed.table('agency').length
       )
     );
-    const removed = (await removedEntities('routes')).filter(({ reference }) =>
-      accepted.has(normalizeAgencyId(reference?.agency_id))
+    const removed = (await removedEntities('routes')).filter(({ row }) =>
+      accepted.has(normalizeAgencyId(row.agency_id))
     );
     return renderRemovedList(
-      removed.map(({ key, reference }) => {
+      removed.map(({ key, row }) => {
         const page = diffEntryPage('routes', { kind: 'removed', key }, null);
         return {
-          label: renderCardLabel(getRouteDisplay(reference ?? {})),
+          label: renderCardLabel(getRouteDisplay(row)),
           href: page ? pageStateHref(page) : null,
         };
       })

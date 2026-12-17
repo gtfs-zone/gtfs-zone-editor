@@ -43,6 +43,7 @@ import type {
   DiffGroupEntity,
 } from './feed-diff';
 import type { DiffGeometry } from './diff-geometry';
+import type { DiffFileEntity } from './diff-files';
 import type { ExportFileSize } from './feed-export';
 import type { FeedState, NetworksMode } from './feed-log';
 import { QUOTA_MESSAGE } from './quota';
@@ -623,6 +624,15 @@ export class EditorFeed {
     keys: string[]
   ): Promise<(DiffEntity | DiffGroupEntity)[]> {
     return this.requireClient().call('diffEntities', table, keys);
+  }
+
+  /**
+   * One differing entry of non-table file `name`: both texts for the whole
+   * file (key `WHOLE_FILE`), or both features of a `locations.geojson`
+   * feature id; null when unchanged.
+   */
+  diffFileEntity(name: string, key: string): Promise<DiffFileEntity | null> {
+    return this.requireClient().call('diffFileEntity', name, key);
   }
 
   /**

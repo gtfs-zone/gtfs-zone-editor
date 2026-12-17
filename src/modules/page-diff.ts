@@ -10,9 +10,16 @@
  */
 
 import { getNaturalKeyField } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
+import type { Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import { sameValueFor } from '../feed/diff-cells';
+import { removedDiffKeys } from '../utils/diff-table';
 import type { EditorFeed } from '../feed/editor-feed';
-import type { DiffEntity, DiffEntry, DiffGroupEntity } from '../feed/feed-diff';
+import type {
+  DiffCounts,
+  DiffEntity,
+  DiffEntry,
+  DiffGroupEntity,
+} from '../feed/feed-diff';
 import type { DiffController } from './diff-controller';
 
 export interface PageDiffDeps {
@@ -106,36 +113,38 @@ export function onPageDiffChanged(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The table's entries, listed once per clear; null when it has none. */
-function listed(table: string): Promise<Map<string, DiffEntry>> | null {
+/**
+ * The table's entries, listed once per clear. Null while diff mode is off,
+ * when the table does not differ, or when a clear overtook the listing.
+ */
+export async function diffEntries(
+  table: string
+): Promise<ReadonlyMap<string, DiffEntry> | null> {
   if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
     return null;
   }
+  const feed = deps.feed;
+  const at = epoch;
   let list = entryLists.get(table);
   if (!list) {
-    list = deps.feed
+    list = feed
       .diffList(table, 0, Number.MAX_SAFE_INTEGER)
       .then((entries) => new Map(entries.map((e) => [e.key, e])));
     entryLists.set(table, list);
     // A failed list is dropped so the next load asks again.
-    const own = list;
-    own.catch(() => {
-      if (entryLists.get(table) === own) {
+    list.catch(() => {
+      if (entryLists.get(table) === list) {
         entryLists.delete(table);
       }
     });
   }
-  return list;
+  const listed = await list;
+  return at === epoch ? listed : null;
 }
 
-/**
- * Every entry of `table` by key, without their rows: enough for a list's
- * dots and a title's badge. Empty while diff mode is off.
- */
-export async function diffEntries(
-  table: string
-): Promise<ReadonlyMap<string, DiffEntry>> {
-  return (await listed(table)) ?? new Map();
+/** The table's counts and one-sided columns while diff mode is on. */
+export function tableDiffCounts(table: string): DiffCounts | null {
+  return pageDiffOn() ? (deps?.diff.view.summary?.[table] ?? null) : null;
 }
 
 /**
@@ -145,25 +154,20 @@ export async function diffEntries(
  * fetched, in one call.
  */
 export async function loadDiff(table: string, keys: string[]): Promise<void> {
-  const list = listed(table);
-  if (!deps || !list) {
-    return;
-  }
-  const feed = deps.feed;
   const at = epoch;
-  const entries = await list;
-  if (at !== epoch) {
+  const listed = await diffEntries(table);
+  if (!deps || !listed || at !== epoch) {
     return;
   }
   const wanted = [
     ...new Set(
-      keys.filter((k) => entries.has(k) && !entities.has(entityId(table, k)))
+      keys.filter((k) => listed.has(k) && !entities.has(entityId(table, k)))
     ),
   ];
   if (wanted.length === 0) {
     return;
   }
-  const found = await feed.diffEntities(table, wanted);
+  const found = await deps.feed.diffEntities(table, wanted);
   if (at !== epoch) {
     return;
   }
@@ -173,17 +177,31 @@ export async function loadDiff(table: string, keys: string[]): Promise<void> {
 }
 
 /**
- * The removed entities of `table`, with their reference rows, cached like
- * `loadDiff`. Empty while diff mode is off.
+ * Every removed entity of `table` with its reference row, from one fetch per
+ * clear; empty while diff mode is off. Not for stop_times or shapes, whose
+ * entities are whole trips and shapes rather than rows.
  */
-export async function removedEntities(table: string): Promise<DiffEntity[]> {
-  const keys = [...(await diffEntries(table))]
-    .filter(([, e]) => e.kind === 'removed')
-    .map(([key]) => key);
+export async function removedEntities(
+  table: string
+): Promise<Array<{ key: string; row: Row }>> {
+  if (table === 'stop_times' || table === 'shapes') {
+    throw new Error(`[PageDiff] removedEntities does not take ${table}`);
+  }
+  const at = epoch;
+  const listed = await diffEntries(table);
+  if (!listed || at !== epoch) {
+    return [];
+  }
+  const keys = removedDiffKeys(listed);
   await loadDiff(table, keys);
+  if (at !== epoch) {
+    return [];
+  }
   return keys.flatMap((key) => {
     const entity = entityDiff(table, key);
-    return entity && 'reference' in entity ? [entity] : [];
+    return entity && 'reference' in entity && entity.reference
+      ? [{ key, row: entity.reference }]
+      : [];
   });
 }
 
