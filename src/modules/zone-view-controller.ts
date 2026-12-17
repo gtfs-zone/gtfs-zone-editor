@@ -22,12 +22,18 @@ import {
 } from './zone-geometry-editor';
 import {
   getZoneFeature,
+  LOCATIONS_GEOJSON,
   setZoneProperties,
   zoneDescription,
   zoneName,
   type ZoneFeature,
 } from './zone-store';
 import { t, tHtml } from '../i18n/messages';
+import type { DiffFileFeature } from '../feed/diff-files';
+import { diffBadge, diffDot } from '../utils/diff-field';
+import { featureFieldDiff, ZONE_FIELD_PROPERTIES } from '../utils/zone-diff';
+import { diffEntries, loadFeatureDiff, pageDiffOn } from './page-diff';
+import { renderRemovedEntity } from './removed-entity-view';
 
 /**
  * Own row class rather than the shared ROUTE_REF_ROW: the agency view
@@ -67,18 +73,65 @@ function zoneFieldDisplay(value: string, placeholder: string): string {
 }
 
 /** One click-to-edit property row. Pair with `attachDetailsHandlers`. */
-function renderZoneField(config: FieldConfig, value: string): string {
+function renderZoneField(
+  config: FieldConfig,
+  value: string,
+  diff: DiffFileFeature | null
+): string {
   const placeholder = config.placeholder ?? '-';
+  const changed = diff ? featureFieldDiff(diff, config.field) : null;
+  const label = changed
+    ? `<div class="flex items-center gap-1">${renderFieldLabel(config)}${changed.dot}</div>`
+    : renderFieldLabel(config);
   const boxClass = `${DETAILS_FIELD} w-full cursor-pointer rounded-field border border-base-300 px-3 py-1.5 text-sm hover:bg-base-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary`;
   return `
     <fieldset class="fieldset isolate">
-      ${renderFieldLabel(config)}
+      ${label}
       <span class="${boxClass} block truncate" tabindex="0" role="button"
         data-field="${escapeHtml(config.field)}"
         data-value="${escapeHtml(value)}"
         data-placeholder="${escapeHtml(placeholder)}">${zoneFieldDisplay(value, placeholder)}</span>
+      ${changed?.old ?? ''}
     </fieldset>
   `;
+}
+
+/** A dot and the reference geometry's summary when the geometry differs. */
+function geometryDiffHtml(diff: DiffFileFeature | null): string {
+  const changed = diff ? featureFieldDiff(diff, 'geometry') : null;
+  if (!changed) {
+    return '';
+  }
+  return `
+    <div data-diff-geometry>
+      <div class="flex items-center gap-1 text-sm">${changed.dot}<span>${escapeHtml(t('diff.zone.geometryChanged'))}</span></div>
+      ${changed.old}
+    </div>`;
+}
+
+/** Changed members and properties the page has no field for, read-only. */
+function otherDiffHtml(diff: DiffFileFeature | null): string {
+  if (!diff) {
+    return '';
+  }
+  const rows = diff.changed
+    .filter((c) => c !== 'geometry' && !ZONE_FIELD_PROPERTIES.includes(c))
+    .flatMap((column) => {
+      const changed = featureFieldDiff(diff, column, true);
+      return changed
+        ? [
+            `<div><div class="flex items-center gap-1 text-xs opacity-70"><span class="font-mono">${escapeHtml(column)}</span>${changed.dot}</div>${changed.old}</div>`,
+          ]
+        : [];
+    });
+  if (rows.length === 0) {
+    return '';
+  }
+  return `
+    <div class="space-y-2" data-diff-other>
+      <h4 class="text-sm font-semibold">${escapeHtml(t('diff.zone.otherChanges'))}</h4>
+      ${rows.join('')}
+    </div>`;
 }
 
 export interface ZoneViewDependencies {
@@ -109,19 +162,35 @@ export class ZoneViewController {
 
     try {
       const feature = getZoneFeature(feed, location_id);
+      const diffEntry = pageDiffOn()
+        ? ((await diffEntries(LOCATIONS_GEOJSON))?.get(location_id) ?? null)
+        : null;
       if (!feature) {
+        if (diffEntry?.kind === 'removed') {
+          console.log(
+            `[ZoneViewController] ${location_id} was removed, showing the reference`
+          );
+          return renderRemovedEntity(LOCATIONS_GEOJSON, location_id);
+        }
         return this.renderError(tHtml('view.zoneMissing', { id: location_id }));
       }
 
+      const diff = diffEntry
+        ? await loadFeatureDiff(LOCATIONS_GEOJSON, location_id)
+        : null;
       const name = zoneName(feature) || location_id;
       const geometryHtml = await renderZoneGeometrySection(feed, location_id);
       const routesHtml = await this.renderRoutes(location_id);
 
+      // The slot makes the page redraw when diff mode or the diff changes.
       return `
-        <div class="p-4 space-y-4">
+        <div class="p-4 space-y-4" data-diff-slot>
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h2 class="text-lg font-semibold">${escapeHtml(name)}</h2>
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-lg font-semibold">${escapeHtml(name)}</h2>
+                ${diffEntry ? diffBadge(diffEntry) : ''}
+              </div>
               <div class="text-xs opacity-60 font-mono">${escapeHtml(location_id)}</div>
               <div class="badge badge-sm badge-outline mt-1">${t('view.onDemandZone')}</div>
             </div>
@@ -132,11 +201,12 @@ export class ZoneViewController {
           </div>
           <div class="card bg-base-100 shadow-lg">
             <div class="card-body p-4">
-              ${this.renderDetails(location_id, feature)}
+              ${this.renderDetails(location_id, feature, diff)}
             </div>
           </div>
           <div class="card bg-base-100 shadow-lg">
-            <div class="card-body p-4">
+            <div class="card-body p-4 space-y-2">
+              ${geometryDiffHtml(diff)}
               ${geometryHtml}
             </div>
           </div>
@@ -163,18 +233,23 @@ export class ZoneViewController {
    * document-level listeners commit through the spec tables, and a zone
    * property lives inside a GeoJSON feature with no row to write.
    */
-  private renderDetails(location_id: string, feature: ZoneFeature): string {
+  private renderDetails(
+    location_id: string,
+    feature: ZoneFeature,
+    diff: DiffFileFeature | null
+  ): string {
     const values: Record<string, string> = {
       stop_name: zoneName(feature),
       stop_desc: zoneDescription(feature),
     };
     const fields = ZONE_PROPERTY_FIELDS.map((field) =>
-      renderZoneField(field, values[field.field])
+      renderZoneField(field, values[field.field], diff)
     ).join('');
     return `
       <div class="space-y-3 ${DETAILS_FORM}" data-location-id="${escapeHtml(location_id)}">
         <h3 class="font-semibold">${t('view.details')}</h3>
         ${fields}
+        ${otherDiffHtml(diff)}
       </div>
     `;
   }
@@ -203,15 +278,18 @@ export class ZoneViewController {
       counts.set(route_id, (counts.get(route_id) ?? 0) + 1);
     }
 
+    const routeDiff = await diffEntries('routes');
     const rows: string[] = [];
     for (const [route_id, count] of counts) {
+      const entry = routeDiff?.get(route_id);
+      const dot = entry ? diffDot(entry.kind, entry.formatting) : '';
       const route = feed.byKey('routes', route_id);
       const label = route
         ? renderCardLabel(getRouteDisplay(route))
         : `<span class="font-mono">${escapeHtml(route_id)}</span>`;
       rows.push(`
         <div class="flex items-center gap-3 p-3 rounded-lg hover:bg-base-200 cursor-pointer transition-colors ${ZONE_ROUTE_ROW}" data-route-id="${escapeHtml(route_id)}">
-          <div class="flex-1 min-w-0">${label}</div>
+          ${dot}<div class="flex-1 min-w-0">${label}</div>
           <div class="badge badge-outline badge-sm">${t('count.trips', { count })}</div>
         </div>
       `);

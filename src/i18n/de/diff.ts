@@ -46,6 +46,13 @@ export const diff: Translation<typeof en> = {
   'diff.removedPage.rows_one': '{count} Zeile',
   'diff.removedPage.rows_other': '{count} Zeilen',
   'diff.removedPage.moreRows': '{shown} von {total} Zeilen angezeigt',
+  'diff.removedPage.featureNote':
+    'Entfernt: Diese Zone gibt es nur im Referenz-Feed. Ihr Feature aus `{file}` wird so gezeigt, wie es war.',
+  'diff.zone.geometryChanged': 'Die Geometrie weicht von der Referenz ab',
+  'diff.zone.geometryPoints_one': '{type}, {count} Punkt',
+  'diff.zone.geometryPoints_other': '{type}, {count} Punkte',
+  'diff.zone.noGeometry': 'keine Geometrie',
+  'diff.zone.otherChanges': 'Weitere Unterschiede',
   'diff.fieldChanged': 'Gegenüber der Referenz geändert',
   'diff.fieldFormatting': 'Nur Formatierung: der Wert bedeutet dasselbe',
   'diff.fieldColumnAdded':

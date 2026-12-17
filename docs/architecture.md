@@ -218,7 +218,9 @@ removed element has no page and shows a popup instead.
 a module cache like the issue markers: a page awaits `loadDiff(table, keys)`,
 which lists the table's entry keys once and fetches the differing ones in one
 `diffEntities` call, then its fields read `entityDiff` and `fieldDiff`
-synchronously as they render. Every change of diff mode (on, off, the summary
+synchronously as they render. A `locations.geojson` feature has no row, so
+the zone page awaits `loadFeatureDiff` for both sides of it instead (and
+`removedFeatures` lists the removed ones). Every change of diff mode (on, off, the summary
 refresh after an edit) and every feed swap clears it and fires
 `onPageDiffChanged`; the open page then redraws if it holds a
 `[data-diff-slot]`, which every field of a stored row carries even while diff
