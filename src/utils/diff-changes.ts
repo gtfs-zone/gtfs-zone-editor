@@ -6,11 +6,12 @@
 import type { DiffCounts, DiffEntry } from '../feed/feed-diff';
 import { firstValue } from '../feed/patch-apply';
 import { timetableModalState, type PageState } from '../types/page-state';
+import { isDiffFile } from '../feed/diff-files';
 import { FARES_TABLES } from './fares-tables';
 
 /** A store table's file name: `stops` is `stops.txt`. */
 export function diffFileName(table: string): string {
-  return `${table}.txt`;
+  return isDiffFile(table) ? table : `${table}.txt`;
 }
 
 export interface DiffFileRow {
