@@ -55,6 +55,9 @@ import {
   mountLazyList,
   type LazyList,
 } from 'gtfs-zone-web-common/ui/lazy-list';
+import type { DiffEntry } from '../feed/feed-diff';
+import { diffDot } from '../utils/diff-field';
+import { onPageDiffChanged, pageDiffOn } from './page-diff';
 
 /** "Within 1 m of the original line." for a slider stop. */
 function toleranceSentence(toleranceMetres: number): string {
@@ -88,6 +91,8 @@ interface ShapeRowDetail {
 interface ShapesView {
   shapes: Map<string, ShapeUsage>;
   ids: string[];
+  /** Diff entries of the shapes that differ, while diff mode is on. */
+  diff: Map<string, DiffEntry>;
 }
 
 function pickFile(accept: string): Promise<File | null> {
@@ -701,13 +706,21 @@ function renderEndpoints(detail: ShapeRowDetail): string {
   });
 }
 
+function rowDiffDot(entry: DiffEntry | undefined): string {
+  return entry ? diffDot(entry.kind, entry.formatting) : '';
+}
+
 /** A row with its runs and timetables cells waiting on `fillRowDetails`. */
-function renderRow(shapeId: string, usage: ShapeUsage): string {
+function renderRow(
+  shapeId: string,
+  usage: ShapeUsage,
+  entry: DiffEntry | undefined
+): string {
   const pending =
     '<span class="loading loading-spinner loading-xs opacity-50"></span>';
   return `
     <tr data-shape-row="${escapeHtml(shapeId)}">
-      <td class="font-mono text-sm break-all"><a class="link link-hover" href="${escapeHtml(pageStateHref({ type: 'shape', shape_id: shapeId }))}" data-action="open" data-shape-id="${escapeHtml(shapeId)}">${escapeHtml(shapeId)}</a></td>
+      <td class="font-mono text-sm break-all"><div class="flex items-center gap-1"><a class="link link-hover" href="${escapeHtml(pageStateHref({ type: 'shape', shape_id: shapeId }))}" data-action="open" data-shape-id="${escapeHtml(shapeId)}">${escapeHtml(shapeId)}</a><span class="contents" data-shape-diff>${rowDiffDot(entry)}</span></div></td>
       <td>${formatNumber(usage.pointCount)}</td>
       <td>${formatNumber(usage.tripCount)}</td>
       <td class="text-sm" data-runs>${usage.tripCount > 0 ? pending : renderEndpoints({ timetables: [] })}</td>
@@ -953,6 +966,19 @@ export class ShapesManager {
     return map;
   }
 
+  /** The diff entries of every differing shape; empty while diff is off. */
+  private async getDiff(): Promise<Map<string, DiffEntry>> {
+    if (!pageDiffOn()) {
+      return new Map();
+    }
+    const entries = await this.feed.diffList(
+      'shapes',
+      0,
+      Number.MAX_SAFE_INTEGER
+    );
+    return new Map(entries.map((e) => [e.key, e]));
+  }
+
   /** Timetables and endpoints of the shapes on screen. */
   private async getRowDetails(
     ids: string[]
@@ -1028,7 +1054,9 @@ export class ShapesManager {
   }
 
   async open(): Promise<void> {
-    let view: ShapesView = { shapes: new Map(), ids: [] };
+    let view: ShapesView = { shapes: new Map(), ids: [], diff: new Map() };
+    let refreshes = 0;
+    let unsubscribe = (): void => {};
     let list: LazyList<string> | null = null;
     let needle = '';
 
@@ -1061,7 +1089,7 @@ export class ShapesManager {
               slice
                 .map((id) => {
                   const usage = view.shapes.get(id);
-                  return usage ? renderRow(id, usage) : '';
+                  return usage ? renderRow(id, usage, view.diff.get(id)) : '';
                 })
                 .join(''),
             afterAppend: (_nodes, slice) => this.fillRowDetails(panel, slice),
@@ -1081,16 +1109,32 @@ export class ShapesManager {
 
         const refreshPanel = async () => {
           const t0 = performance.now();
-          const shapes = await this.getShapes();
+          const at = ++refreshes;
+          const [shapes, diff] = await Promise.all([
+            this.getShapes(),
+            this.getDiff(),
+          ]);
           if (!panel.isConnected) {
             console.log('[ShapesManager] closed before shapes landed, dropped');
+            return;
+          }
+          if (at !== refreshes) {
             return;
           }
           const hadShapes = view.ids.length > 0;
           view = {
             shapes,
             ids: [...shapes.keys()].sort((a, b) => a.localeCompare(b)),
+            diff,
           };
+          // Rows kept on screen keep their HTML, so their dots are redrawn.
+          for (const slot of panel.querySelectorAll<HTMLElement>(
+            '[data-shape-row] [data-shape-diff]'
+          )) {
+            const id =
+              slot.closest<HTMLElement>('[data-shape-row]')?.dataset.shapeRow;
+            slot.innerHTML = rowDiffDot(id ? diff.get(id) : undefined);
+          }
           // A refresh after an edit keeps the rows on screen and the scroll.
           if (list && hadShapes && view.ids.length > 0) {
             list.setItems(view.ids, { keep: true });
@@ -1146,9 +1190,15 @@ export class ShapesManager {
           }
         });
 
+        // Diff mode turning on or off, or its summary moving after an edit.
+        unsubscribe = onPageDiffChanged(() => {
+          refreshPanel().catch(onError);
+        });
+
         refreshPanel().catch(onError);
       },
     });
+    unsubscribe();
   }
 
   private async replaceShape(shapeId: string): Promise<void> {
