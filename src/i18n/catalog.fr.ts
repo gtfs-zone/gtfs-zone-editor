@@ -2,6 +2,7 @@ import type { Translation } from 'gtfs-zone-web-common/i18n/index';
 import type { en } from './catalog.en';
 import { calendar } from './fr/calendar';
 import { common } from './fr/common';
+import { diff } from './fr/diff';
 import { fields } from './fr/fields';
 import { help } from './fr/help';
 import { issues } from './fr/issues';
@@ -20,6 +21,7 @@ import { worker } from './fr/worker';
 export const fr: Translation<typeof en> = {
   ...calendar,
   ...common,
+  ...diff,
   ...fields,
   ...help,
   ...issues,
