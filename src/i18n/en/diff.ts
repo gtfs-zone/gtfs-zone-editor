@@ -30,6 +30,8 @@ export const diff = {
   'diff.fieldChanged': 'Changed from the reference',
   'diff.fieldFormatting': 'Formatting only: the value reads the same',
   'diff.fieldColumnAdded': 'Column added: the reference has no values in it',
+  'diff.fieldColumnRemoved':
+    'Column removed: only the reference has values in it',
   'diff.fieldAdded': 'Added',
   'diff.fieldRemoved': 'Removed',
   'diff.fieldOldValue': 'Reference value',

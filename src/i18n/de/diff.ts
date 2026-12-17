@@ -34,6 +34,8 @@ export const diff: Translation<typeof en> = {
   'diff.fieldFormatting': 'Nur Formatierung: der Wert bedeutet dasselbe',
   'diff.fieldColumnAdded':
     'Spalte hinzugefügt: die Referenz hat darin keine Werte',
+  'diff.fieldColumnRemoved':
+    'Spalte entfernt: nur die Referenz hat darin Werte',
   'diff.fieldAdded': 'Hinzugefügt',
   'diff.fieldRemoved': 'Entfernt',
   'diff.fieldOldValue': 'Referenzwert',

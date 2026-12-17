@@ -84,6 +84,23 @@ import { GTFSSchemas, GTFS_FIELD_SPECS } from '../types/gtfs';
 import type { GTFSFieldSpec } from 'gtfs-zone-web-common/gtfs/spec/types';
 import type { z } from 'zod';
 import { t, tHtml } from '../i18n/messages';
+import {
+  diffEntries,
+  entityDiff,
+  fieldDiff,
+  loadDiff,
+  onPageDiffChanged,
+  pageDiffOn,
+  tableDiffCounts,
+  type FieldDiff,
+} from './page-diff';
+import { diffDot, diffOldValueHtml } from '../utils/diff-field';
+import {
+  diffRowKey,
+  ghostRows,
+  matchDiffKeys,
+  removedDiffKeys,
+} from '../utils/diff-table';
 
 export interface EditableTableDeps {
   feed: EditorFeed;
@@ -211,6 +228,12 @@ export interface EditableTableConfig {
    * Null when the pointer leaves.
    */
   onRowHover?: (row: Record<string, unknown> | null) => void;
+  /**
+   * In diff mode, which removed reference rows a table showing a slice lists
+   * (a stop's transfers). Rows not carrying every `fixedValues` entry are
+   * left out without one.
+   */
+  diffRemovedFilter?: (refRow: Record<string, string>) => boolean;
 }
 
 interface EditableTableInstance {
@@ -446,7 +469,9 @@ async function foreignOptions(
  * (`from_stop_id` and `to_stop_id`) share one map, so each id is read once.
  */
 async function foreignLabelMaps(
-  config: EditableTableConfig
+  config: EditableTableConfig,
+  fields: string[],
+  extraRows: Record<string, unknown>[]
 ): Promise<Map<string, Map<string, string>>> {
   const specs = fieldSpecs(config.tableName);
   const maps = new Map<string, Map<string, string>>();
@@ -454,7 +479,7 @@ async function foreignLabelMaps(
     string,
     { spec: GTFSFieldSpec; fields: string[]; values: Set<string> }
   >();
-  for (const field of columnFields(config)) {
+  for (const field of fields) {
     const spec = specs[field];
     if (!spec || specFieldKind(spec) !== 'foreign') {
       continue;
@@ -475,7 +500,7 @@ async function foreignLabelMaps(
       byTargets.set(targetsKey, entry);
     }
     entry.fields.push(field);
-    for (const row of config.rows) {
+    for (const row of [...config.rows, ...extraRows]) {
       const value = row[field];
       if (value !== undefined && value !== null && value !== '') {
         entry.values.add(String(value));
@@ -598,13 +623,162 @@ function renderJoinCell(
   </td>`;
 }
 
+// ─── Diff ─────────────────────────────────────────────────────────────────────
+
+/** The diff a table shows in diff mode: its rows' entries and removed rows. */
+interface TableDiff {
+  store: string;
+  /** Entry key of each row that differs. */
+  keys: Map<Record<string, unknown>, string>;
+  /** Reference rows of removed entries, shown struck after the live rows. */
+  ghosts: Record<string, string>[];
+  addedColumns: string[];
+  removedColumns: string[];
+}
+
+async function loadTableDiff(
+  config: EditableTableConfig
+): Promise<TableDiff | null> {
+  if (!pageDiffOn()) {
+    return null;
+  }
+  const store = specStoreName(config.tableName);
+  const counts = tableDiffCounts(store);
+  const entries = await diffEntries(store);
+  if (!counts || !entries) {
+    return null;
+  }
+  const matched = matchDiffKeys(
+    config.rows.map((row) => diffRowKey(store, row)),
+    entries
+  );
+  const keys = new Map<Record<string, unknown>, string>();
+  config.rows.forEach((row, i) => {
+    const key = matched[i];
+    if (key !== null) {
+      keys.set(row, key);
+    }
+  });
+  const removed = removedDiffKeys(entries);
+  await loadDiff(store, [...keys.values(), ...removed]);
+  const ghosts = ghostRows(
+    removed.flatMap((key) => {
+      const entity = entityDiff(store, key);
+      return entity && 'reference' in entity ? [entity] : [];
+    }),
+    config.diffRemovedFilter,
+    config.fixedValues
+  );
+  return {
+    store,
+    keys,
+    ghosts,
+    addedColumns: counts.addedColumns,
+    removedColumns: counts.removedColumns,
+  };
+}
+
+/** Reference rows the diff shows, so their foreign ids get labels too. */
+function diffReferenceRows(diff: TableDiff | null): Record<string, string>[] {
+  if (!diff) {
+    return [];
+  }
+  const refs = [...diff.keys.values()].flatMap((key) => {
+    const entity = entityDiff(diff.store, key);
+    return entity && 'reference' in entity && entity.reference
+      ? [entity.reference]
+      : [];
+  });
+  return [...refs, ...diff.ghosts];
+}
+
+/** What a cell adds in diff mode: the row's dot and the field's old value. */
+interface CellDiff {
+  dot: string;
+  old: string;
+}
+
+function cellDiff(
+  config: EditableTableConfig,
+  field: string,
+  spec: GTFSFieldSpec,
+  row: Record<string, unknown>,
+  diff: FieldDiff | null,
+  foreignLabels: Map<string, string> | undefined,
+  dot: string
+): CellDiff | null {
+  let old = '';
+  if (diff && diff.old !== null) {
+    if (diff.renamed) {
+      old = diffOldValueHtml(diff.old, { prefix: t('diff.fieldRenamedFrom') });
+    } else if (diff.formatting) {
+      const raw =
+        row[field] === undefined || row[field] === null
+          ? ''
+          : String(row[field]);
+      old = diffOldValueHtml(diff.old, { now: raw });
+    } else {
+      old = diffOldValueHtml(
+        cellText(
+          config,
+          field,
+          spec,
+          { ...row, [field]: diff.old },
+          foreignLabels
+        )
+      );
+    }
+  }
+  return dot || old ? { dot, old } : null;
+}
+
+function diffTd(tdClass: string, inner: string, diff: CellDiff | null): string {
+  if (!diff) {
+    return `<td class="${tdClass}">${inner}</td>`;
+  }
+  const body = diff.dot
+    ? `<div class="flex items-center gap-1">${diff.dot}${inner}</div>`
+    : inner;
+  return `<td class="${tdClass}">${body}${diff.old}</td>`;
+}
+
+/** A removed reference row: struck, read-only, after the live rows. */
+function renderGhostRow(
+  config: EditableTableConfig,
+  fields: string[],
+  ref: Record<string, string>,
+  labels: Map<string, Map<string, string>>
+): string {
+  const cells = fields
+    .map((field, i) => {
+      const text = cellText(
+        config,
+        field,
+        specFor(config.tableName, field),
+        ref,
+        labels.get(field)
+      );
+      const width = config.columnOverrides?.[field]?.widthClass ?? '';
+      const span = `<span class="inline-block min-w-8 max-w-full truncate px-1 line-through opacity-60 ${width}">${escapeHtml(text) || '-'}</span>`;
+      return diffTd(
+        'align-middle p-1',
+        span,
+        i === 0 ? { dot: diffDot('removed', false), old: '' } : null
+      );
+    })
+    .join('');
+  const joinCells = (config.joinColumns ?? []).map(() => '<td></td>').join('');
+  return `<tr data-diff-removed>${cells}${joinCells}<td></td></tr>`;
+}
+
 function renderCell(
   config: EditableTableConfig,
   field: string,
   spec: GTFSFieldSpec,
   row: Record<string, unknown>,
   key: string,
-  foreignLabels: Map<string, string> | undefined
+  foreignLabels: Map<string, string> | undefined,
+  diff: CellDiff | null
 ): string {
   const override = config.columnOverrides?.[field];
   const kind = specFieldKind(spec);
@@ -621,18 +795,24 @@ function renderCell(
     (raw !== '' || store === 'agency') &&
     getNaturalKeyField(store) === field
   ) {
-    return `<td class="align-middle p-1">
-    ${renderRenameTrigger(
-      store,
-      raw,
-      `min-w-8 max-w-full cursor-pointer rounded px-1 hover:bg-base-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${override?.widthClass ?? ''}`,
-      config.instanceId
-    )}
-  </td>`;
+    return diffTd(
+      'align-middle p-1',
+      renderRenameTrigger(
+        store,
+        raw,
+        `min-w-8 max-w-full cursor-pointer rounded px-1 hover:bg-base-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${override?.widthClass ?? ''}`,
+        config.instanceId
+      ),
+      diff
+    );
   }
 
   if (override?.readonly) {
-    return `<td class="align-middle ${override.widthClass ?? ''}">${escapeHtml(text) || '-'}</td>`;
+    return diffTd(
+      `align-middle ${override.widthClass ?? ''}`,
+      escapeHtml(text) || '-',
+      diff
+    );
   }
 
   const attrs = `
@@ -657,9 +837,7 @@ function renderCell(
         })
       : `<span class="editable-cell inline-block min-w-8 max-w-full truncate cursor-pointer rounded px-1 hover:bg-base-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${override?.widthClass ?? ''}" ${attrs}>${content}</span>`;
 
-  return `<td class="align-middle p-1">
-    ${span}
-  </td>`;
+  return diffTd('align-middle p-1', span, diff);
 }
 
 /**
@@ -673,8 +851,27 @@ export async function renderEditableTable(
 ): Promise<string> {
   const started = performance.now();
   const specs = fieldSpecs(config.tableName);
+  const diff = await loadTableDiff(config);
+  // A column only the reference has values in still shows, so its removed
+  // values have somewhere to be; a host pinning its columns decided otherwise.
   const fields = columnFields(config);
-  const labels = await foreignLabelMaps(config);
+  if (diff && !config.fields) {
+    fields.push(...diff.removedColumns.filter((f) => !fields.includes(f)));
+  }
+  const labels = await foreignLabelMaps(
+    config,
+    fields,
+    diffReferenceRows(diff)
+  );
+  const headerDot = (field: string): string => {
+    if (diff?.addedColumns.includes(field)) {
+      return ` ${diffDot('columnAdded', false)}`;
+    }
+    if (diff?.removedColumns.includes(field)) {
+      return ` ${diffDot('columnRemoved', false)}`;
+    }
+    return '';
+  };
 
   const schema = GTFSSchemas[
     config.tableName as keyof typeof GTFSSchemas
@@ -695,17 +892,17 @@ export async function renderEditableTable(
       if (!specs[field]) {
         return `<th class="align-bottom ${widthClass}">${fieldLabel(
           gtfsField(config.tableName, field)
-        )}</th>`;
+        )}${headerDot(field)}</th>`;
       }
       if (!fieldConfig) {
-        return `<th class="${widthClass}"><span class="field-label font-normal">${escapeHtml(override?.label ?? field)}</span></th>`;
+        return `<th class="${widthClass}"><span class="field-label font-normal">${escapeHtml(override?.label ?? field)}</span>${headerDot(field)}</th>`;
       }
       return `<th class="align-bottom ${widthClass}">${renderFieldLabelContent(
         override?.label
           ? { ...fieldConfig, label: override.label }
           : fieldConfig,
         { short: true }
-      )}</th>`;
+      )}${headerDot(field)}</th>`;
     })
     .join('');
 
@@ -728,6 +925,11 @@ export async function renderEditableTable(
     .map((group) => {
       const { key } = group;
       const row = group.rows[0];
+      const diffKey = diff
+        ? (group.rows.map((r) => diff.keys.get(r)).find((k) => k) ?? null)
+        : null;
+      const entity = diff && diffKey ? entityDiff(diff.store, diffKey) : null;
+      let rowDot = entity ? diffDot(entity.kind, entity.formatting) : '';
       const cells = fields
         .map((field) => {
           const spec = specFor(config.tableName, field);
@@ -740,7 +942,25 @@ export async function renderEditableTable(
               labels.get(field)
             );
           }
-          return renderCell(config, field, spec, row, key, labels.get(field));
+          const cell = cellDiff(
+            config,
+            field,
+            spec,
+            row,
+            diff && diffKey ? fieldDiff(diff.store, diffKey, field) : null,
+            labels.get(field),
+            rowDot
+          );
+          rowDot = '';
+          return renderCell(
+            config,
+            field,
+            spec,
+            row,
+            key,
+            labels.get(field),
+            cell
+          );
         })
         .join('');
       const joinCells = joinColumns
@@ -754,6 +974,9 @@ export async function renderEditableTable(
         <button class="editable-table-delete btn btn-xs btn-ghost text-error" data-et="${escapeHtml(config.instanceId)}" data-key="${escapeHtml(key)}" title="${escapeHtml(deleteTitle)}">${renderTrashIcon('h-3.5 w-3.5')}</button>
       </td></tr>`;
     })
+    .join('');
+  const ghostHtml = (diff?.ghosts ?? [])
+    .map((ref) => renderGhostRow(config, fields, ref, labels))
     .join('');
 
   const emptyHtml =
@@ -806,10 +1029,10 @@ export async function renderEditableTable(
   );
 
   return `
-    <div class="${config.scrollRows ? 'scroll-rows' : 'overflow-x-auto'}">
+    <div class="${config.scrollRows ? 'scroll-rows' : 'overflow-x-auto'}" data-diff-slot data-et-table="${escapeHtml(config.instanceId)}">
       <table class="table table-xs table-pin-rows">
         <thead><tr>${headerHtml}${joinHeaderHtml}<th class="align-bottom text-right">${addFieldHtml}</th></tr></thead>
-        <tbody>${emptyHtml}${bodyHtml}${newRowHtml}</tbody>
+        <tbody>${emptyHtml}${bodyHtml}${ghostHtml}${newRowHtml}</tbody>
       </table>
     </div>
   `;
@@ -836,6 +1059,12 @@ export function installEditableTableHandlers(
     return;
   }
   listenerInstalled = true;
+
+  onPageDiffChanged(() => {
+    redrawTablesForDiff().catch((err: unknown) =>
+      console.error('[EditableTable] redraw after diff failed:', err)
+    );
+  });
 
   document.addEventListener('click', (e) => {
     if (isOutsideTopModal(e.target)) {
@@ -905,6 +1134,29 @@ export function installEditableTableHandlers(
     hoveredRowElement = null;
     instances.get(row.dataset.et ?? '')?.config.onRowHover?.(null);
   });
+}
+
+/**
+ * Redraw every shown table outside the sidebar, whose page redraws whole on a
+ * diff change. A table with a cell editor open is left as it is, so a diff
+ * refresh never eats what is being typed.
+ */
+async function redrawTablesForDiff(): Promise<void> {
+  for (const [id, { config }] of instances) {
+    const el = document.querySelector(`[data-et-table="${CSS.escape(id)}"]`);
+    if (!el || el.closest('#panel-content')) {
+      continue;
+    }
+    const active = document.activeElement;
+    if (active && el.contains(active) && active.matches('input, textarea')) {
+      console.log(`[EditableTable] ${id}: editing, diff redraw skipped`);
+      continue;
+    }
+    const html = await renderEditableTable(config);
+    if (el.isConnected && instances.get(id)?.config === config) {
+      el.outerHTML = html;
+    }
+  }
 }
 
 /** The row element under an event, or null when the event is not over one. */

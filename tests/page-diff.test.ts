@@ -159,6 +159,26 @@ describe('page diff cache', () => {
     expect(f.feed.diffList).not.toHaveBeenCalled();
   });
 
+  it('shares one listing between entries and loads', async () => {
+    const f = fakes();
+    pd.installPageDiff(f);
+    const listed = await pd.diffEntries('stops');
+    await pd.loadDiff('stops', ['S1']);
+    expect([...(listed?.keys() ?? [])]).toEqual(['S1', 'X2', 'S3']);
+    expect(f.feed.diffList).toHaveBeenCalledTimes(1);
+    expect(pd.tableDiffCounts('stops')?.addedColumns).toEqual([
+      'platform_code',
+    ]);
+    expect(await pd.diffEntries('routes')).toBeNull();
+  });
+
+  it('gives no entries or counts while diff mode is off', async () => {
+    const f = fakes(false);
+    pd.installPageDiff(f);
+    expect(await pd.diffEntries('stops')).toBeNull();
+    expect(pd.tableDiffCounts('stops')).toBeNull();
+  });
+
   it('is cleared and tells listeners on every diff mode change', async () => {
     const f = fakes();
     pd.installPageDiff(f);
