@@ -12,7 +12,6 @@ import {
 } from 'gtfs-zone-web-common/ui/modal-utils';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
-import { metres } from 'gtfs-zone-web-common/gtfs/store/along-shape';
 import type { EditorFeed } from '../feed/editor-feed';
 import type { ShapeSequence } from '../feed/feed-worker-api';
 import type { Stops } from '../types/gtfs-entities';
@@ -52,12 +51,42 @@ import { simplifyShapeRows } from '../utils/shape-simplify';
 import { formatDistance, formatLength, getUnits } from '../utils/units';
 import { getShapeTolerance } from '../utils/shape-tolerance';
 import { t, tHtml } from '../i18n/messages';
+import { entityDiff, loadDiff, pageDiffOn } from './page-diff';
+import { diffBadge, diffOldValueHtml } from '../utils/diff-field';
+import { shapeDiffStats, shapeLength } from '../utils/shape-diff';
+import type { DiffGroupEntity } from '../feed/feed-diff';
 
 const SHAPE_PAGE = 'shape-page';
 const DELETE_BTN = 'shape-delete-btn';
 const GPX_BTN = 'shape-gpx-btn';
 /** Trip ids shown per sequence before "... and N more". */
 const TRIPS_SHOWN = 8;
+
+/** The shape's diff entity, loaded; null when it is unchanged or diff is off. */
+async function shapeDiff(shape_id: string): Promise<DiffGroupEntity | null> {
+  if (!pageDiffOn()) {
+    return null;
+  }
+  await loadDiff(GTFS_TABLES.SHAPES, [shape_id]);
+  const entity = entityDiff(GTFS_TABLES.SHAPES, shape_id);
+  return entity && 'pairs' in entity ? entity : null;
+}
+
+/** Rows added, removed and changed, each in its state's colour. */
+function rowCountsHtml(entity: DiffGroupEntity): string {
+  const { added, removed, changed, formatting } = entity.rows;
+  const parts = [
+    `<span class="text-success">${escapeHtml(t('diff.shapeRowsAdded', { count: formatNumber(added) }))}</span>`,
+    `<span class="text-error">${escapeHtml(t('diff.shapeRowsRemoved', { count: formatNumber(removed) }))}</span>`,
+    `<span class="text-warning">${escapeHtml(t('diff.shapeRowsChanged', { count: formatNumber(changed) }))}</span>`,
+  ];
+  if (formatting > 0) {
+    parts.push(
+      `<span class="opacity-70">${escapeHtml(t('diff.shapeRowsFormatting', { count: formatNumber(formatting) }))}</span>`
+    );
+  }
+  return `<span class="inline-flex flex-wrap gap-x-2" data-diff-rows>${parts.join('')}</span>`;
+}
 
 export interface ShapeViewDependencies {
   feed: EditorFeed;
@@ -66,18 +95,6 @@ export interface ShapeViewDependencies {
 /** Scopes the exchange block's selectors to this shape. */
 function exchangeId(shape_id: string): string {
   return `shape-page-${shape_id}`;
-}
-
-/** Sum of the haversine distances between consecutive points. */
-function shapeLength(rows: Shapes[]): number {
-  let total = 0;
-  for (let i = 1; i < rows.length; i++) {
-    total += metres(
-      [Number(rows[i - 1].shape_pt_lon), Number(rows[i - 1].shape_pt_lat)],
-      [Number(rows[i].shape_pt_lon), Number(rows[i].shape_pt_lat)]
-    );
-  }
-  return total;
 }
 
 /** How many points carry shape_dist_traveled, as a sentence. */
@@ -227,6 +244,15 @@ export class ShapeViewController {
       `;
     }
 
+    // An added shape shows its badge only: every row of it is new.
+    const diff = await shapeDiff(shape_id);
+    const changed = diff?.kind === 'changed' ? shapeDiffStats(diff) : null;
+    const units = getUnits();
+    const lengthText = formatLength(shapeLength(rows), units);
+    const oldLengthText = changed
+      ? formatLength(changed.referenceLength, units)
+      : lengthText;
+
     const tolerance = getShapeTolerance();
     const dropped =
       rows.length - simplifyShapeRows(rows, tolerance).rows.length;
@@ -240,12 +266,13 @@ export class ShapeViewController {
       `<dt class="opacity-60">${label}</dt><dd class="${mono ? 'font-mono' : ''}">${value}</dd>`;
 
     return `
-      <div class="p-4 space-y-4 ${SHAPE_PAGE}" data-shape-id="${escapeHtml(shape_id)}">
+      <div class="p-4 space-y-4 ${SHAPE_PAGE}" data-shape-id="${escapeHtml(shape_id)}" data-diff-slot>
         <div class="flex items-start justify-between gap-2">
           <div>
             <div class="flex items-center gap-1">
               <h2 class="text-lg font-semibold">${escapeHtml(shape_id)}</h2>
               ${rowTitleIssueMarker(GTFS_TABLES.SHAPES, shape_id).marker}
+              ${diff ? diffBadge(diff) : ''}
             </div>
             <div class="badge badge-sm badge-outline mt-1">${t('view.shape')}</div>
           </div>
@@ -263,8 +290,21 @@ export class ShapeViewController {
         <div class="card bg-base-100 shadow-lg">
           <div class="card-body p-4">
             <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
-              ${stat(t('shapes.colPoints'), formatNumber(rows.length))}
-              ${stat(t('view.shapeLength'), escapeHtml(formatLength(shapeLength(rows), getUnits())))}
+              ${stat(
+                t('shapes.colPoints'),
+                formatNumber(rows.length) +
+                  (changed && changed.referencePoints !== changed.livePoints
+                    ? diffOldValueHtml(formatNumber(changed.referencePoints))
+                    : '')
+              )}
+              ${changed && diff ? stat(t('diff.shapeRows'), rowCountsHtml(diff), false) : ''}
+              ${stat(
+                t('view.shapeLength'),
+                escapeHtml(lengthText) +
+                  (oldLengthText !== lengthText
+                    ? diffOldValueHtml(oldLengthText)
+                    : '')
+              )}
               ${stat(t('view.shapeTrips'), formatNumber(tripCount))}
               ${stat(gtfsName('shape_dist_traveled'), escapeHtml(distTraveledLabel(rows)), false)}
               ${stat(

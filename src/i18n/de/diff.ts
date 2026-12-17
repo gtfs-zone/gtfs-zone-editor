@@ -30,6 +30,11 @@ export const diff: Translation<typeof en> = {
     'Linienverlauf {id} wurde entfernt. Er ist nur im Referenz-Feed vorhanden.',
   'diff.mapRemoved.trips':
     'Fahrt {id} wurde entfernt. Sie ist nur im Referenz-Feed vorhanden.',
+  'diff.shapeRows': 'Punktänderungen',
+  'diff.shapeRowsAdded': '{count} hinzugefügt',
+  'diff.shapeRowsRemoved': '{count} entfernt',
+  'diff.shapeRowsChanged': '{count} geändert',
+  'diff.shapeRowsFormatting': '{count} nur Formatierung',
   'diff.fieldChanged': 'Gegenüber der Referenz geändert',
   'diff.fieldFormatting': 'Nur Formatierung: der Wert bedeutet dasselbe',
   'diff.fieldColumnAdded':

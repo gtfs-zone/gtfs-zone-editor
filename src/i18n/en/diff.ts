@@ -27,6 +27,11 @@ export const diff = {
     'Shape {id} was removed. It is only in the reference feed.',
   'diff.mapRemoved.trips':
     'Trip {id} was removed. It is only in the reference feed.',
+  'diff.shapeRows': 'Point changes',
+  'diff.shapeRowsAdded': '{count} added',
+  'diff.shapeRowsRemoved': '{count} removed',
+  'diff.shapeRowsChanged': '{count} changed',
+  'diff.shapeRowsFormatting': '{count} formatting only',
   'diff.fieldChanged': 'Changed from the reference',
   'diff.fieldFormatting': 'Formatting only: the value reads the same',
   'diff.fieldColumnAdded': 'Column added: the reference has no values in it',

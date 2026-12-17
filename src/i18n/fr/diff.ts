@@ -30,6 +30,11 @@ export const diff: Translation<typeof en> = {
     "Le tracé {id} a été supprimé. Il n'existe que dans le flux de référence.",
   'diff.mapRemoved.trips':
     "Le voyage {id} a été supprimé. Il n'existe que dans le flux de référence.",
+  'diff.shapeRows': 'Points modifiés',
+  'diff.shapeRowsAdded': '{count} ajoutés',
+  'diff.shapeRowsRemoved': '{count} supprimés',
+  'diff.shapeRowsChanged': '{count} modifiés',
+  'diff.shapeRowsFormatting': '{count} mise en forme seulement',
   'diff.fieldChanged': 'Modifié par rapport à la référence',
   'diff.fieldFormatting':
     'Mise en forme seulement : la valeur se lit de la même façon',
