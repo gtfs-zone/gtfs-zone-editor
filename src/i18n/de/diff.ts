@@ -30,5 +30,19 @@ export const diff: Translation<typeof en> = {
     'Linienverlauf {id} wurde entfernt. Er ist nur im Referenz-Feed vorhanden.',
   'diff.mapRemoved.trips':
     'Fahrt {id} wurde entfernt. Sie ist nur im Referenz-Feed vorhanden.',
+  'diff.fieldChanged': 'Gegenüber der Referenz geändert',
+  'diff.fieldFormatting': 'Nur Formatierung: der Wert bedeutet dasselbe',
+  'diff.fieldColumnAdded':
+    'Spalte hinzugefügt: die Referenz hat darin keine Werte',
+  'diff.fieldAdded': 'Hinzugefügt',
+  'diff.fieldRemoved': 'Entfernt',
+  'diff.fieldOldValue': 'Referenzwert',
+  'diff.fieldWasEmpty': 'leer',
+  'diff.fieldRenamedFrom': 'umbenannt von',
+  'diff.badgeAdded': 'Hinzugefügt',
+  'diff.badgeChanged': 'Geändert',
+  'diff.badgeFormatting': 'Nur Formatierung',
+  'diff.badgeRenamed': 'Umbenannt von {id}',
+  'diff.badgeRemoved': 'Entfernt',
   'shortcut.diff': 'Diff-Modus ein- oder ausschalten',
 };

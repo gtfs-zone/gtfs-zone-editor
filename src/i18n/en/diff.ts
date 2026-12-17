@@ -27,5 +27,18 @@ export const diff = {
     'Shape {id} was removed. It is only in the reference feed.',
   'diff.mapRemoved.trips':
     'Trip {id} was removed. It is only in the reference feed.',
+  'diff.fieldChanged': 'Changed from the reference',
+  'diff.fieldFormatting': 'Formatting only: the value reads the same',
+  'diff.fieldColumnAdded': 'Column added: the reference has no values in it',
+  'diff.fieldAdded': 'Added',
+  'diff.fieldRemoved': 'Removed',
+  'diff.fieldOldValue': 'Reference value',
+  'diff.fieldWasEmpty': 'empty',
+  'diff.fieldRenamedFrom': 'renamed from',
+  'diff.badgeAdded': 'Added',
+  'diff.badgeChanged': 'Changed',
+  'diff.badgeFormatting': 'Formatting only',
+  'diff.badgeRenamed': 'Renamed from {id}',
+  'diff.badgeRemoved': 'Removed',
   'shortcut.diff': 'Turn diff mode on or off',
 } as const;
