@@ -106,6 +106,38 @@ export function onPageDiffChanged(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** The table's entries, listed once per clear; null when it has none. */
+function listed(table: string): Promise<Map<string, DiffEntry>> | null {
+  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
+    return null;
+  }
+  let list = entryLists.get(table);
+  if (!list) {
+    list = deps.feed
+      .diffList(table, 0, Number.MAX_SAFE_INTEGER)
+      .then((entries) => new Map(entries.map((e) => [e.key, e])));
+    entryLists.set(table, list);
+    // A failed list is dropped so the next load asks again.
+    const own = list;
+    own.catch(() => {
+      if (entryLists.get(table) === own) {
+        entryLists.delete(table);
+      }
+    });
+  }
+  return list;
+}
+
+/**
+ * Every entry of `table` by key, without their rows: enough for a list's
+ * dots and a title's badge. Empty while diff mode is off.
+ */
+export async function diffEntries(
+  table: string
+): Promise<ReadonlyMap<string, DiffEntry>> {
+  return (await listed(table)) ?? new Map();
+}
+
 /**
  * Fetch the diff of `keys` in `table` into the cache, so `entityDiff` and
  * `fieldDiff` can answer for them. Does nothing while diff mode is off. The
@@ -113,31 +145,19 @@ export function onPageDiffChanged(listener: () => void): () => void {
  * fetched, in one call.
  */
 export async function loadDiff(table: string, keys: string[]): Promise<void> {
-  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
+  const list = listed(table);
+  if (!deps || !list) {
     return;
   }
   const feed = deps.feed;
   const at = epoch;
-  let list = entryLists.get(table);
-  if (!list) {
-    list = feed
-      .diffList(table, 0, Number.MAX_SAFE_INTEGER)
-      .then((entries) => new Map(entries.map((e) => [e.key, e])));
-    entryLists.set(table, list);
-    // A failed list is dropped so the next load asks again.
-    list.catch(() => {
-      if (entryLists.get(table) === list) {
-        entryLists.delete(table);
-      }
-    });
-  }
-  const listed = await list;
+  const entries = await list;
   if (at !== epoch) {
     return;
   }
   const wanted = [
     ...new Set(
-      keys.filter((k) => listed.has(k) && !entities.has(entityId(table, k)))
+      keys.filter((k) => entries.has(k) && !entities.has(entityId(table, k)))
     ),
   ];
   if (wanted.length === 0) {
@@ -150,6 +170,21 @@ export async function loadDiff(table: string, keys: string[]): Promise<void> {
   for (const entity of found) {
     entities.set(entityId(table, entity.key), entity);
   }
+}
+
+/**
+ * The removed entities of `table`, with their reference rows, cached like
+ * `loadDiff`. Empty while diff mode is off.
+ */
+export async function removedEntities(table: string): Promise<DiffEntity[]> {
+  const keys = [...(await diffEntries(table))]
+    .filter(([, e]) => e.kind === 'removed')
+    .map(([key]) => key);
+  await loadDiff(table, keys);
+  return keys.flatMap((key) => {
+    const entity = entityDiff(table, key);
+    return entity && 'reference' in entity ? [entity] : [];
+  });
 }
 
 /** A loaded row's diff; null when it is unchanged or was not loaded. */

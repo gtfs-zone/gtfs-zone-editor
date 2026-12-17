@@ -57,6 +57,14 @@ const ENTITIES: Record<string, DiffEntity> = {
     reference: null,
     live: { stop_id: 'S3', stop_name: 'Three' },
   },
+  S4: {
+    key: 'S4',
+    kind: 'removed',
+    changed: [],
+    formatting: false,
+    reference: { stop_id: 'S4', stop_name: 'Four' },
+    live: null,
+  },
 };
 
 function fakes(on = true) {
@@ -201,6 +209,35 @@ describe('page diff cache', () => {
     release();
     await loading;
     expect(pd.entityDiff('stops', 'S1')).toBeNull();
+  });
+});
+
+describe('diffEntries and removedEntities', () => {
+  it('lists every entry by key without fetching rows', async () => {
+    const f = fakes();
+    pd.installPageDiff(f);
+    const entries = await pd.diffEntries('stops');
+    expect([...entries.keys()]).toEqual(['S1', 'X2', 'S3', 'S4']);
+    expect(entries.get('S4')?.kind).toBe('removed');
+    expect(f.feed.diffEntities).not.toHaveBeenCalled();
+  });
+
+  it('fetches only the removed entities, with their reference rows', async () => {
+    const f = fakes();
+    pd.installPageDiff(f);
+    const removed = await pd.removedEntities('stops');
+    expect(removed.map((e) => e.reference)).toEqual([
+      { stop_id: 'S4', stop_name: 'Four' },
+    ]);
+    expect(f.feed.diffEntities.mock.calls).toEqual([['stops', ['S4']]]);
+  });
+
+  it('gives nothing while diff mode is off', async () => {
+    const f = fakes(false);
+    pd.installPageDiff(f);
+    expect((await pd.diffEntries('stops')).size).toBe(0);
+    expect(await pd.removedEntities('stops')).toEqual([]);
+    expect(f.feed.diffList).not.toHaveBeenCalled();
   });
 });
 
