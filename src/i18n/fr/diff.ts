@@ -24,16 +24,23 @@ export const diff: Translation<typeof en> = {
   'diff.outOfMemory':
     "Le flux de référence ne tient pas dans la mémoire du navigateur. Fermez d'autres onglets et réessayez.",
   'diff.loadFailed': 'Impossible de charger le flux de référence : {message}',
-  'diff.mapRemoved.stops':
-    "L'arrêt {id} a été supprimé. Il n'existe que dans le flux de référence.",
-  'diff.mapRemoved.shapes':
-    "Le tracé {id} a été supprimé. Il n'existe que dans le flux de référence.",
-  'diff.mapRemoved.trips':
-    "Le voyage {id} a été supprimé. Il n'existe que dans le flux de référence.",
+  'diff.removedPage.note':
+    "Supprimé : cette ligne n'existe que dans le flux de référence. Ses valeurs de `{file}` sont affichées telles qu'elles étaient.",
+  'diff.removedPage.diffOff':
+    "Cette ligne a été supprimée de `{file}`. Activez le mode diff pour la voir telle qu'elle était dans le flux de référence.",
+  'diff.removedPage.turnOn': 'Activer le mode diff',
+  'diff.removedPage.backInLive':
+    "Cette ligne est de nouveau dans `{file}`, elle n'est donc plus supprimée.",
+  'diff.removedPage.openLive': 'Ouvrir sa page',
+  'diff.removedPage.rows_one': '{count} ligne',
+  'diff.removedPage.rows_other': '{count} lignes',
+  'diff.removedPage.moreRows': '{shown} lignes affichées sur {total}',
   'diff.fieldChanged': 'Modifié par rapport à la référence',
   'diff.fieldFormatting':
     'Mise en forme seulement : la valeur se lit de la même façon',
   'diff.fieldColumnAdded': "Colonne ajoutée : la référence n'y a aucune valeur",
+  'diff.fieldColumnRemoved':
+    'Colonne supprimée : seule la référence y a des valeurs',
   'diff.fieldAdded': 'Ajouté',
   'diff.fieldRemoved': 'Supprimé',
   'diff.fieldOldValue': 'Valeur de référence',

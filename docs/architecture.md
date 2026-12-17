@@ -177,6 +177,20 @@ has stop_times on the other side. With all this, the diff always equals a
 fresh full diff. `tests/feed-diff.test.ts`, `tests/diff-renames.test.ts`
 and `tests/feed-diff-incremental.test.ts` hold this.
 
+**Files.** Non-table archive entries are diffed in `src/feed/diff-files.ts`
+and sit in the summary and lists under their file name (`notes.md`,
+`locations.geojson`; table names never hold a `.`, `isDiffFile`). A
+passthrough file is one whole-file entry (key `WHOLE_FILE`, `''`) added,
+removed or changed by bytes. `locations.geojson` has one entry per feature
+id, its columns the differing members (`geometry`) and property names; its
+whole-file entry is added or removed with the file, changed when a member
+beside `features` differs, and formatting only when only the bytes differ
+(spacing, key or feature order). A `locations.geojson` without a unique,
+non-empty id on every feature compares by bytes. `diffFileEntity` gives
+both texts (none when either side is not UTF-8) or both features. A patch
+that writes a file (a file patch or a batch's `files`, `patchTargets`)
+re-diffs that file whole.
+
 **Geometry.** `diffGeometry` (`src/feed/diff-geometry.ts`) gives the map
 the differing stops, shapes and stop lists as GeoJSON, each feature with
 its table, key, state, side and formatting flag; unchanged elements are

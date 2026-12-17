@@ -4,7 +4,7 @@
  * the old, current and move layers, with a changed element's reference
  * geometry in the old one and a removed element's in the current one; a
  * click opens the live page of an added or changed stop, shape or trip from
- * any of its sides, and nothing for a removed one.
+ * any of its sides, and the read-only page of a removed one.
  * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
  */
 
@@ -136,7 +136,7 @@ describe('diff click targets', () => {
     });
   });
 
-  it('gives a removed element no page', () => {
+  it('opens a removed element on its read-only page', () => {
     expect(
       diffClickTarget(
         props({
@@ -146,7 +146,10 @@ describe('diff click targets', () => {
           side: 'reference',
         })
       )
-    ).toEqual({ kind: 'removed', table: 'shapes', key: 'SH9' });
+    ).toEqual({
+      kind: 'page',
+      state: { type: 'removed', table: 'shapes', key: 'SH9' },
+    });
   });
 });
 

@@ -12,7 +12,12 @@
 import { getNaturalKeyField } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import { sameValueFor } from '../feed/diff-cells';
 import type { EditorFeed } from '../feed/editor-feed';
-import type { DiffEntity, DiffEntry, DiffGroupEntity } from '../feed/feed-diff';
+import type {
+  DiffCounts,
+  DiffEntity,
+  DiffEntry,
+  DiffGroupEntity,
+} from '../feed/feed-diff';
 import type { DiffController } from './diff-controller';
 
 export interface PageDiffDeps {
@@ -106,10 +111,18 @@ export function onPageDiffChanged(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-function entryList(
-  feed: PageDiffDeps['feed'],
+/**
+ * The table's entries, listed once per clear. Null while diff mode is off,
+ * when the table does not differ, or when a clear overtook the listing.
+ */
+export async function diffEntries(
   table: string
-): Promise<Map<string, DiffEntry>> {
+): Promise<ReadonlyMap<string, DiffEntry> | null> {
+  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
+    return null;
+  }
+  const feed = deps.feed;
+  const at = epoch;
   let list = entryLists.get(table);
   if (!list) {
     list = feed
@@ -123,7 +136,13 @@ function entryList(
       }
     });
   }
-  return list;
+  const listed = await list;
+  return at === epoch ? listed : null;
+}
+
+/** The table's counts and one-sided columns while diff mode is on. */
+export function tableDiffCounts(table: string): DiffCounts | null {
+  return pageDiffOn() ? (deps?.diff.view.summary?.[table] ?? null) : null;
 }
 
 /**
@@ -133,13 +152,9 @@ function entryList(
  * fetched, in one call.
  */
 export async function loadDiff(table: string, keys: string[]): Promise<void> {
-  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
-    return;
-  }
-  const feed = deps.feed;
   const at = epoch;
-  const listed = await entryList(feed, table);
-  if (at !== epoch) {
+  const listed = await diffEntries(table);
+  if (!deps || !listed || at !== epoch) {
     return;
   }
   const wanted = [
@@ -150,7 +165,7 @@ export async function loadDiff(table: string, keys: string[]): Promise<void> {
   if (wanted.length === 0) {
     return;
   }
-  const found = await feed.diffEntities(table, wanted);
+  const found = await deps.feed.diffEntities(table, wanted);
   if (at !== epoch) {
     return;
   }
@@ -165,12 +180,9 @@ export async function loadDiff(table: string, keys: string[]): Promise<void> {
  * diff mode is off.
  */
 export async function loadRemovedDiff(table: string): Promise<DiffEntity[]> {
-  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]?.removed) {
-    return [];
-  }
   const at = epoch;
-  const listed = await entryList(deps.feed, table);
-  if (at !== epoch) {
+  const listed = await diffEntries(table);
+  if (!listed || at !== epoch) {
     return [];
   }
   const keys = [...listed]

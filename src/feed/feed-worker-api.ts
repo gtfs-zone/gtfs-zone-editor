@@ -16,8 +16,8 @@
  *
  * Diff mode: `openReference()` loads the reference file as a second,
  * read-only store and diffs it against the live one; `closeReference()`
- * drops both. `diffSummary`, `diffList`, `diffEntity`, `diffEntities` and
- * `diffGeometry` read the diff.
+ * drops both. `diffSummary`, `diffList`, `diffEntity`, `diffEntities`,
+ * `diffFileEntity` and `diffGeometry` read the diff.
  */
 
 import type {
@@ -49,6 +49,7 @@ import {
   type DiffGroupEntity,
 } from './feed-diff';
 import type { DiffGeometry } from './diff-geometry';
+import type { DiffFileEntity } from './diff-files';
 import { FeedReference, type ReferenceStore } from './feed-reference';
 import { MapTiles, type MapRoutesBuilt, type MapTileLayer } from './map-tiles';
 import {
@@ -714,7 +715,11 @@ export function feedWorkerApi(
     if (diff) {
       const touched: TouchedKeys = new Map();
       patches.forEach((p) => touchedKeys(p, touched));
-      diff.update(store, touched);
+      diff.update(
+        store,
+        touched,
+        new Set(patches.flatMap((p) => patchTargets(p).files))
+      );
     }
     const renames = patches
       .map((p) => renameOf(p, dir))
@@ -781,7 +786,7 @@ export function feedWorkerApi(
       applyPatch(store, patch, 'inverse');
       throw quotaAware(err);
     }
-    diff?.update(store, touchedKeys(patch));
+    diff?.update(store, touchedKeys(patch), patchTargets(patch).files);
     console.log(`[FeedWorker] recorded patch ${state.currentVersion}`);
     return versions();
   };
@@ -1077,6 +1082,14 @@ export function feedWorkerApi(
       key: string
     ): DiffEntity | DiffGroupEntity | null =>
       requireDiff().entity(ctx.store(), table, key),
+
+    /**
+     * One differing entry of non-table file `name` (a `diffSummary` name
+     * with an extension): both texts for the whole file, or both features of
+     * a `locations.geojson` feature id; null when unchanged.
+     */
+    diffFileEntity: (name: string, key: string): DiffFileEntity | null =>
+      requireDiff().fileEntity(ctx.store(), name, key),
 
     /** `diffEntity` for many keys in one call, leaving out unchanged ones. */
     diffEntities: (

@@ -1,7 +1,7 @@
 /**
  * The Changes list groups the diff by file and links each entry to the page
  * that edits it: store tables show as their file names, a file is listed only
- * when something in it differs, a removed entity has no live page, and a
+ * when something in it differs, a removed entity opens its read-only page, and a
  * trip-bound entry opens its trip's timetable.
  * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#diff-core
  * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
@@ -76,10 +76,25 @@ describe('diffEntryPage', () => {
     });
   });
 
-  it('leaves removed entities unlinked', () => {
-    expect(diffEntryPage('stops', { kind: 'removed', key: 'S1' }, null)).toBe(
-      null
-    );
+  it('opens removed entities on their read-only page', () => {
+    expect(
+      diffEntryPage('stops', { kind: 'removed', key: 'S1' }, null)
+    ).toEqual({ type: 'removed', table: 'stops', key: 'S1' });
+    // Not through the trip's timetable: the trip is gone from live.
+    expect(
+      diffEntryPage('stop_times', { kind: 'removed', key: 'T1' }, null)
+    ).toEqual({ type: 'removed', table: 'stop_times', key: 'T1' });
+    // Composite keys stay whole; the page reads them back from the diff.
+    expect(
+      diffEntryPage(
+        'calendar_dates',
+        { kind: 'removed', key: 'WK:20260101' },
+        null
+      )
+    ).toEqual({ type: 'removed', table: 'calendar_dates', key: 'WK:20260101' });
+    expect(
+      diffEntryPage('fare_rules', { kind: 'removed', key: 'route_id=R1' }, null)
+    ).toEqual({ type: 'removed', table: 'fare_rules', key: 'route_id=R1' });
     expect(diffEntryTripId('stop_times', { kind: 'removed', key: 'T1' })).toBe(
       null
     );
