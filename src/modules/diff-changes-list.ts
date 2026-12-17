@@ -424,7 +424,7 @@ function columnOnlyFiles(rows: DiffFileRow[]): string {
 function entryDetail(entry: ListedEntry): InstancePart[] {
   const parts: InstancePart[] = [
     entry.kind === 'removed'
-      ? t('diffChanges.removedNoPage')
+      ? t('diffChanges.removed')
       : t(entry.kind === 'added' ? 'diffChanges.added' : 'diffChanges.changed'),
   ];
   if (entry.renamedFrom !== undefined) {

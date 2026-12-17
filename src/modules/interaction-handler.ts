@@ -5,7 +5,6 @@ import {
   MapTouchEvent,
   Point,
   MapGeoJSONFeature,
-  type LngLat,
 } from 'maplibre-gl';
 import { MapMode } from './map-controller';
 import { STOPS_SOURCE_LAYER } from './map-tile-protocol';
@@ -45,7 +44,7 @@ export interface InteractionCallbacks {
   onStopCreated?: (stop_id: string) => void;
   onEmptyClick?: () => void;
   /** A diff mode feature; drawn above everything, so it wins every click. */
-  onDiffFeatureClick?: (props: DiffFeatureProps, at: LngLat) => void;
+  onDiffFeatureClick?: (props: DiffFeatureProps) => void;
 }
 
 export class InteractionHandler {
@@ -269,7 +268,7 @@ export class InteractionHandler {
       const hit = this.queryFeaturesOnLayers(e.point, [layer])[0];
       const props = readDiffProps(hit?.properties);
       if (props && this.callbacks.onDiffFeatureClick) {
-        this.callbacks.onDiffFeatureClick(props, e.lngLat);
+        this.callbacks.onDiffFeatureClick(props);
         return;
       }
     }
