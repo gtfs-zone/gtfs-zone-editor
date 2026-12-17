@@ -24,5 +24,11 @@ export const diff: Translation<typeof en> = {
   'diff.outOfMemory':
     "Le flux de référence ne tient pas dans la mémoire du navigateur. Fermez d'autres onglets et réessayez.",
   'diff.loadFailed': 'Impossible de charger le flux de référence : {message}',
+  'diff.mapRemoved.stops':
+    "L'arrêt {id} a été supprimé. Il n'existe que dans le flux de référence.",
+  'diff.mapRemoved.shapes':
+    "Le tracé {id} a été supprimé. Il n'existe que dans le flux de référence.",
+  'diff.mapRemoved.trips':
+    "Le voyage {id} a été supprimé. Il n'existe que dans le flux de référence.",
   'shortcut.diff': 'Activer ou désactiver le mode diff',
 };

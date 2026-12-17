@@ -21,5 +21,11 @@ export const diff = {
   'diff.outOfMemory':
     'The reference feed does not fit in the browser memory. Close other tabs and try again.',
   'diff.loadFailed': 'Could not load the reference feed: {message}',
+  'diff.mapRemoved.stops':
+    'Stop {id} was removed. It is only in the reference feed.',
+  'diff.mapRemoved.shapes':
+    'Shape {id} was removed. It is only in the reference feed.',
+  'diff.mapRemoved.trips':
+    'Trip {id} was removed. It is only in the reference feed.',
   'shortcut.diff': 'Turn diff mode on or off',
 } as const;
