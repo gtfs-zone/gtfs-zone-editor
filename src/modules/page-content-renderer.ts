@@ -118,6 +118,22 @@ import {
   VIEW_SERVICE_BTN,
 } from '../utils/entity-references';
 import { introHtml } from '../intro';
+import {
+  diffEntries,
+  entityDiff,
+  loadDiff,
+  removedEntities,
+} from './page-diff';
+import { pageStateHref } from './page-state-manager';
+import { diffEntryPage } from '../utils/diff-changes';
+import { diffBadge, diffDot, diffOldValueHtml } from '../utils/diff-field';
+import {
+  entryDot,
+  renderRemovedList,
+  routeServiceDiff,
+  withDiffDot,
+  type RouteTripDiff,
+} from '../utils/diff-lists';
 import { t, tHtml } from '../i18n/messages';
 
 /** The home panel's issues section; `data-pending` until validation lands. */
@@ -476,12 +492,23 @@ export class PageContentRenderer {
         name: getAgencyDisplay(agency).primary,
       }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    const agencyDiffs = await diffEntries('agency');
+    const removedAgencies = renderRemovedList(
+      (await removedEntities('agency')).map(({ key, reference }) => ({
+        label: renderCardLabel(getAgencyDisplay(reference ?? {})),
+        href: removedEntityHref('agency', key),
+      }))
+    );
     const agenciesBox = this.listBoxes.slot(
       'home-agencies',
       {
         name: 'home agencies',
         items: sortedAgencies,
-        row: ({ agency }) => `<li>${renderAgencyReference(agency)}</li>`,
+        row: ({ agency }) =>
+          `<li>${withDiffDot(
+            renderAgencyReference(agency),
+            entryDot(agencyDiffs.get(normalizeAgencyId(agency.agency_id)))
+          )}</li>`,
         searchText: ({ agency, name }) => `${name} ${agency.agency_id}`,
         empty: t('page.noAgencies'),
       },
@@ -557,11 +584,13 @@ export class PageContentRenderer {
                     <div class="text-center py-6 opacity-70">
                       ${t('page.noAgencies')}
                     </div>
+                    ${removedAgencies}
                   </div>
                 </div>`
               : `<div class="card bg-base-100 shadow-lg">
                   <div class="card-body p-4">
                     ${agenciesBox}
+                    ${removedAgencies}
                   </div>
                 </div>`
           }
@@ -766,11 +795,14 @@ export class PageContentRenderer {
       'feed_info'
     );
 
+    const diff = (await diffEntries('feed_info')).get('feed_info');
+
     return `
       <div class="space-y-4">
         <div class="flex items-center gap-1">
           <h2 class="text-lg font-semibold">${t('page.feedInfo')}</h2>
           ${rowTitleIssueMarker(GTFS_TABLES.FEED_INFO, 'feed_info').marker}
+          ${diff ? diffBadge(diff) : ''}
         </div>
         <div class="card bg-base-100 shadow-lg">
           <div class="card-body p-4">
@@ -820,7 +852,11 @@ export class PageContentRenderer {
       route_id,
       ['network_id']
     );
-    const networkFieldHtml = await this.renderRouteNetworkField(route_id);
+    const routeDiff = (await diffEntries('routes')).get(route_id);
+    const networkFieldHtml = await this.renderRouteNetworkField(
+      route_id,
+      routeDiff?.kind === 'added'
+    );
 
     // Get all available services from calendar, then merge in calendar_dates-only services
     const allServices: Record<string, unknown>[] = [...feed.table('calendar')];
@@ -845,7 +881,10 @@ export class PageContentRenderer {
     const routePropertiesHTML = `
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-2 min-w-0">
-          <h2 class="text-lg font-semibold truncate">${renderCardLabel(getRouteDisplay(routeData))}</h2>
+          <div class="flex items-center gap-1 min-w-0">
+            <h2 class="text-lg font-semibold truncate">${renderCardLabel(getRouteDisplay(routeData))}</h2>
+            ${routeDiff ? diffBadge(routeDiff) : ''}
+          </div>
           <div class="flex items-center gap-2 shrink-0">
             <button class="btn btn-sm btn-outline open-timetable-btn" data-route-id="${route_id}" data-service-id="${escapeHtml(timetableServiceId ?? '')}" title="${t('page.timetable')}"${timetableServiceId ? '' : ' disabled'}>${renderNavIcon('timetable', { sizeClass: 'h-4 w-4' })}</button>
             <button class="btn btn-sm btn-error btn-outline delete-route-btn" data-route-id="${route_id}" title="${t('common.delete')}">${renderTrashIcon()}</button>
@@ -901,6 +940,22 @@ export class PageContentRenderer {
       Object.entries(serviceGroups).map(([sid, group]) => [sid, group.length])
     );
 
+    const serviceDiff = await this.routeServiceDiff(route_id, trips);
+    const serviceMarks = new Map(
+      [...serviceDiff.marks].map(([sid, mark]) => [
+        sid,
+        diffDot(mark.kind, mark.formatting),
+      ])
+    );
+    const goneServices = renderRemovedList(
+      [...serviceDiff.gone].map(([sid, count]) => ({
+        label: `${escapeHtml(sid)} <span class="opacity-70">${t('count.trips', { count })}</span>`,
+        href: calendarServiceIds.has(sid)
+          ? pageStateHref({ type: 'service', service_id: sid })
+          : removedEntityHref('calendar', sid),
+      }))
+    );
+
     // Render timetables list
     const servicesListHTML = `
       <div class="space-y-4">
@@ -919,9 +974,10 @@ export class PageContentRenderer {
                     ${t('page.noTimetables')}
                   </div>`
                   : `<div class="mt-4">
-                    ${renderServiceTimeline(routeServiceData, { route_id, tripCounts: routeTripCounts })}
+                    ${renderServiceTimeline(routeServiceData, { route_id, tripCounts: routeTripCounts, labelMarks: serviceMarks })}
                   </div>`
             }
+            ${goneServices}
           </div>
         </div>
       </div>
@@ -1026,14 +1082,36 @@ export class PageContentRenderer {
    * the canonical tables, and a route may belong to at most one network, which
    * is why this is one value rather than a list.
    */
-  private async renderRouteNetworkField(route_id: string): Promise<string> {
+  private async renderRouteNetworkField(
+    route_id: string,
+    routeAdded: boolean
+  ): Promise<string> {
     const assignment = this.dependencies.feed.byKey('route_networks', route_id);
     const network_id = assignment?.network_id ?? '';
     const label = network_id === '' ? '' : this.networkLabel(network_id);
 
+    // An added route marks its title only, not each of its fields.
+    const diff = routeAdded
+      ? undefined
+      : (await diffEntries('route_networks')).get(route_id);
+    let dot = '';
+    let old = '';
+    if (diff) {
+      await loadDiff('route_networks', [route_id]);
+      const entity = entityDiff('route_networks', route_id);
+      const was =
+        entity && 'reference' in entity
+          ? (entity.reference?.network_id ?? '')
+          : '';
+      dot = diffDot(diff.kind, diff.formatting);
+      old = diffOldValueHtml(
+        was === '' ? t('page.notInNetwork') : this.networkLabel(was)
+      );
+    }
+
     return `
       <fieldset class="fieldset">
-        <legend class="fieldset-legend">${t('page.network')}</legend>
+        <legend class="fieldset-legend">${t('page.network')}${dot}</legend>
         ${renderPickerTrigger({
           content: label
             ? escapeHtml(label)
@@ -1044,8 +1122,52 @@ export class PageContentRenderer {
           className: `${ROUTE_NETWORK_FIELD} w-full cursor-pointer rounded-field border border-base-300 px-3 py-1.5 text-sm hover:bg-base-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary`,
           attrs: `tabindex="0" role="button" data-route-id="${escapeHtml(route_id)}" data-network-id="${escapeHtml(network_id)}"`,
         })}
+        ${old}
       </fieldset>
     `;
+  }
+
+  /**
+   * How the route's timetables differ per service: its trips' own entries
+   * and their stop_times, plus the reference rows of its trips that were
+   * removed or moved to another route or service.
+   */
+  private async routeServiceDiff(
+    route_id: string,
+    trips: FeedRow[]
+  ): Promise<ReturnType<typeof routeServiceDiff>> {
+    const [tripEntries, stopTimeEntries] = await Promise.all([
+      diffEntries('trips'),
+      diffEntries('stop_times'),
+    ]);
+    const diffs = new Map<string, RouteTripDiff>();
+    for (const { trip_id } of trips) {
+      const trip = tripEntries.get(trip_id);
+      const stopTimes = stopTimeEntries.get(trip_id);
+      if (trip || stopTimes) {
+        diffs.set(trip_id, {
+          ...(trip && { trip }),
+          ...(stopTimes && { stopTimes }),
+        });
+      }
+    }
+    const left = [...tripEntries]
+      .filter(
+        ([, e]) =>
+          e.kind === 'removed' ||
+          (e.kind === 'changed' &&
+            (e.changed.includes('route_id') ||
+              e.changed.includes('service_id')))
+      )
+      .map(([key]) => key);
+    await loadDiff('trips', left);
+    const referenceTrips = left.flatMap((key) => {
+      const entity = entityDiff('trips', key);
+      const reference =
+        entity && 'reference' in entity ? entity.reference : null;
+      return reference?.route_id === route_id ? [reference] : [];
+    });
+    return routeServiceDiff(trips, diffs, referenceTrips);
   }
 
   /** A network's display label, falling back to the raw id. */
@@ -2037,4 +2159,10 @@ export class PageContentRenderer {
     console.log(`[PageContentRenderer] Deleted pathway ${pathway_id}`);
     await navigateToHome();
   }
+}
+
+/** A removed entity's page as a link, or null while it has none. */
+function removedEntityHref(table: string, key: string): string | null {
+  const page = diffEntryPage(table, { kind: 'removed', key }, null);
+  return page ? pageStateHref(page) : null;
 }
