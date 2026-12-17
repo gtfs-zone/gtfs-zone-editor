@@ -608,7 +608,7 @@ const step: fc.Arbitrary<Step> = fc.oneof(
         name,
         text: pick(FILE_TEXTS[name], at),
         batched,
-      }))
+      })),
   }
 );
 
