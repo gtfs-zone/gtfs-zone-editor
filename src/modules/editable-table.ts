@@ -101,6 +101,12 @@ import {
   matchDiffKeys,
   removedDiffKeys,
 } from '../utils/diff-table';
+import {
+  absorbRemovedRows,
+  listMemberDiffs,
+  type MemberDiff,
+} from '../utils/diff-members';
+import type { DiffKind } from '../feed/feed-diff';
 
 export interface EditableTableDeps {
   feed: EditorFeed;
@@ -155,8 +161,14 @@ export interface EditableTableJoinColumn {
    * has to be looked up against the join table instead.
    */
   spec?: { tableName: string; field: string };
-  /** The row's current members, already labelled for display. */
-  values: (row: Record<string, unknown>) => { value: string; label: string }[];
+  /**
+   * The row's members, already labelled for display. In diff mode `diff`
+   * marks the ones added, and reference members gone from live come back
+   * marked removed: shown struck, never part of the picked set.
+   */
+  values: (
+    row: Record<string, unknown>
+  ) => { value: string; label: string; diff?: MemberDiff }[];
   options: () => Promise<OptionPickerItem[]>;
   /** Persist the new membership. The host writes and re-renders. */
   apply: (row: Record<string, unknown>, values: string[]) => Promise<void>;
@@ -535,16 +547,33 @@ const LIST_CELL_MAX = 8;
 
 /**
  * A list of values, one per line, capped so a long list cannot take the row
- * over. The full set is always in the picker the cell opens.
+ * over. The full set is always in the picker the cell opens. Members the diff
+ * marks are never capped away, so an added or removed one always shows.
  */
-function renderListValues(labels: string[]): string {
-  if (labels.length === 0) {
+function renderListValues(
+  members: { label: string; diff?: MemberDiff }[]
+): string {
+  if (members.length === 0) {
     return '-';
   }
-  const shown = labels.slice(0, LIST_CELL_MAX);
-  const hidden = labels.length - shown.length;
-  const text = hidden > 0 ? [...shown, `+${hidden} more`] : shown;
-  return escapeHtml(text.join('\n'));
+  let plain = 0;
+  const lines: string[] = [];
+  for (const { label, diff } of members) {
+    if (diff === 'added') {
+      lines.push(`${diffDot('added', false)} ${escapeHtml(label)}`);
+    } else if (diff === 'removed') {
+      lines.push(
+        `${diffDot('removed', false)} <span class="line-through opacity-60">${escapeHtml(label)}</span>`
+      );
+    } else if (plain++ < LIST_CELL_MAX) {
+      lines.push(escapeHtml(label));
+    }
+  }
+  const hidden = plain - LIST_CELL_MAX;
+  if (hidden > 0) {
+    lines.push(escapeHtml(`+${hidden} more`));
+  }
+  return lines.join('\n');
 }
 
 /** The distinct raw values of a list column across a group, in row order. */
@@ -556,6 +585,17 @@ function listValues(group: RowGroup, field: string): string[] {
     );
   }
   return [...seen];
+}
+
+/** What a group's list cells show in diff mode. */
+interface ListCellDiff {
+  /** The diff state of each of the group's rows; null when it is unchanged. */
+  kindOf: (row: Record<string, unknown>) => DiffKind | null;
+  /**
+   * Reference rows whose list values the cell compares against: removed rows
+   * the group took in, and the reference side of its changed rows.
+   */
+  references: Record<string, string>[];
 }
 
 /**
@@ -570,21 +610,35 @@ function renderListCell(
   field: string,
   spec: GTFSFieldSpec,
   group: RowGroup,
-  foreignLabels: Map<string, string> | undefined
+  foreignLabels: Map<string, string> | undefined,
+  diff: ListCellDiff | null
 ): string {
+  const raw = (row: Record<string, unknown>): string =>
+    row[field] === undefined || row[field] === null ? '' : String(row[field]);
+  const members = listMemberDiffs(
+    group.rows.map((row) => ({
+      value: raw(row),
+      kind: diff ? diff.kindOf(row) : null,
+    })),
+    diff ? diff.references.map(raw) : []
+  );
   const seen = new Set<string>();
-  const labels: string[] = [];
-  for (const row of group.rows) {
+  const labelled: { label: string; diff: MemberDiff }[] = [];
+  for (const member of members) {
+    const row = group.rows.find((r) => raw(r) === member.value) ?? {
+      ...group.rows[0],
+      [field]: member.value,
+    };
     const text = cellText(config, field, spec, row, foreignLabels);
     if (text === '' || seen.has(text)) {
       continue;
     }
     seen.add(text);
-    labels.push(text);
+    labelled.push({ label: text, diff: member.diff });
   }
   return `<td class="align-middle p-1">
     ${renderPickerTrigger({
-      content: `<span class="whitespace-pre-line">${renderListValues(labels)}</span>`,
+      content: `<span class="whitespace-pre-line">${renderListValues(labelled)}</span>`,
       className: 'editable-cell min-w-8 items-start',
       truncate: false,
       attrs: `
@@ -599,18 +653,25 @@ function renderListCell(
   </td>`;
 }
 
-/** A join column's cell: the row's members, picked from the join's options. */
+/**
+ * A join column's cell: the row's members, picked from the join's options.
+ * A row added since the reference marks none of its members added.
+ */
 function renderJoinCell(
   config: EditableTableConfig,
   column: EditableTableJoinColumn,
   index: number,
   row: Record<string, unknown>,
-  key: string
+  key: string,
+  rowAdded: boolean
 ): string {
-  const members = column.values(row);
+  const members = column
+    .values(row)
+    .map((m) => (rowAdded && m.diff === 'added' ? { ...m, diff: null } : m));
+  const picked = members.filter((m) => m.diff !== 'removed');
   return `<td class="align-middle p-1">
     ${renderPickerTrigger({
-      content: `<span class="whitespace-pre-line">${renderListValues(members.map((m) => m.label))}</span>`,
+      content: `<span class="whitespace-pre-line">${renderListValues(members)}</span>`,
       className: 'editable-cell min-w-8 items-start',
       truncate: false,
       attrs: `
@@ -618,7 +679,7 @@ function renderJoinCell(
       data-et="${escapeHtml(config.instanceId)}"
       data-key="${escapeHtml(key)}"
       data-join="${index}"
-      data-values="${escapeHtml(JSON.stringify(members.map((m) => m.value)))}"`,
+      data-values="${escapeHtml(JSON.stringify(picked.map((m) => m.value)))}"`,
     })}
   </td>`;
 }
@@ -921,15 +982,57 @@ export async function renderEditableTable(
     .join('');
 
   const groups = groupRows(config);
+  // A removed row whose group is still live shows as struck list members, not
+  // as a ghost row of its own.
+  const lists = listFields(config);
+  const { absorbed, ghosts } =
+    diff && lists.length > 0
+      ? absorbRemovedRows(
+          groups.map((g) => g.rows),
+          diff.ghosts,
+          columnFields(config).filter((f) => !lists.includes(f))
+        )
+      : { absorbed: [], ghosts: diff?.ghosts ?? [] };
+  const entityOf = (r: Record<string, unknown>) => {
+    const k = diff?.keys.get(r);
+    return diff && k ? entityDiff(diff.store, k) : null;
+  };
   const bodyHtml = groups
-    .map((group) => {
+    .map((group, groupIndex) => {
       const { key } = group;
       const row = group.rows[0];
       const diffKey = diff
         ? (group.rows.map((r) => diff.keys.get(r)).find((k) => k) ?? null)
         : null;
       const entity = diff && diffKey ? entityDiff(diff.store, diffKey) : null;
-      let rowDot = entity ? diffDot(entity.kind, entity.formatting) : '';
+      const groupEntities = group.rows.map(entityOf);
+      const listDiff: ListCellDiff | null = diff
+        ? {
+            kindOf: (r) => entityOf(r)?.kind ?? null,
+            references: [
+              ...(absorbed[groupIndex] ?? []),
+              ...groupEntities.flatMap((e) =>
+                e?.kind === 'changed' && 'reference' in e && e.reference
+                  ? [e.reference]
+                  : []
+              ),
+            ],
+          }
+        : null;
+      const groupAdded = groupEntities.every((e) => e?.kind === 'added');
+      let rowDot = '';
+      if (groupAdded) {
+        rowDot = diffDot('added', false);
+      } else if ((absorbed[groupIndex] ?? []).length > 0) {
+        rowDot = diffDot('changed', false);
+      } else if (entity) {
+        rowDot = diffDot(
+          groupEntities.some((e) => e?.kind === 'added')
+            ? 'changed'
+            : entity.kind,
+          groupEntities.every((e) => !e || e.formatting)
+        );
+      }
       const cells = fields
         .map((field) => {
           const spec = specFor(config.tableName, field);
@@ -939,7 +1042,8 @@ export async function renderEditableTable(
               field,
               spec,
               group,
-              labels.get(field)
+              labels.get(field),
+              listDiff
             );
           }
           const cell = cellDiff(
@@ -964,7 +1068,9 @@ export async function renderEditableTable(
         })
         .join('');
       const joinCells = joinColumns
-        .map((column, i) => renderJoinCell(config, column, i, row, key))
+        .map((column, i) =>
+          renderJoinCell(config, column, i, row, key, groupAdded)
+        )
         .join('');
       const deleteTitle =
         group.rows.length > 1
@@ -975,7 +1081,7 @@ export async function renderEditableTable(
       </td></tr>`;
     })
     .join('');
-  const ghostHtml = (diff?.ghosts ?? [])
+  const ghostHtml = ghosts
     .map((ref) => renderGhostRow(config, fields, ref, labels))
     .join('');
 

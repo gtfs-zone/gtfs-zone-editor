@@ -64,6 +64,9 @@ export interface ServiceTimelineOptions {
   keepOrder?: boolean;
   /** The table is the page's `.scroll-rows` region, with a pinned header. */
   scrollRows?: boolean;
+  /** service_id -> HTML shown after the service's name in place of its own
+   * diff dot, so a row never carries two. */
+  labelMarks?: ReadonlyMap<string, string>;
 }
 
 /** First and last day on a timeline's week axis, as epoch ms. */
@@ -899,7 +902,7 @@ export function renderServiceTimelineRows(
         <span class="inline-flex items-center gap-1 overflow-hidden max-w-full">
           <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color:${escapeHtml(sd.color)}"></span>
           <span class="truncate field-tooltip-trigger" tabindex="0" data-tooltip-content="${escapeHtml(sid)}">${escapeHtml(sid)}</span>
-          ${sd.diff ? diffDot(sd.diff.kind, sd.diff.formatting) : ''}
+          ${options.labelMarks?.get(sid) ?? (sd.diff ? diffDot(sd.diff.kind, sd.diff.formatting) : '')}
         </span>
       </td>`;
 
