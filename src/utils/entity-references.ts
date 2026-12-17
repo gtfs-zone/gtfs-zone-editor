@@ -208,6 +208,8 @@ export function renderShapeReference(
 
 export interface StopReferenceOpts {
   locationTypeLabel?: string;
+  /** HTML shown before the label, such as a diff dot. */
+  marker?: string;
 }
 
 export function renderStopReference(
@@ -220,6 +222,7 @@ export function renderStopReference(
     : '';
 
   return `<div class="flex items-center gap-3 p-3 rounded-lg hover:bg-base-200 cursor-pointer transition-colors ${STOP_REF_ROW}" data-stop-id="${escapeAttr(stop.stop_id)}">
+  ${opts.marker ?? ''}
   <div class="flex-1 min-w-0">
     ${label}
   </div>

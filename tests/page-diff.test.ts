@@ -5,7 +5,8 @@
  * feed swap empties it and tells listeners, and a load that spans a clear
  * leaves nothing behind. A field reads its old value, a new column without
  * one, formatting only and a rename of its id; an added entity marks no
- * field.
+ * field. A page's removed entities come with their reference rows from the
+ * same cache.
  * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#diff-core
  */
 
@@ -265,5 +266,70 @@ describe('fieldDiff', () => {
 
   it('marks no field of an added entity', () => {
     expect(pd.fieldDiff('stops', 'S3', 'stop_name')).toBeNull();
+  });
+});
+
+describe('removedEntities', () => {
+  const removed = (key: string): DiffEntity => ({
+    key,
+    kind: 'removed',
+    changed: [],
+    formatting: false,
+    reference: { stop_id: key },
+    live: null,
+  });
+  const all = [removed('R1'), ENTITIES.S1, removed('R2')];
+
+  function install(on: boolean) {
+    const f = fakes(on);
+    f.feed.diffList.mockImplementation(async () => all);
+    f.feed.diffEntities.mockImplementation(async (_t, keys) =>
+      all.filter((e) => keys.includes(e.key))
+    );
+    pd.installPageDiff(f);
+    return f;
+  }
+
+  it('gives each removed entity with its reference row, fetched once', async () => {
+    const f = install(true);
+    const expected = [
+      { key: 'R1', row: { stop_id: 'R1' } },
+      { key: 'R2', row: { stop_id: 'R2' } },
+    ];
+    expect(await pd.removedEntities('stops')).toEqual(expected);
+    expect(await pd.removedEntities('stops')).toEqual(expected);
+    expect(f.feed.diffList).toHaveBeenCalledTimes(1);
+    expect(f.feed.diffEntities.mock.calls).toEqual([['stops', ['R1', 'R2']]]);
+  });
+
+  it('lists and fetches again after a clear', async () => {
+    const f = install(true);
+    await pd.removedEntities('stops');
+    f.edit();
+    await pd.removedEntities('stops');
+    expect(f.feed.diffList).toHaveBeenCalledTimes(2);
+    expect(f.feed.diffEntities).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives nothing when a clear overtook the fetch', async () => {
+    const f = install(true);
+    const release = f.hold();
+    const loading = pd.removedEntities('stops');
+    f.edit();
+    release();
+    expect(await loading).toEqual([]);
+  });
+
+  it('gives nothing while diff mode is off or the table does not differ', async () => {
+    const f = install(false);
+    expect(await pd.removedEntities('stops')).toEqual([]);
+    expect(await pd.removedEntities('routes')).toEqual([]);
+    expect(f.feed.diffList).not.toHaveBeenCalled();
+  });
+
+  it('refuses the tables whose entities are not rows', async () => {
+    install(true);
+    await expect(pd.removedEntities('stop_times')).rejects.toThrow();
+    await expect(pd.removedEntities('shapes')).rejects.toThrow();
   });
 });
