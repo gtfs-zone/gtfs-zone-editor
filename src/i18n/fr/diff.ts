@@ -46,6 +46,13 @@ export const diff: Translation<typeof en> = {
   'diff.removedPage.rows_one': '{count} ligne',
   'diff.removedPage.rows_other': '{count} lignes',
   'diff.removedPage.moreRows': '{shown} lignes affichées sur {total}',
+  'diff.removedPage.featureNote':
+    "Supprimée : cette zone n'existe que dans le flux de référence. Son entité de `{file}` est affichée telle qu'elle était.",
+  'diff.zone.geometryChanged': 'La géométrie diffère de la référence',
+  'diff.zone.geometryPoints_one': '{type}, {count} point',
+  'diff.zone.geometryPoints_other': '{type}, {count} points',
+  'diff.zone.noGeometry': 'aucune géométrie',
+  'diff.zone.otherChanges': 'Autres différences',
   'diff.serviceDates.title': 'Jours de circulation, comparés à la référence',
   'diff.serviceDates.runs_one': '{count} jour circule désormais',
   'diff.serviceDates.runs_other': '{count} jours circulent désormais',

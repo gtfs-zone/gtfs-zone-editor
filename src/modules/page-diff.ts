@@ -13,6 +13,7 @@ import { getNaturalKeyField } from 'gtfs-zone-web-common/gtfs/spec/primary-keys'
 import type { Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import { sameValueFor } from '../feed/diff-cells';
 import { removedDiffKeys } from '../utils/diff-table';
+import { WHOLE_FILE, type DiffFileFeature } from '../feed/diff-files';
 import type { EditorFeed } from '../feed/editor-feed';
 import type {
   DiffCounts,
@@ -25,7 +26,7 @@ import type { DiffController } from './diff-controller';
 export interface PageDiffDeps {
   feed: Pick<
     EditorFeed,
-    'diffList' | 'diffEntities' | 'onEdit' | 'onFeedReplaced'
+    'diffList' | 'diffEntities' | 'diffFileEntity' | 'onEdit' | 'onFeedReplaced'
   >;
   diff: Pick<DiffController, 'onChange' | 'view'>;
 }
@@ -52,6 +53,7 @@ let epoch = 0;
 let wasOn = false;
 const entryLists = new Map<string, Promise<Map<string, DiffEntry>>>();
 const entities = new Map<string, DiffEntity | DiffGroupEntity>();
+const features = new Map<string, Promise<DiffFileFeature | null>>();
 const listeners = new Set<() => void>();
 
 function entityId(table: string, key: string): string {
@@ -89,6 +91,7 @@ function clear(reason: string | null): void {
   epoch++;
   entryLists.clear();
   entities.clear();
+  features.clear();
   if (reason) {
     console.log(`[PageDiff] cleared: ${reason}`);
   }
@@ -208,6 +211,57 @@ export async function removedEntities(
       ? [{ key, row: entity.reference }]
       : [];
   });
+}
+
+/**
+ * One feature of non-table file `name` (`locations.geojson`) on both sides,
+ * fetched once per clear; null while diff mode is off, when the feature does
+ * not differ, or when a clear overtook the fetch.
+ */
+export async function loadFeatureDiff(
+  name: string,
+  key: string
+): Promise<DiffFileFeature | null> {
+  const at = epoch;
+  const listed = await diffEntries(name);
+  if (!deps || !listed?.has(key) || key === WHOLE_FILE || at !== epoch) {
+    return null;
+  }
+  const id = entityId(name, key);
+  let found = features.get(id);
+  if (!found) {
+    const fetched = deps.feed
+      .diffFileEntity(name, key)
+      .then((e) => (e?.part === 'feature' ? e : null));
+    found = fetched;
+    features.set(id, fetched);
+    // A failed fetch is dropped so the next load asks again.
+    fetched.catch(() => {
+      if (features.get(id) === fetched) {
+        features.delete(id);
+      }
+    });
+  }
+  const feature = await found;
+  return at === epoch ? feature : null;
+}
+
+/** Every removed feature of non-table file `name`, with its reference side. */
+export async function removedFeatures(
+  name: string
+): Promise<DiffFileFeature[]> {
+  const at = epoch;
+  const listed = await diffEntries(name);
+  if (!listed || at !== epoch) {
+    return [];
+  }
+  const keys = removedDiffKeys(listed).filter((k) => k !== WHOLE_FILE);
+  const found = await Promise.all(keys.map((k) => loadFeatureDiff(name, k)));
+  return at === epoch
+    ? found.filter(
+        (f): f is DiffFileFeature => f !== null && f.reference !== null
+      )
+    : [];
 }
 
 /** A loaded row's diff; null when it is unchanged or was not loaded. */

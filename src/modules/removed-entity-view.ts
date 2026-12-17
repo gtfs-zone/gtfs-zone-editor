@@ -15,6 +15,8 @@ import { firstValue } from '../feed/patch-apply';
 import { t, tHtml } from '../i18n/messages';
 import { diffEntryPage, diffFileName } from '../utils/diff-changes';
 import { diffBadge, diffOldValueHtml } from '../utils/diff-field';
+import { isDiffFile, type DiffFileFeature } from '../feed/diff-files';
+import { removedFeatureFields } from '../utils/zone-diff';
 import type { DiffController } from './diff-controller';
 import { openModal } from './navigation-actions';
 import { getPageStateManager, pageStateHref } from './page-state-manager';
@@ -23,7 +25,10 @@ import { pageDiffOn } from './page-diff';
 type Row = Readonly<Record<string, string>>;
 
 interface RemovedEntityDeps {
-  feed: Pick<EditorFeed, 'diffEntity' | 'diffList' | 'diffEntities' | 'byKeys'>;
+  feed: Pick<
+    EditorFeed,
+    'diffEntity' | 'diffList' | 'diffEntities' | 'diffFileEntity' | 'byKeys'
+  >;
   diff: Pick<DiffController, 'setEnabled'>;
 }
 
@@ -100,6 +105,16 @@ export async function renderRemovedEntity(
         <span>${tHtml('diff.removedPage.diffOff', { file })}</span>
         <button type="button" class="btn btn-sm" data-removed-diff-on>${escapeHtml(t('diff.removedPage.turnOn'))}</button>
       </div>`);
+  }
+
+  if (isDiffFile(table)) {
+    const fileEntity = await feed.diffFileEntity(table, key);
+    // A whole file opens in Files, which shows the reference.
+    if (fileEntity?.kind !== 'removed' || fileEntity.part !== 'feature') {
+      console.log(`[RemovedEntityView] ${table} ${key} is in the live feed`);
+      return open(await backInLive(table, key, file));
+    }
+    return open(removedFeatureBody(fileEntity, file));
   }
 
   const entity = await feed.diffEntity(table, key);
@@ -188,6 +203,23 @@ function card(title: string, body: string): string {
         ${body}
       </div>
     </div>`;
+}
+
+/** A removed `locations.geojson` feature, every value struck. */
+function removedFeatureBody(entity: DiffFileFeature, file: string): string {
+  const items = entity.reference
+    ? removedFeatureFields(entity.reference)
+        .map(
+          ({ column, text }) =>
+            `<div><div class="text-xs opacity-70">${escapeHtml(column)}</div>${diffOldValueHtml(text)}</div>`
+        )
+        .join('')
+    : '';
+  return `
+    <div class="alert alert-error alert-soft text-sm">
+      <span>${tHtml('diff.removedPage.featureNote', { file })}</span>
+    </div>
+    ${card(gtfsName(file), `<div class="grid grid-cols-1 gap-2 sm:grid-cols-2" data-removed-fields="${escapeHtml(file)}">${items}</div>`)}`;
 }
 
 /** Every field the reference row gives a value, read-only and struck. */

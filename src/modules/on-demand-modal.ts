@@ -48,6 +48,15 @@ import { getZoneFeatures } from './zone-store';
 import { GTFS_TABLES } from '../types/gtfs';
 import { firstFreeId } from '../utils/inline-entity-creator';
 import { t, tHtml } from '../i18n/messages';
+import { diffDot } from '../utils/diff-field';
+import { renderRemovedLinkRow } from '../utils/zone-diff';
+import {
+  diffEntries,
+  onPageDiffChanged,
+  pageDiffOn,
+  removedFeatures,
+} from './page-diff';
+import { getPageStateManager } from './page-state-manager';
 
 export interface OnDemandModalDeps extends EditableTableDeps {
   /** Opens a zone's browse page. The modal closes first. */
@@ -143,8 +152,25 @@ async function groupStopOptions(
  */
 async function renderZonesPane(deps: OnDemandModalDeps): Promise<string> {
   const features = getZoneFeatures(deps.feed);
+  const [diff, removed] = pageDiffOn()
+    ? await Promise.all([
+        diffEntries(ZONES_ENTRY_ID),
+        removedFeatures(ZONES_ENTRY_ID),
+      ])
+    : [null, []];
+  // A removed zone has no live feature, so it is listed under the table.
+  const removedHtml =
+    removed.length > 0
+      ? `<div class="mt-2 space-y-1 text-sm" data-diff-removed-zones>${removed
+          .map((r) => {
+            const name = String(r.reference?.properties?.stop_name ?? '');
+            const label = `<span class="font-mono text-xs">${escapeHtml(r.key)}</span>${name ? ` ${escapeHtml(name)}` : ''}`;
+            return renderRemovedLinkRow(ZONES_ENTRY_ID, r.key, label);
+          })
+          .join('')}</div>`
+      : '';
   if (features.length === 0) {
-    return emptyState(ZONES_ENTRY_ID, tHtml('flex.zonesHint'));
+    return emptyState(ZONES_ENTRY_ID, tHtml('flex.zonesHint')) + removedHtml;
   }
 
   const rows = features
@@ -153,9 +179,11 @@ async function renderZonesPane(deps: OnDemandModalDeps): Promise<string> {
       const properties = (feature.properties ?? {}) as Record<string, unknown>;
       const name = String(properties.stop_name ?? '');
       const geometry = String(feature.geometry?.type ?? 'none');
+      const entry = diff?.get(id);
+      const dot = entry ? diffDot(entry.kind, entry.formatting) : '';
       return `<tr>
         <td class="font-mono text-xs">
-          <button type="button" class="link link-primary" data-zone-id="${escapeHtml(id)}">${escapeHtml(id)}</button>
+          <span class="flex items-center gap-1">${dot}<button type="button" class="link link-primary" data-zone-id="${escapeHtml(id)}">${escapeHtml(id)}</button></span>
         </td>
         <td>${escapeHtml(name)}</td>
         <td class="text-xs text-base-content/70">${escapeHtml(geometry)}</td>
@@ -166,7 +194,7 @@ async function renderZonesPane(deps: OnDemandModalDeps): Promise<string> {
   return `<table class="table table-sm">
     <thead><tr><th>location_id</th><th>${t('flex.name')}</th><th>${t('flex.geometry')}</th></tr></thead>
     <tbody>${rows}</tbody>
-  </table>`;
+  </table>${removedHtml}`;
 }
 
 /**
@@ -361,7 +389,17 @@ export async function showOnDemandModal(
     onDelete: () => void refreshRef.refresh(),
   };
 
+  // Editable-table panes redraw themselves on a diff change; the Zones pane
+  // is drawn here, so it is redrawn from here.
+  let zonesShown = false;
+  const offDiff = onPageDiffChanged(() => {
+    if (zonesShown) {
+      void refreshRef.refresh();
+    }
+  });
+
   const renderPane = async (entry: OnDemandEntry): Promise<string> => {
+    zonesShown = entry.table === ZONES_ENTRY_ID;
     if (entry.render) {
       return entry.render(deps);
     }
@@ -427,6 +465,23 @@ export async function showOnDemandModal(
       })),
       onPaneRendered: (paneEl, close) => {
         paneEl.addEventListener('click', (e) => {
+          const removedLink = (e.target as Element).closest<HTMLAnchorElement>(
+            'a[data-diff-removed]'
+          );
+          if (removedLink) {
+            // Following the bare href would drop the feed params, `diff=1` with them.
+            e.preventDefault();
+            const manager = getPageStateManager();
+            const state = manager.urlToPageState(
+              removedLink.getAttribute('href')!.replace(/^#/, '')
+            );
+            console.log(
+              `[OnDemand] opening removed zone ${removedLink.dataset.diffRemoved}`
+            );
+            close();
+            void manager.navigateTo(state);
+            return;
+          }
           const btn = (e.target as HTMLElement).closest<HTMLButtonElement>(
             '[data-zone-id]'
           );
@@ -456,6 +511,7 @@ export async function showOnDemandModal(
     });
   } finally {
     tabs.dispose();
+    offDiff();
   }
 
   uninstallEditableTableHandlers(INSTANCE_ID);

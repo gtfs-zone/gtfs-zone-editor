@@ -43,6 +43,13 @@ export const diff = {
   'diff.removedPage.rows_one': '{count} row',
   'diff.removedPage.rows_other': '{count} rows',
   'diff.removedPage.moreRows': 'Showing {shown} of {total} rows',
+  'diff.removedPage.featureNote':
+    'Removed: this zone is in the reference feed only. Its `{file}` feature is shown as it was.',
+  'diff.zone.geometryChanged': 'The geometry differs from the reference',
+  'diff.zone.geometryPoints_one': '{type}, {count} point',
+  'diff.zone.geometryPoints_other': '{type}, {count} points',
+  'diff.zone.noGeometry': 'no geometry',
+  'diff.zone.otherChanges': 'Other differences',
   'diff.serviceDates.title': 'Days it runs, against the reference',
   'diff.serviceDates.runs_one': '{count} day now runs',
   'diff.serviceDates.runs_other': '{count} days now run',

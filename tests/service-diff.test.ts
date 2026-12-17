@@ -116,6 +116,7 @@ function install(tl: Timeline, pd: typeof import('../src/modules/page-diff')) {
       diffEntities: vi.fn(async (table: string, keys: string[]) =>
         keys.flatMap((k) => ENTITIES[table]?.[k] ?? [])
       ),
+      diffFileEntity: vi.fn(async () => null),
       onEdit: () => () => {},
       onFeedReplaced: () => {},
     },

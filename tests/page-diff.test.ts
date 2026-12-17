@@ -6,7 +6,7 @@
  * leaves nothing behind. A field reads its old value, a new column without
  * one, formatting only and a rename of its id; an added entity marks no
  * field. A page's removed entities come with their reference rows from the
- * same cache.
+ * same cache, and so do a `locations.geojson` feature's two sides.
  * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#diff-core
  */
 
@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FeedEditEvent } from '../src/feed/editor-feed';
 import type { DiffCounts, DiffEntity } from '../src/feed/feed-diff';
 import type { DiffView } from '../src/modules/diff-controller';
+import type { DiffFileEntity } from '../src/feed/diff-files';
 
 type PageDiff = typeof import('../src/modules/page-diff');
 
@@ -88,6 +89,10 @@ function fakes(on = true) {
       await gate;
       return keys.flatMap((k) => ENTITIES[k] ?? []);
     }),
+    diffFileEntity: vi.fn(
+      async (_name: string, _key: string): Promise<DiffFileEntity | null> =>
+        null
+    ),
     onEdit: (l: (e: FeedEditEvent) => void) => {
       editListeners.push(l);
       return () => {};
@@ -331,5 +336,79 @@ describe('removedEntities', () => {
     install(true);
     await expect(pd.removedEntities('stop_times')).rejects.toThrow();
     await expect(pd.removedEntities('shapes')).rejects.toThrow();
+  });
+});
+
+describe('feature diffs', () => {
+  const feature = (id: string, name: string): GeoJSON.Feature => ({
+    type: 'Feature',
+    id,
+    properties: { stop_name: name },
+    geometry: { type: 'Point', coordinates: [0, 0] },
+  });
+  const entries = [
+    { key: '', kind: 'changed' as const, changed: [], formatting: false },
+    {
+      key: 'Z1',
+      kind: 'changed' as const,
+      changed: ['stop_name'],
+      formatting: false,
+    },
+    { key: 'Z2', kind: 'removed' as const, changed: [], formatting: false },
+  ];
+  const sides: Record<string, DiffFileEntity> = {
+    Z1: {
+      ...entries[1],
+      part: 'feature',
+      reference: feature('Z1', 'Old'),
+      live: feature('Z1', 'New'),
+    },
+    Z2: {
+      ...entries[2],
+      part: 'feature',
+      reference: feature('Z2', 'Gone'),
+      live: null,
+    },
+  };
+
+  function install() {
+    const f = fakes();
+    f.setView({
+      ...f.diff.view,
+      summary: { 'locations.geojson': COUNTS },
+    });
+    f.feed.diffList.mockImplementation(async () => entries);
+    f.feed.diffFileEntity.mockImplementation(
+      async (_name, key) => sides[key] ?? null
+    );
+    pd.installPageDiff(f);
+    return f;
+  }
+
+  it('fetches a differing feature once, and nothing for others', async () => {
+    const f = install();
+    expect(
+      (await pd.loadFeatureDiff('locations.geojson', 'Z1'))?.reference
+    ).toEqual(feature('Z1', 'Old'));
+    await pd.loadFeatureDiff('locations.geojson', 'Z1');
+    expect(await pd.loadFeatureDiff('locations.geojson', 'Z9')).toBeNull();
+    expect(await pd.loadFeatureDiff('locations.geojson', '')).toBeNull();
+    expect(f.feed.diffFileEntity.mock.calls).toEqual([
+      ['locations.geojson', 'Z1'],
+    ]);
+  });
+
+  it('gives the removed features with their reference side', async () => {
+    install();
+    const removed = await pd.removedFeatures('locations.geojson');
+    expect(removed.map((r) => r.reference)).toEqual([feature('Z2', 'Gone')]);
+  });
+
+  it('fetches again after a clear', async () => {
+    const f = install();
+    await pd.loadFeatureDiff('locations.geojson', 'Z1');
+    f.edit();
+    await pd.loadFeatureDiff('locations.geojson', 'Z1');
+    expect(f.feed.diffFileEntity).toHaveBeenCalledTimes(2);
   });
 });
