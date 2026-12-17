@@ -43,7 +43,8 @@ import { openModal } from './navigation-actions';
 import { specStoreName } from '../utils/spec-field-edit';
 import { validateTransferRow } from '../utils/fares-rules';
 import { t } from '../i18n/messages';
-import { entityDiff, loadDiff, loadRemovedDiff, pageDiffOn } from './page-diff';
+import { entityDiff, loadDiff, pageDiffOn, removedEntities } from './page-diff';
+import { getPageStateManager } from './page-state-manager';
 import { diffBadge, diffDot } from '../utils/diff-field';
 import {
   removedChildStops,
@@ -140,7 +141,7 @@ export class StopViewController {
           : Promise.resolve({ out: [] as Pathways[], in: [] as Pathways[] }),
         // Only stations and platforms list children.
         isStation || locationType === 0
-          ? loadRemovedDiff('stops')
+          ? removedEntities('stops')
           : Promise.resolve([]),
       ]);
       const removedChildren = removedChildStops(removedStops, stop_id);
@@ -449,6 +450,9 @@ export class StopViewController {
       validateRow: validateTransferRow,
       // Hovering a row lights the stop at the other end and its edge, the same
       // read as hovering a stop in the timetable's stop column.
+      diffRemovedFilter: (r) =>
+        (r.from_stop_id === stop_id || r.to_stop_id === stop_id) &&
+        !LINKED_TRIP_TYPES.has(Number(r.transfer_type ?? 0) || 0),
       onRowHover: (row) => {
         if (!row) {
           this.dependencies.onStopHover?.(null);
@@ -802,6 +806,23 @@ export class StopViewController {
               onClosed: () => this.dependencies.onTransfersChanged?.(),
             }
           );
+          return;
+        }
+
+        const removedLink = (e.target as Element).closest<HTMLAnchorElement>(
+          'a[data-diff-removed]'
+        );
+        if (removedLink) {
+          // Following the bare href would drop the feed params, `diff=1` with them.
+          e.preventDefault();
+          const manager = getPageStateManager();
+          const state = manager.urlToPageState(
+            removedLink.getAttribute('href')!.replace(/^#/, '')
+          );
+          console.log(
+            `[StopViewController] opening removed stop ${removedLink.dataset.diffRemoved}`
+          );
+          await manager.navigateTo(state);
           return;
         }
 

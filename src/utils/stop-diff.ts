@@ -4,7 +4,6 @@
  */
 
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
-import type { DiffEntity } from '../feed/feed-diff';
 import { pageStateHref } from '../modules/page-state-manager';
 import { diffEntryPage } from './diff-changes';
 import { diffDot } from './diff-field';
@@ -17,26 +16,23 @@ export interface RemovedStop {
 
 /** Removed stops whose reference row had `parentId` as `parent_station`. */
 export function removedChildStops(
-  removed: readonly DiffEntity[],
+  removed: ReadonlyArray<{
+    key: string;
+    row: Readonly<Record<string, unknown>>;
+  }>,
   parentId: string
 ): RemovedStop[] {
-  return removed.flatMap((entity) =>
-    entity.kind === 'removed' &&
-    entity.reference &&
-    String(entity.reference.parent_station ?? '') === parentId
-      ? [
-          {
-            key: entity.key,
-            reference: entity.reference as Record<string, string>,
-          },
-        ]
+  return removed.flatMap(({ key, row }) =>
+    String(row.parent_station ?? '') === parentId
+      ? [{ key, reference: row as Record<string, string> }]
       : []
   );
 }
 
 /**
- * A removed stop, struck, linking to its read-only page when it has one. It
- * is not a stop reference row, so a click never opens a live stop.
+ * A removed stop, struck, linking to its read-only page. It is not a stop
+ * reference row, so a click never opens a live stop; the page's click
+ * handler follows the link through the page state, keeping `diff=1`.
  */
 export function renderRemovedStopRow(stop: RemovedStop): string {
   const page = diffEntryPage('stops', { kind: 'removed', key: stop.key }, null);

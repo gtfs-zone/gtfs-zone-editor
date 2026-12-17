@@ -10,7 +10,9 @@
  */
 
 import { getNaturalKeyField } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
+import type { Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import { sameValueFor } from '../feed/diff-cells';
+import { removedDiffKeys } from '../utils/diff-table';
 import type { EditorFeed } from '../feed/editor-feed';
 import type {
   DiffCounts,
@@ -175,28 +177,32 @@ export async function loadDiff(table: string, keys: string[]): Promise<void> {
 }
 
 /**
- * Every removed entity of `table`, with its reference row, for a page that
- * lists what is gone from it (a station's removed platforms). Empty while
- * diff mode is off.
+ * Every removed entity of `table` with its reference row, from one fetch per
+ * clear; empty while diff mode is off. Not for stop_times or shapes, whose
+ * entities are whole trips and shapes rather than rows.
  */
-export async function loadRemovedDiff(table: string): Promise<DiffEntity[]> {
+export async function removedEntities(
+  table: string
+): Promise<Array<{ key: string; row: Row }>> {
+  if (table === 'stop_times' || table === 'shapes') {
+    throw new Error(`[PageDiff] removedEntities does not take ${table}`);
+  }
   const at = epoch;
   const listed = await diffEntries(table);
   if (!listed || at !== epoch) {
     return [];
   }
-  const keys = [...listed]
-    .filter(([, entry]) => entry.kind === 'removed')
-    .map(([key]) => key);
+  const keys = removedDiffKeys(listed);
   await loadDiff(table, keys);
   if (at !== epoch) {
     return [];
   }
-  return keys
-    .map((key) => entityDiff(table, key))
-    .filter(
-      (entity): entity is DiffEntity => entity !== null && 'reference' in entity
-    );
+  return keys.flatMap((key) => {
+    const entity = entityDiff(table, key);
+    return entity && 'reference' in entity && entity.reference
+      ? [{ key, row: entity.reference }]
+      : [];
+  });
 }
 
 /** A loaded row's diff; null when it is unchanged or was not loaded. */
