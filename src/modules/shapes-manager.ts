@@ -834,6 +834,7 @@ export async function deleteShape(
             { id }
           )
     }</p>`,
+    enterAction: 0,
     escapeAction: 1,
     actions: [
       {
@@ -1208,6 +1209,7 @@ export class ShapesManager {
         editUrl,
         title: t('shapes.geometry'),
         saveLabel: t('shapes.saveGeometry'),
+        modalPrimary: true,
       }),
       escapeAction: 0,
       actions: [{ label: t('common.close'), onClick: () => {} }],

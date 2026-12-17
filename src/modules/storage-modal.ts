@@ -427,6 +427,7 @@ async function deleteFeeds(feeds: FeedState[]): Promise<boolean> {
         },
       },
     ],
+    enterAction: 1,
     escapeAction: 0,
     boxClassName: 'max-w-md',
   });

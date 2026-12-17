@@ -557,6 +557,10 @@ export function openInlineMenu(
       e.preventDefault();
       e.stopPropagation();
       close();
+    } else if (e.key === 'Enter') {
+      // The menu has no keyboard selection, so Enter picks nothing; it must
+      // not reach the modal behind, whose Enter would close it.
+      e.preventDefault();
     }
   };
   const pick = (newValue: string): void => {

@@ -1799,6 +1799,7 @@ async function deleteRow(button: HTMLElement): Promise<void> {
   await showModal({
     title: t('table.confirmTitle'),
     body: `<p>${question} ${t('table.undoHint')}</p>`,
+    enterAction: 0,
     actions: [
       {
         label: t('common.delete'),

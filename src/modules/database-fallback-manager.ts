@@ -256,7 +256,13 @@ export class DatabaseFallbackManager {
       },
     });
 
-    void showModal({ title: t('db.errorTitle'), body, actions });
+    void showModal({
+      title: t('db.errorTitle'),
+      body,
+      actions,
+      // Without an export the only action clears the database.
+      enterAction: exportFn ? 0 : null,
+    });
   }
 
   /**
@@ -309,6 +315,8 @@ export class DatabaseFallbackManager {
       title: t('db.formatTitle'),
       body: `<p>${body}</p>`,
       actions,
+      // With no build to link to, the only action is the delete.
+      enterAction: actions.length > 1 ? 0 : null,
     });
   }
 
@@ -318,6 +326,7 @@ export class DatabaseFallbackManager {
     await showModal({
       title: t('db.recoveryPartialTitle'),
       body: `<p>${note}</p>`,
+      enterAction: 1,
       escapeAction: 1,
       actions: [
         {
