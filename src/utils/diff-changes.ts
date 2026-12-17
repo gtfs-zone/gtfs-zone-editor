@@ -6,8 +6,9 @@
 import type { DiffCounts, DiffEntry } from '../feed/feed-diff';
 import { firstValue } from '../feed/patch-apply';
 import { timetableModalState, type PageState } from '../types/page-state';
-import { isDiffFile } from '../feed/diff-files';
+import { isDiffFile, WHOLE_FILE } from '../feed/diff-files';
 import { FARES_TABLES } from './fares-tables';
+import { GTFS_TABLES } from '../types/gtfs';
 
 /** A store table's file name: `stops` is `stops.txt`. */
 export function diffFileName(table: string): string {
@@ -92,7 +93,8 @@ const MODAL_TABLES: Record<string, 'transfers' | 'translations' | 'levels'> = {
  * Where an entry's link goes, or null when it has none. A removed entity
  * opens its read-only page, built from the reference. A trip-bound entry (trips, a trip's stop_times,
  * frequencies) opens its trip's timetable from `trip`, the live trip row;
- * without one it has no link. Files with no page of their own open in Files.
+ * without one it has no link. A `locations.geojson` feature opens its zone
+ * page. Files with no page of their own open in Files.
  */
 export function diffEntryPage(
   table: string,
@@ -117,6 +119,9 @@ export function diffEntryPage(
         String(trip?.trip_id ?? '')
       ),
     };
+  }
+  if (table === GTFS_TABLES.LOCATIONS_GEOJSON && entry.key !== WHOLE_FILE) {
+    return { type: 'zone', location_id: entry.key };
   }
   const page = ID_PAGES[table];
   if (page) {

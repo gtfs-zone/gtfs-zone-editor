@@ -2,7 +2,8 @@
  * The Changes list groups the diff by file and links each entry to the page
  * that edits it: store tables show as their file names, a file is listed only
  * when something in it differs, a removed entity opens its read-only page, and a
- * trip-bound entry opens its trip's timetable.
+ * trip-bound entry opens its trip's timetable. A `locations.geojson` feature
+ * opens its zone page.
  * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#diff-core
  * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/adr/0001-diff-mode.md
  */
@@ -121,6 +122,16 @@ describe('diffEntryPage', () => {
       },
     });
     expect(diffEntryPage('trips', changed('T1'), null)).toBe(null);
+  });
+
+  it('opens a zone feature on its zone page', () => {
+    expect(diffEntryPage('locations.geojson', changed('Z1'), null)).toEqual({
+      type: 'zone',
+      location_id: 'Z1',
+    });
+    expect(
+      diffEntryPage('locations.geojson', { kind: 'removed', key: 'Z1' }, null)
+    ).toEqual({ type: 'removed', table: 'locations.geojson', key: 'Z1' });
   });
 
   it('opens files with no page in their modal or in Files', () => {
