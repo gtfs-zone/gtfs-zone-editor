@@ -32,7 +32,7 @@ import {
 import { isQuotaError } from 'gtfs-zone-web-common/util/storage';
 import Papa from 'papaparse';
 import { CONFIG } from '../config';
-import { QUOTA_MESSAGE } from './quota';
+import { MEMORY_MESSAGE, QUOTA_MESSAGE } from './quota';
 import type { FeedPatch, FeedPatchRecord, PatchRename } from '../types/patch';
 import { applyPatch, applyPatches, rowByKey } from './patch-apply';
 import { patchTargets, touchedKeys, type TouchedKeys } from './patch-build';
@@ -1018,7 +1018,8 @@ export function feedWorkerApi(
     /**
      * Load the feed's reference file as a read-only store, for diff mode.
      * Returns its row counts per table. Throws in session mode (no reference
-     * file) and on a full disk (`QUOTA_MESSAGE`), with nothing loaded. Does
+     * file), on a full disk (`QUOTA_MESSAGE`) and out of memory
+     * (`MEMORY_MESSAGE`), with nothing loaded. Does
      * nothing when the reference is already open.
      */
     openReference: async (): Promise<Record<string, number>> => {
@@ -1037,6 +1038,12 @@ export function feedWorkerApi(
           `[FeedWorker] could not open the reference ${s.referenceName}`,
           err
         );
+        // The store may have loaded before the diff failed; keep neither.
+        diff = null;
+        reference.close();
+        if (err instanceof RangeError) {
+          throw new Error(MEMORY_MESSAGE, { cause: err });
+        }
         throw quotaAware(err);
       }
     },
