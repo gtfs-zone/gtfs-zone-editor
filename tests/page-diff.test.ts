@@ -5,7 +5,7 @@
  * feed swap empties it and tells listeners, and a load that spans a clear
  * leaves nothing behind. A field reads its old value, a new column without
  * one, formatting only and a rename of its id; an added entity marks no
- * field.
+ * field. Every removed row of a table loads in one call.
  * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#diff-core
  */
 
@@ -56,6 +56,14 @@ const ENTITIES: Record<string, DiffEntity> = {
     formatting: false,
     reference: null,
     live: { stop_id: 'S3', stop_name: 'Three' },
+  },
+  S4: {
+    key: 'S4',
+    kind: 'removed',
+    changed: [],
+    formatting: false,
+    reference: { stop_id: 'S4', stop_name: 'Four' },
+    live: null,
   },
 };
 
@@ -201,6 +209,24 @@ describe('page diff cache', () => {
     release();
     await loading;
     expect(pd.entityDiff('stops', 'S1')).toBeNull();
+  });
+});
+
+describe('loadRemoved', () => {
+  it('loads every removed row of a table in one call', async () => {
+    const f = fakes();
+    pd.installPageDiff(f);
+    const removed = await pd.loadRemoved('stops');
+    expect(removed.map((e) => e.key)).toEqual(['S4']);
+    expect(f.feed.diffEntities.mock.calls).toEqual([['stops', ['S4']]]);
+    expect(pd.entityDiff('stops', 'S4')?.kind).toBe('removed');
+  });
+
+  it('gives nothing while diff mode is off', async () => {
+    const f = fakes(false);
+    pd.installPageDiff(f);
+    expect(await pd.loadRemoved('stops')).toEqual([]);
+    expect(f.feed.diffList).not.toHaveBeenCalled();
   });
 });
 

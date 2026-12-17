@@ -106,6 +106,27 @@ export function onPageDiffChanged(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
+/** The table's entry keys, listed once per clear. */
+function entryList(table: string): Promise<Map<string, DiffEntry>> {
+  if (!deps) {
+    throw new Error('[PageDiff] not installed');
+  }
+  let list = entryLists.get(table);
+  if (!list) {
+    list = deps.feed
+      .diffList(table, 0, Number.MAX_SAFE_INTEGER)
+      .then((entries) => new Map(entries.map((e) => [e.key, e])));
+    entryLists.set(table, list);
+    // A failed list is dropped so the next load asks again.
+    list.catch(() => {
+      if (entryLists.get(table) === list) {
+        entryLists.delete(table);
+      }
+    });
+  }
+  return list;
+}
+
 /**
  * Fetch the diff of `keys` in `table` into the cache, so `entityDiff` and
  * `fieldDiff` can answer for them. Does nothing while diff mode is off. The
@@ -118,20 +139,7 @@ export async function loadDiff(table: string, keys: string[]): Promise<void> {
   }
   const feed = deps.feed;
   const at = epoch;
-  let list = entryLists.get(table);
-  if (!list) {
-    list = feed
-      .diffList(table, 0, Number.MAX_SAFE_INTEGER)
-      .then((entries) => new Map(entries.map((e) => [e.key, e])));
-    entryLists.set(table, list);
-    // A failed list is dropped so the next load asks again.
-    list.catch(() => {
-      if (entryLists.get(table) === list) {
-        entryLists.delete(table);
-      }
-    });
-  }
-  const listed = await list;
+  const listed = await entryList(table);
   if (at !== epoch) {
     return;
   }
@@ -197,4 +205,21 @@ export function fieldDiff(
     renamed:
       entity.renamedFrom !== undefined && getNaturalKeyField(table) === field,
   };
+}
+
+/**
+ * Every removed row of `table`, loaded into the cache; empty while diff mode
+ * is off. A clear during the load leaves some out, and its redraw follows.
+ */
+export async function loadRemoved(table: string): Promise<DiffEntity[]> {
+  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
+    return [];
+  }
+  const keys = [...(await entryList(table))]
+    .filter(([, e]) => e.kind === 'removed')
+    .map(([key]) => key);
+  await loadDiff(table, keys);
+  return keys
+    .map((key) => entityDiff(table, key))
+    .filter((e): e is DiffEntity => e !== null && 'reference' in e);
 }

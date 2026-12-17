@@ -70,6 +70,7 @@ export const timetable = {
   'tt.addFirstTrip': 'Add first trip',
   'tt.directionNoTrips': '{name}: No trips',
   'tt.error': 'Error',
+  'tt.diffRemovedTrips': 'Trips removed from this timetable: {count}',
   'tt.noTrips': 'This feed has no trips yet, so there is no timetable.',
   'tt.tripNotFound': 'Trip {trip} is not in this feed.',
   'tt.tripNotInRoute':
