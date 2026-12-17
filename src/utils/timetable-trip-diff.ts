@@ -10,13 +10,16 @@ import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import type { Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import type { DiffEntry } from '../feed/feed-diff';
 import { t } from '../i18n/messages';
+import { pageStateHref } from '../modules/page-state-manager';
+import { diffEntryPage } from './diff-changes';
 import { diffDot } from './diff-field';
 
 /** The timetable a removed trip has to have run in to be listed under it. */
 export interface ShownTimetable {
   /** The shown route_id, and its reference id when it was renamed. */
   routeIds: readonly string[];
-  service_id: string;
+  /** The shown service_id, and its reference id when it was renamed. */
+  serviceIds: readonly string[];
   /** `''` for a feed that leaves direction_id out. */
   direction_id: string;
 }
@@ -38,7 +41,7 @@ export function removedTripsOf(
     .filter(
       ({ row }) =>
         shown.routeIds.includes(row.route_id ?? '') &&
-        row.service_id === shown.service_id &&
+        shown.serviceIds.includes(row.service_id ?? '') &&
         (row.direction_id ?? '') === shown.direction_id
     )
     .sort((a, b) => (a.row.trip_id ?? '').localeCompare(b.row.trip_id ?? ''));
@@ -64,8 +67,9 @@ function tripLabel(row: Row): string {
 }
 
 /**
- * The list under the grid of trips removed from the shown timetable; empty
- * when there are none.
+ * The list under the grid of trips removed from the shown timetable, each
+ * linking to its read-only page; empty when there are none. The timetable's
+ * click handler follows the link through the page state, keeping `diff=1`.
  */
 export function renderRemovedTrips(trips: readonly RemovedTrip[]): string {
   if (trips.length === 0) {
@@ -74,7 +78,11 @@ export function renderRemovedTrips(trips: readonly RemovedTrip[]): string {
   const items = trips
     .map(({ key, row }) => {
       const label = tripLabel(row);
-      return `<li class="flex items-center gap-1" data-removed-trip="${escapeHtml(key)}">${diffDot('removed', false)}<code class="text-error">${escapeHtml(row.trip_id ?? '')}</code>${label ? `<span class="truncate opacity-70">${escapeHtml(label)}</span>` : ''}</li>`;
+      const body = `${diffDot('removed', false)}<code class="text-error">${escapeHtml(row.trip_id ?? '')}</code>${label ? `<span class="truncate opacity-70">${escapeHtml(label)}</span>` : ''}`;
+      const page = diffEntryPage('trips', { kind: 'removed', key }, null);
+      return page
+        ? `<li><a class="flex items-center gap-1 rounded hover:bg-base-200" href="${escapeHtml(pageStateHref(page))}" data-removed-trip="${escapeHtml(key)}">${body}</a></li>`
+        : `<li class="flex items-center gap-1" data-removed-trip="${escapeHtml(key)}">${body}</li>`;
     })
     .join('');
   return `

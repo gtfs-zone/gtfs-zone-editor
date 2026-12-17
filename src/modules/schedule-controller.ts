@@ -28,6 +28,7 @@ import {
 } from './timetable-data-processor';
 import { TimetableRenderer } from './timetable-renderer';
 import {
+  diffEntries,
   entityDiff,
   loadDiff,
   onPageDiffChanged,
@@ -69,6 +70,7 @@ import {
   navigateToZone,
   openTimetable,
 } from './navigation-actions';
+import { getPageStateManager } from './page-state-manager';
 import {
   TIMETABLE_ADD_DIRECTION,
   TIMETABLE_DIRECTION_TAB,
@@ -374,6 +376,24 @@ export class ScheduleController {
         if (stop_id) {
           void navigateToStop(stop_id);
         }
+        return;
+      }
+
+      const removedTrip = (e.target as Element)?.closest?.<HTMLAnchorElement>(
+        'a[data-removed-trip]'
+      );
+      if (removedTrip) {
+        // Following the bare href would drop the feed params, `diff=1` with
+        // them. The removed page's state has no modal, so the timetable closes.
+        e.preventDefault();
+        const manager = getPageStateManager();
+        const state = manager.urlToPageState(
+          removedTrip.getAttribute('href')!.replace(/^#/, '')
+        );
+        console.log(
+          `[ScheduleController] opening removed trip ${removedTrip.dataset.removedTrip}`
+        );
+        void manager.navigateTo(state);
         return;
       }
 
@@ -3553,7 +3573,7 @@ export class ScheduleController {
   /**
    * Load the diff of the shown trips for the renderer to read, and return
    * the trips removed from this timetable. A removed trip names the route's
-   * reference id when the route was renamed.
+   * or the service's reference id when it was renamed.
    */
   private async loadTripsDiff(
     route_id: string,
@@ -3561,16 +3581,26 @@ export class ScheduleController {
     direction_id: string,
     tripIds: string[]
   ): Promise<RemovedTrip[]> {
-    const [, removed] = await Promise.all([
+    const [, removed, , calendar, calendarDates] = await Promise.all([
       loadDiff('trips', tripIds),
       removedEntities('trips'),
       loadDiff('routes', [route_id]),
+      diffEntries('calendar'),
+      diffEntries('calendar_dates'),
     ]);
     const routeRename = entityDiff('routes', route_id)?.renamedFrom;
+    // A renamed service's entry is keyed by its live service_id: in calendar,
+    // or in calendar_dates when it has no calendar row.
+    const serviceRename =
+      calendar?.get(service_id)?.renamedFrom ??
+      calendarDates?.get(service_id)?.renamedFrom;
     return removedTripsOf(removed, {
       routeIds:
         routeRename === undefined ? [route_id] : [route_id, routeRename],
-      service_id,
+      serviceIds:
+        serviceRename === undefined
+          ? [service_id]
+          : [service_id, serviceRename],
       direction_id,
     });
   }
