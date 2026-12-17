@@ -21,6 +21,17 @@ export const diff = {
   'diff.outOfMemory':
     'The reference feed does not fit in the browser memory. Close other tabs and try again.',
   'diff.loadFailed': 'Could not load the reference feed: {message}',
+  'diff.mapRemoved.stops':
+    'Stop {id} was removed. It is only in the reference feed.',
+  'diff.mapRemoved.shapes':
+    'Shape {id} was removed. It is only in the reference feed.',
+  'diff.mapRemoved.trips':
+    'Trip {id} was removed. It is only in the reference feed.',
+  'diff.shapeRows': 'Point changes',
+  'diff.shapeRowsAdded': '{count} added',
+  'diff.shapeRowsRemoved': '{count} removed',
+  'diff.shapeRowsChanged': '{count} changed',
+  'diff.shapeRowsFormatting': '{count} formatting only',
   'diff.removedPage.note':
     'Removed: this row is in the reference feed only. Its `{file}` values are shown as they were.',
   'diff.removedPage.diffOff':

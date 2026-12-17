@@ -22,7 +22,6 @@ import {
 import { renderEntityChip } from '../utils/entity-references';
 import { routeColor } from 'gtfs-zone-web-common/gtfs/route-colors';
 import { navigateToShape, openTimetable } from './navigation-actions';
-import { pageStateHref } from './page-state-manager';
 import { simplifyShapeRows } from '../utils/shape-simplify';
 import { formatDistance, getUnits } from '../utils/units';
 import { SIMPLIFY_LEVELS, shapeToleranceLevel } from '../utils/shape-tolerance';
@@ -55,6 +54,10 @@ import {
   mountLazyList,
   type LazyList,
 } from 'gtfs-zone-web-common/ui/lazy-list';
+import type { DiffEntry } from '../feed/feed-diff';
+import { diffDot } from '../utils/diff-field';
+import { diffEntries, onPageDiffChanged } from './page-diff';
+import { getPageStateManager, pageStateHref } from './page-state-manager';
 
 /** "Within 1 m of the original line." for a slider stop. */
 function toleranceSentence(toleranceMetres: number): string {
@@ -88,6 +91,8 @@ interface ShapeRowDetail {
 interface ShapesView {
   shapes: Map<string, ShapeUsage>;
   ids: string[];
+  /** Diff entries of the shapes that differ, while diff mode is on. */
+  diff: ReadonlyMap<string, DiffEntry>;
 }
 
 function pickFile(accept: string): Promise<File | null> {
@@ -701,13 +706,47 @@ function renderEndpoints(detail: ShapeRowDetail): string {
   });
 }
 
+/** Ids of the shapes only the reference has, sorted. */
+function removedIds(view: ShapesView): string[] {
+  return [...view.diff]
+    .filter(([id, e]) => e.kind === 'removed' && !view.shapes.has(id))
+    .map(([id]) => id)
+    .sort((a, b) => a.localeCompare(b));
+}
+
+function rowDiffDot(entry: DiffEntry | undefined): string {
+  return entry ? diffDot(entry.kind, entry.formatting) : '';
+}
+
+/** A shape only the reference has: struck, read-only, opening its removed page. */
+function renderRemovedRow(shapeId: string, entry: DiffEntry): string {
+  const href = pageStateHref({
+    type: 'removed',
+    table: 'shapes',
+    key: shapeId,
+  });
+  return `
+    <tr data-shape-row="${escapeHtml(shapeId)}" data-diff-removed>
+      <td class="font-mono text-sm break-all"><div class="flex items-center gap-1"><a class="link link-hover line-through opacity-60" href="${escapeHtml(href)}" data-action="open-removed" data-shape-id="${escapeHtml(shapeId)}">${escapeHtml(shapeId)}</a><span class="contents" data-shape-diff>${rowDiffDot(entry)}</span></div></td>
+      <td class="line-through opacity-60">${formatNumber(entry.rows?.removed ?? 0)}</td>
+      <td class="opacity-60">-</td>
+      <td></td>
+      <td></td>
+      <td></td>
+    </tr>`;
+}
+
 /** A row with its runs and timetables cells waiting on `fillRowDetails`. */
-function renderRow(shapeId: string, usage: ShapeUsage): string {
+function renderRow(
+  shapeId: string,
+  usage: ShapeUsage,
+  entry: DiffEntry | undefined
+): string {
   const pending =
     '<span class="loading loading-spinner loading-xs opacity-50"></span>';
   return `
     <tr data-shape-row="${escapeHtml(shapeId)}">
-      <td class="font-mono text-sm break-all"><a class="link link-hover" href="${escapeHtml(pageStateHref({ type: 'shape', shape_id: shapeId }))}" data-action="open" data-shape-id="${escapeHtml(shapeId)}">${escapeHtml(shapeId)}</a></td>
+      <td class="font-mono text-sm break-all"><div class="flex items-center gap-1"><a class="link link-hover" href="${escapeHtml(pageStateHref({ type: 'shape', shape_id: shapeId }))}" data-action="open" data-shape-id="${escapeHtml(shapeId)}">${escapeHtml(shapeId)}</a><span class="contents" data-shape-diff>${rowDiffDot(entry)}</span></div></td>
       <td>${formatNumber(usage.pointCount)}</td>
       <td>${formatNumber(usage.tripCount)}</td>
       <td class="text-sm" data-runs>${usage.tripCount > 0 ? pending : renderEndpoints({ timetables: [] })}</td>
@@ -1028,7 +1067,9 @@ export class ShapesManager {
   }
 
   async open(): Promise<void> {
-    let view: ShapesView = { shapes: new Map(), ids: [] };
+    let view: ShapesView = { shapes: new Map(), ids: [], diff: new Map() };
+    let refreshes = 0;
+    let unsubscribe = (): void => {};
     let list: LazyList<string> | null = null;
     let needle = '';
 
@@ -1061,7 +1102,13 @@ export class ShapesManager {
               slice
                 .map((id) => {
                   const usage = view.shapes.get(id);
-                  return usage ? renderRow(id, usage) : '';
+                  const entry = view.diff.get(id);
+                  if (usage) {
+                    return renderRow(id, usage, entry);
+                  }
+                  return entry?.kind === 'removed'
+                    ? renderRemovedRow(id, entry)
+                    : '';
                 })
                 .join(''),
             afterAppend: (_nodes, slice) => this.fillRowDetails(panel, slice),
@@ -1081,18 +1128,42 @@ export class ShapesManager {
 
         const refreshPanel = async () => {
           const t0 = performance.now();
-          const shapes = await this.getShapes();
+          const at = ++refreshes;
+          const [shapes, diff] = await Promise.all([
+            this.getShapes(),
+            diffEntries('shapes'),
+          ]);
           if (!panel.isConnected) {
             console.log('[ShapesManager] closed before shapes landed, dropped');
             return;
           }
+          if (at !== refreshes) {
+            return;
+          }
           const hadShapes = view.ids.length > 0;
-          view = {
-            shapes,
-            ids: [...shapes.keys()].sort((a, b) => a.localeCompare(b)),
-          };
-          // A refresh after an edit keeps the rows on screen and the scroll.
-          if (list && hadShapes && view.ids.length > 0) {
+          const removedBefore = removedIds(view).join('\n');
+          view = { shapes, ids: [], diff: diff ?? new Map() };
+          // Removed shapes follow the live ones, as in the editable tables.
+          view.ids = [
+            ...[...shapes.keys()].sort((a, b) => a.localeCompare(b)),
+            ...removedIds(view),
+          ];
+          // Rows kept on screen keep their HTML, so their dots are redrawn.
+          for (const slot of panel.querySelectorAll<HTMLElement>(
+            '[data-shape-row] [data-shape-diff]'
+          )) {
+            const id =
+              slot.closest<HTMLElement>('[data-shape-row]')?.dataset.shapeRow;
+            slot.innerHTML = rowDiffDot(id ? view.diff.get(id) : undefined);
+          }
+          // A refresh after an edit keeps the rows on screen and the scroll,
+          // unless a row turned between live and removed.
+          if (
+            list &&
+            hadShapes &&
+            view.ids.length > 0 &&
+            removedIds(view).join('\n') === removedBefore
+          ) {
             list.setItems(view.ids, { keep: true });
           } else {
             renderPanel();
@@ -1134,6 +1205,14 @@ export class ShapesManager {
             // The page state carries no modal, so the router closes this one.
             e.preventDefault();
             void navigateToShape(shapeId);
+          } else if (action === 'open-removed' && shapeId) {
+            e.preventDefault();
+            // Navigating by state keeps the feed params, `diff=1` with them.
+            void getPageStateManager().navigateTo({
+              type: 'removed',
+              table: 'shapes',
+              key: shapeId,
+            });
           } else if (action === 'timetable') {
             // Navigating behind an open modal would leave the timetable
             // hidden, so the modal goes first.
@@ -1146,9 +1225,15 @@ export class ShapesManager {
           }
         });
 
+        // Diff mode turning on or off, or its summary moving after an edit.
+        unsubscribe = onPageDiffChanged(() => {
+          refreshPanel().catch(onError);
+        });
+
         refreshPanel().catch(onError);
       },
     });
+    unsubscribe();
   }
 
   private async replaceShape(shapeId: string): Promise<void> {
