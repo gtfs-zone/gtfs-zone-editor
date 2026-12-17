@@ -27,6 +27,7 @@ import type { EditorFeed } from '../feed/editor-feed';
 import type { DiffEntry } from '../feed/feed-diff';
 import { t } from '../i18n/messages';
 import {
+  diffEntryLabel,
   diffEntryPage,
   diffEntryTripId,
   diffFileName,
@@ -318,7 +319,7 @@ export class DiffChangesList {
     );
     return {
       id: entry.key,
-      label: entry.key,
+      label: diffEntryLabel(table, entry.key),
       swatch: KIND_SWATCH[entry.kind],
       detail: entryDetail(entry),
       ...(page && { href: pageStateHref(page) }),
