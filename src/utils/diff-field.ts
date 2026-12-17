@@ -9,8 +9,8 @@ import { tooltipContentAttr } from 'gtfs-zone-web-common/ui/field-label';
 import type { DiffEntry, DiffKind } from '../feed/feed-diff';
 import { t } from '../i18n/messages';
 
-/** A row's state, or a field whose column the reference lacks. */
-export type DiffDotState = DiffKind | 'columnAdded';
+/** A row's state, or a column with values on one side only. */
+export type DiffDotState = DiffKind | 'columnAdded' | 'columnRemoved';
 
 // Whole class names, so Tailwind finds them in the source.
 const DOT_CLASS: Record<DiffDotState, { solid: string; hollow: string }> = {
@@ -18,6 +18,7 @@ const DOT_CLASS: Record<DiffDotState, { solid: string; hollow: string }> = {
   columnAdded: { solid: 'status-success', hollow: 'border-success' },
   changed: { solid: 'status-warning', hollow: 'border-warning' },
   removed: { solid: 'status-error', hollow: 'border-error' },
+  columnRemoved: { solid: 'status-error', hollow: 'border-error' },
 };
 
 function dotTitle(state: DiffDotState, formatting: boolean): string {
@@ -33,6 +34,8 @@ function dotTitle(state: DiffDotState, formatting: boolean): string {
       return t('diff.fieldChanged');
     case 'removed':
       return t('diff.fieldRemoved');
+    case 'columnRemoved':
+      return t('diff.fieldColumnRemoved');
   }
 }
 
