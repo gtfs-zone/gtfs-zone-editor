@@ -25,6 +25,8 @@ import { t } from '../i18n/messages';
 import { CONFIG } from '../config';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
 import { renderModalLoading } from '../utils/modal-loading';
+import { diffDot } from '../utils/diff-field';
+import { onPageDiffChanged, pageDiffOn, removedEntities } from './page-diff';
 import {
   bindListSearch,
   mountLazyList,
@@ -55,6 +57,8 @@ interface TransferGroup {
   /** The distinct from_stop_ids whose rows make up the group. */
   fromStopIds: string[];
   count: number;
+  /** Transfers from the group's stops only in the reference, in diff mode. */
+  removed: number;
   countByType: Map<string, number>;
   /** Lowercased station and from stop names and ids, for the search box. */
   searchText: string;
@@ -102,9 +106,8 @@ async function buildGroups(
   const fromIdsByKey = new Map<string, Set<string>>();
   const counts = await feed.countBy2(STORE, 'from_stop_id', 'transfer_type');
 
-  for (const [fromStopId, perType] of Object.entries(counts)) {
+  const groupFor = (fromStopId: string): TransferGroup => {
     const key = groupKeyFor(fromStopId, stops);
-
     let group = byKey.get(key);
     if (!group) {
       const station = stops.get(key);
@@ -119,18 +122,30 @@ async function buildGroups(
               }).primary,
         fromStopIds: [],
         count: 0,
+        removed: 0,
         countByType: new Map(),
         searchText: '',
       };
       byKey.set(key, group);
       fromIdsByKey.set(key, new Set());
     }
+    fromIdsByKey.get(key)!.add(fromStopId);
+    return group;
+  };
+
+  for (const [fromStopId, perType] of Object.entries(counts)) {
+    const group = groupFor(fromStopId);
     for (const [rawType, n] of Object.entries(perType)) {
       const type = rawType || '0';
       group.count += n;
       group.countByType.set(type, (group.countByType.get(type) ?? 0) + n);
     }
-    fromIdsByKey.get(key)!.add(fromStopId);
+  }
+  // A group whose live rows are all gone still lists its removed ones.
+  if (pageDiffOn()) {
+    for (const { row } of await removedEntities('transfers')) {
+      groupFor(row.from_stop_id ?? '').removed++;
+    }
   }
 
   for (const group of byKey.values()) {
@@ -170,6 +185,13 @@ function renderTypeChips(group: TransferGroup): string {
     .join('');
 }
 
+function renderRemovedCount(group: TransferGroup): string {
+  if (group.removed === 0) {
+    return '';
+  }
+  return `<span class="flex items-center gap-1 text-xs text-error" data-diff-removed-count>${diffDot('removed', false)}${escapeHtml(t('diff.removed', { count: group.removed }))}</span>`;
+}
+
 function renderGroupSummary(group: TransferGroup): string {
   const id =
     group.key !== TRIP_GROUP_KEY && group.label !== group.key
@@ -181,6 +203,7 @@ function renderGroupSummary(group: TransferGroup): string {
       ${id}
       <span class="text-xs opacity-60">${t('transfers.rows', { count: group.count })}</span>
       <span class="flex flex-wrap gap-1">${renderTypeChips(group)}</span>
+      ${renderRemovedCount(group)}
     </summary>`;
 }
 
@@ -272,6 +295,8 @@ export async function showTransfersModal(
         to_stop_id: { widthClass: 'min-w-48' },
       },
       validateRow: validateTransferRow,
+      diffRemovedFilter: (r) =>
+        groupKeyFor(r.from_stop_id ?? '', stops) === group.key,
       onInsert: onRowsWritten,
       onUpdate: onRowsWritten,
       onDelete: onRowsWritten,
@@ -385,6 +410,8 @@ export async function showTransfersModal(
       to_stop_id: { widthClass: 'min-w-48' },
     },
     validateRow: validateTransferRow,
+    // The new row's table holds no rows, so it lists no removed ones either.
+    diffRemovedFilter: () => false,
     onInsert: (key, record) => {
       stops = readStops(deps.feed);
       const group = groupKeyFor(String(record.from_stop_id ?? ''), stops);
@@ -466,6 +493,12 @@ export async function showTransfersModal(
   };
 
   installEditableTableHandlers(newConfig);
+  // Removed rows can add or empty groups, so the groups are rebuilt.
+  const offDiff = onPageDiffChanged(() => {
+    if (groupsEl()) {
+      onRowsWritten();
+    }
+  });
 
   await showModal({
     title: t('transfers.title'),
@@ -489,6 +522,7 @@ export async function showTransfersModal(
     onMount,
   });
 
+  offDiff();
   uninstallAll();
   uninstallEditableTableHandlers(NEW_INSTANCE_ID);
 }
