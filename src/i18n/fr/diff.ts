@@ -35,10 +35,23 @@ export const diff: Translation<typeof en> = {
   'diff.shapeRowsRemoved': '{count} supprimés',
   'diff.shapeRowsChanged': '{count} modifiés',
   'diff.shapeRowsFormatting': '{count} mise en forme seulement',
+  'diff.removedPage.note':
+    "Supprimé : cette ligne n'existe que dans le flux de référence. Ses valeurs de `{file}` sont affichées telles qu'elles étaient.",
+  'diff.removedPage.diffOff':
+    "Cette ligne a été supprimée de `{file}`. Activez le mode diff pour la voir telle qu'elle était dans le flux de référence.",
+  'diff.removedPage.turnOn': 'Activer le mode diff',
+  'diff.removedPage.backInLive':
+    "Cette ligne est de nouveau dans `{file}`, elle n'est donc plus supprimée.",
+  'diff.removedPage.openLive': 'Ouvrir sa page',
+  'diff.removedPage.rows_one': '{count} ligne',
+  'diff.removedPage.rows_other': '{count} lignes',
+  'diff.removedPage.moreRows': '{shown} lignes affichées sur {total}',
   'diff.fieldChanged': 'Modifié par rapport à la référence',
   'diff.fieldFormatting':
     'Mise en forme seulement : la valeur se lit de la même façon',
   'diff.fieldColumnAdded': "Colonne ajoutée : la référence n'y a aucune valeur",
+  'diff.fieldColumnRemoved':
+    'Colonne supprimée : seule la référence y a des valeurs',
   'diff.fieldAdded': 'Ajouté',
   'diff.fieldRemoved': 'Supprimé',
   'diff.fieldOldValue': 'Valeur de référence',

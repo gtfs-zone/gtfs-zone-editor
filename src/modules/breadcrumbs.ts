@@ -154,6 +154,10 @@ function pageCrumbs(
     case 'shape':
       // Shapes have no name and no single parent: many routes may use one.
       return [ownCrumb(t('crumb.shape'), state.shape_id, state)];
+
+    case 'removed':
+      // Not in live, so there is no live parent to chain through.
+      return [ownCrumb(t('crumb.removed'), state.key || state.table, state)];
   }
 }
 

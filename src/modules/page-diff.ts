@@ -12,7 +12,12 @@
 import { getNaturalKeyField } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
 import { sameValueFor } from '../feed/diff-cells';
 import type { EditorFeed } from '../feed/editor-feed';
-import type { DiffEntity, DiffEntry, DiffGroupEntity } from '../feed/feed-diff';
+import type {
+  DiffCounts,
+  DiffEntity,
+  DiffEntry,
+  DiffGroupEntity,
+} from '../feed/feed-diff';
 import type { DiffController } from './diff-controller';
 
 export interface PageDiffDeps {
@@ -107,14 +112,14 @@ export function onPageDiffChanged(listener: () => void): () => void {
 }
 
 /**
- * Fetch the diff of `keys` in `table` into the cache, so `entityDiff` and
- * `fieldDiff` can answer for them. Does nothing while diff mode is off. The
- * table's entry keys are listed once per clear; only keys among them are
- * fetched, in one call.
+ * The table's entries, listed once per clear. Null while diff mode is off,
+ * when the table does not differ, or when a clear overtook the listing.
  */
-export async function loadDiff(table: string, keys: string[]): Promise<void> {
+export async function diffEntries(
+  table: string
+): Promise<ReadonlyMap<string, DiffEntry> | null> {
   if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
-    return;
+    return null;
   }
   const feed = deps.feed;
   const at = epoch;
@@ -132,7 +137,24 @@ export async function loadDiff(table: string, keys: string[]): Promise<void> {
     });
   }
   const listed = await list;
-  if (at !== epoch) {
+  return at === epoch ? listed : null;
+}
+
+/** The table's counts and one-sided columns while diff mode is on. */
+export function tableDiffCounts(table: string): DiffCounts | null {
+  return pageDiffOn() ? (deps?.diff.view.summary?.[table] ?? null) : null;
+}
+
+/**
+ * Fetch the diff of `keys` in `table` into the cache, so `entityDiff` and
+ * `fieldDiff` can answer for them. Does nothing while diff mode is off. The
+ * table's entry keys are listed once per clear; only keys among them are
+ * fetched, in one call.
+ */
+export async function loadDiff(table: string, keys: string[]): Promise<void> {
+  const at = epoch;
+  const listed = await diffEntries(table);
+  if (!deps || !listed || at !== epoch) {
     return;
   }
   const wanted = [
@@ -143,7 +165,7 @@ export async function loadDiff(table: string, keys: string[]): Promise<void> {
   if (wanted.length === 0) {
     return;
   }
-  const found = await feed.diffEntities(table, wanted);
+  const found = await deps.feed.diffEntities(table, wanted);
   if (at !== epoch) {
     return;
   }

@@ -92,3 +92,38 @@ describe('isModalState on the timetable modal', () => {
     ).toBe(false);
   });
 });
+
+describe('removed entity page in the hash', () => {
+  it('round trips a composite key with its table', () => {
+    const state: PageState = {
+      type: 'removed',
+      table: 'calendar_dates',
+      key: 'WK:20260101',
+    };
+    expect(pageStateCodec.toParams(state).get('removed_key')).toBe(
+      'WK:20260101'
+    );
+    expect(roundTrip(state)).toEqual(state);
+    expect(isPageState(roundTrip(state))).toBe(true);
+  });
+
+  it('round trips an empty key under a modal', () => {
+    const state: PageState = {
+      type: 'removed',
+      table: 'agency',
+      key: '',
+      modal: { type: 'check' },
+    };
+    expect(roundTrip(state)).toEqual(state);
+  });
+
+  it('needs both params', () => {
+    expect(
+      pageStateCodec.fromParams(new URLSearchParams('removed_table=stops'))
+    ).toEqual({ type: 'home' });
+  });
+
+  it('rejects a removed state without a key', () => {
+    expect(isPageState({ type: 'removed', table: 'stops' })).toBe(false);
+  });
+});

@@ -32,9 +32,22 @@ export const diff = {
   'diff.shapeRowsRemoved': '{count} removed',
   'diff.shapeRowsChanged': '{count} changed',
   'diff.shapeRowsFormatting': '{count} formatting only',
+  'diff.removedPage.note':
+    'Removed: this row is in the reference feed only. Its `{file}` values are shown as they were.',
+  'diff.removedPage.diffOff':
+    'This row was removed from `{file}`. Turn diff mode on to see it as it was in the reference feed.',
+  'diff.removedPage.turnOn': 'Turn diff mode on',
+  'diff.removedPage.backInLive':
+    'This row is in the live `{file}` again, so it is no longer removed.',
+  'diff.removedPage.openLive': 'Open its page',
+  'diff.removedPage.rows_one': '{count} row',
+  'diff.removedPage.rows_other': '{count} rows',
+  'diff.removedPage.moreRows': 'Showing {shown} of {total} rows',
   'diff.fieldChanged': 'Changed from the reference',
   'diff.fieldFormatting': 'Formatting only: the value reads the same',
   'diff.fieldColumnAdded': 'Column added: the reference has no values in it',
+  'diff.fieldColumnRemoved':
+    'Column removed: only the reference has values in it',
   'diff.fieldAdded': 'Added',
   'diff.fieldRemoved': 'Removed',
   'diff.fieldOldValue': 'Reference value',

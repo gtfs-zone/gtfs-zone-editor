@@ -59,6 +59,7 @@ export const shell: Translation<typeof en> = {
   'crumb.zone': 'Zone',
   'crumb.locationGroup': "Groupe d'emplacements",
   'crumb.shape': 'Tracé',
+  'crumb.removed': 'Supprimé',
   'history.secondsAgo': 'il y a {n} s',
   'history.minutesAgo': 'il y a {n} min',
   'history.hoursAgo': 'il y a {n} h',

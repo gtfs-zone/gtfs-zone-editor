@@ -8,7 +8,7 @@ export const diffChanges = {
   'diffChanges.formattingOnly': 'formatting only',
   'diffChanges.rows':
     'rows: {added} added, {changed} changed, {removed} removed',
-  'diffChanges.removedNoPage': 'removed, no page in this feed',
+  'diffChanges.removed': 'removed',
   'diffChanges.addedColumns': 'Columns added: ',
   'diffChanges.removedColumns': 'Columns removed: ',
   'diffChanges.shown': 'Showing {shown} of {total}',
