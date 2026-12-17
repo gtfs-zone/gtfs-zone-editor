@@ -15,12 +15,19 @@ import { normalizeNetworks } from '../src/feed/feed-networks';
 /** Table name to CSV text. */
 export type Csvs = Record<string, string>;
 
-/** Zip CSV texts as `<table>.txt` entries. */
-export function zipCsvs(csvs: Csvs): Uint8Array {
+/** Zip CSV texts as `<table>.txt` entries, and `others` by their path. */
+export function zipCsvs(
+  csvs: Csvs,
+  others: Record<string, string | Uint8Array> = {}
+): Uint8Array {
   return zipSync(
-    Object.fromEntries(
-      Object.entries(csvs).map(([t, text]) => [`${t}.txt`, strToU8(text)])
-    )
+    Object.fromEntries([
+      ...Object.entries(csvs).map(([t, text]) => [`${t}.txt`, strToU8(text)]),
+      ...Object.entries(others).map(([name, data]) => [
+        name,
+        typeof data === 'string' ? strToU8(data) : data,
+      ]),
+    ])
   );
 }
 

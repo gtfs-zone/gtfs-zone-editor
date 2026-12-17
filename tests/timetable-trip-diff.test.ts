@@ -7,23 +7,16 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import type { DiffEntity } from '../src/feed/feed-diff';
 import type { Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import {
   removedTripsOf,
   renderRemovedTrips,
   tripColumnTint,
+  type RemovedTrip,
 } from '../src/utils/timetable-trip-diff';
 
-function removed(reference: Row): DiffEntity {
-  return {
-    key: reference.trip_id ?? '',
-    kind: 'removed',
-    changed: [],
-    formatting: false,
-    reference,
-    live: null,
-  };
+function removed(row: Row): RemovedTrip {
+  return { key: row.trip_id ?? '', row };
 }
 
 const SHOWN = { routeIds: ['R1'], service_id: 'WK', direction_id: '0' };
@@ -65,7 +58,7 @@ describe('removedTripsOf', () => {
       ],
       SHOWN
     );
-    expect(rows.map((r) => r.trip_id)).toEqual(['T1', 'T2']);
+    expect(rows.map((r) => r.key)).toEqual(['T1', 'T2']);
   });
 
   it('puts a trip with no direction_id in the empty direction', () => {
@@ -87,19 +80,6 @@ describe('removedTripsOf', () => {
       removedTripsOf([entity], { ...SHOWN, routeIds: ['R1', 'OLD'] })
     ).toHaveLength(1);
   });
-
-  it('ignores entities that are not removed', () => {
-    const entity: DiffEntity = {
-      ...removed({
-        trip_id: 'T1',
-        route_id: 'R1',
-        service_id: 'WK',
-        direction_id: '0',
-      }),
-      kind: 'changed',
-    };
-    expect(removedTripsOf([entity], SHOWN)).toEqual([]);
-  });
 });
 
 describe('tripColumnTint', () => {
@@ -118,8 +98,8 @@ describe('renderRemovedTrips', () => {
 
   it('lists each trip with its headsign, escaped', () => {
     const html = renderRemovedTrips([
-      { trip_id: 'T<1>', trip_headsign: 'North & South' },
-      { trip_id: 'T2' },
+      removed({ trip_id: 'T<1>', trip_headsign: 'North & South' }),
+      removed({ trip_id: 'T2' }),
     ]);
     expect(html).toContain('T&lt;1&gt;');
     expect(html).toContain('North &amp; South');

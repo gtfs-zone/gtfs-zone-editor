@@ -54,6 +54,7 @@ export const shell = {
   'crumb.zone': 'Zone',
   'crumb.locationGroup': 'Location group',
   'crumb.shape': 'Shape',
+  'crumb.removed': 'Removed',
   'history.secondsAgo': '{n}s ago',
   'history.minutesAgo': '{n}m ago',
   'history.hoursAgo': '{n}h ago',

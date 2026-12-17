@@ -10,9 +10,16 @@
  */
 
 import { getNaturalKeyField } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
+import type { Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import { sameValueFor } from '../feed/diff-cells';
+import { removedDiffKeys } from '../utils/diff-table';
 import type { EditorFeed } from '../feed/editor-feed';
-import type { DiffEntity, DiffEntry, DiffGroupEntity } from '../feed/feed-diff';
+import type {
+  DiffCounts,
+  DiffEntity,
+  DiffEntry,
+  DiffGroupEntity,
+} from '../feed/feed-diff';
 import type { DiffController } from './diff-controller';
 
 export interface PageDiffDeps {
@@ -106,14 +113,21 @@ export function onPageDiffChanged(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/** The table's entry keys, listed once per clear. */
-function entryList(table: string): Promise<Map<string, DiffEntry>> {
-  if (!deps) {
-    throw new Error('[PageDiff] not installed');
+/**
+ * The table's entries, listed once per clear. Null while diff mode is off,
+ * when the table does not differ, or when a clear overtook the listing.
+ */
+export async function diffEntries(
+  table: string
+): Promise<ReadonlyMap<string, DiffEntry> | null> {
+  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
+    return null;
   }
+  const feed = deps.feed;
+  const at = epoch;
   let list = entryLists.get(table);
   if (!list) {
-    list = deps.feed
+    list = feed
       .diffList(table, 0, Number.MAX_SAFE_INTEGER)
       .then((entries) => new Map(entries.map((e) => [e.key, e])));
     entryLists.set(table, list);
@@ -124,7 +138,13 @@ function entryList(table: string): Promise<Map<string, DiffEntry>> {
       }
     });
   }
-  return list;
+  const listed = await list;
+  return at === epoch ? listed : null;
+}
+
+/** The table's counts and one-sided columns while diff mode is on. */
+export function tableDiffCounts(table: string): DiffCounts | null {
+  return pageDiffOn() ? (deps?.diff.view.summary?.[table] ?? null) : null;
 }
 
 /**
@@ -134,13 +154,9 @@ function entryList(table: string): Promise<Map<string, DiffEntry>> {
  * fetched, in one call.
  */
 export async function loadDiff(table: string, keys: string[]): Promise<void> {
-  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
-    return;
-  }
-  const feed = deps.feed;
   const at = epoch;
-  const listed = await entryList(table);
-  if (at !== epoch) {
+  const listed = await diffEntries(table);
+  if (!deps || !listed || at !== epoch) {
     return;
   }
   const wanted = [
@@ -151,13 +167,42 @@ export async function loadDiff(table: string, keys: string[]): Promise<void> {
   if (wanted.length === 0) {
     return;
   }
-  const found = await feed.diffEntities(table, wanted);
+  const found = await deps.feed.diffEntities(table, wanted);
   if (at !== epoch) {
     return;
   }
   for (const entity of found) {
     entities.set(entityId(table, entity.key), entity);
   }
+}
+
+/**
+ * Every removed entity of `table` with its reference row, from one fetch per
+ * clear; empty while diff mode is off. Not for stop_times or shapes, whose
+ * entities are whole trips and shapes rather than rows.
+ */
+export async function removedEntities(
+  table: string
+): Promise<Array<{ key: string; row: Row }>> {
+  if (table === 'stop_times' || table === 'shapes') {
+    throw new Error(`[PageDiff] removedEntities does not take ${table}`);
+  }
+  const at = epoch;
+  const listed = await diffEntries(table);
+  if (!listed || at !== epoch) {
+    return [];
+  }
+  const keys = removedDiffKeys(listed);
+  await loadDiff(table, keys);
+  if (at !== epoch) {
+    return [];
+  }
+  return keys.flatMap((key) => {
+    const entity = entityDiff(table, key);
+    return entity && 'reference' in entity && entity.reference
+      ? [{ key, row: entity.reference }]
+      : [];
+  });
 }
 
 /** A loaded row's diff; null when it is unchanged or was not loaded. */
@@ -205,21 +250,4 @@ export function fieldDiff(
     renamed:
       entity.renamedFrom !== undefined && getNaturalKeyField(table) === field,
   };
-}
-
-/**
- * Every removed row of `table`, loaded into the cache; empty while diff mode
- * is off. A clear during the load leaves some out, and its redraw follows.
- */
-export async function loadRemoved(table: string): Promise<DiffEntity[]> {
-  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
-    return [];
-  }
-  const keys = [...(await entryList(table))]
-    .filter(([, e]) => e.kind === 'removed')
-    .map(([key]) => key);
-  await loadDiff(table, keys);
-  return keys
-    .map((key) => entityDiff(table, key))
-    .filter((e): e is DiffEntity => e !== null && 'reference' in e);
 }

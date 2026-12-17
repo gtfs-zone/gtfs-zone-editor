@@ -30,11 +30,10 @@ import { TimetableRenderer } from './timetable-renderer';
 import {
   entityDiff,
   loadDiff,
-  loadRemoved,
   onPageDiffChanged,
+  removedEntities,
 } from './page-diff';
-import { removedTripsOf } from '../utils/timetable-trip-diff';
-import type { Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
+import { removedTripsOf, type RemovedTrip } from '../utils/timetable-trip-diff';
 import { contentLeft, tripColumnScrollLeft } from '../utils/timetable-trip';
 import { CONFIG } from '../config';
 import {
@@ -3553,18 +3552,18 @@ export class ScheduleController {
    */
   /**
    * Load the diff of the shown trips for the renderer to read, and return
-   * the reference rows of the trips removed from this timetable. A removed
-   * trip names the route's reference id when the route was renamed.
+   * the trips removed from this timetable. A removed trip names the route's
+   * reference id when the route was renamed.
    */
   private async loadTripsDiff(
     route_id: string,
     service_id: string,
     direction_id: string,
     tripIds: string[]
-  ): Promise<Row[]> {
+  ): Promise<RemovedTrip[]> {
     const [, removed] = await Promise.all([
       loadDiff('trips', tripIds),
-      loadRemoved('trips'),
+      removedEntities('trips'),
       loadDiff('routes', [route_id]),
     ]);
     const routeRename = entityDiff('routes', route_id)?.renamedFrom;

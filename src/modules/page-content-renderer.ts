@@ -32,6 +32,7 @@ import {
   LocationGroupViewDependencies,
 } from './location-group-view-controller';
 import { ShapeViewController } from './shape-view-controller';
+import { renderRemovedEntity } from './removed-entity-view';
 import {
   installInlineEditableFields,
   renderInlineEntityFields,
@@ -352,6 +353,9 @@ export class PageContentRenderer {
       case 'shape':
         map.highlightShape(pageState.shape_id);
         break;
+      case 'removed':
+        // Not in live: keep the camera where the click that opened it was.
+        break;
       default:
         // home and service: no single object to focus, frame the whole feed
         map.focusFeed();
@@ -400,6 +404,8 @@ export class PageContentRenderer {
           return await this.shapeViewController.renderShapeView(
             pageState.shape_id
           );
+        case 'removed':
+          return await renderRemovedEntity(pageState.table, pageState.key);
         default:
           // TypeScript should prevent this, but fallback to home
           return await this.renderHome();

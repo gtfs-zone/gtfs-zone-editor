@@ -386,8 +386,8 @@ export class MapController {
       onEmptyClick: () => {
         void this.handleEmptyClick();
       },
-      onDiffFeatureClick: (props, at) => {
-        void this.diffLayers?.open(props, at);
+      onDiffFeatureClick: (props) => {
+        void this.diffLayers?.open(props);
       },
     };
 

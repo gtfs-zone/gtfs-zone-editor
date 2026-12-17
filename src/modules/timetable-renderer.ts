@@ -60,8 +60,8 @@ import { diffDot, diffOldValueHtml } from '../utils/diff-field';
 import {
   renderRemovedTrips,
   tripColumnTint,
+  type RemovedTrip,
 } from '../utils/timetable-trip-diff';
-import type { Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import {
   renderTrashIcon,
   renderRouteWaypointsIcon,
@@ -169,7 +169,7 @@ export class TimetableRenderer {
     pendingRef: StopTimeRef | undefined,
     provisionalFields: readonly string[],
     mode: TimetableViewMode,
-    removedTrips: readonly Row[] = []
+    removedTrips: readonly RemovedTrip[] = []
   ): string {
     this.mode = mode;
     // An on-demand row needs its two window sub-rows even on a feed that has no

@@ -8,7 +8,7 @@
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
 import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import type { Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
-import type { DiffEntity, DiffEntry } from '../feed/feed-diff';
+import type { DiffEntry } from '../feed/feed-diff';
 import { t } from '../i18n/messages';
 import { diffDot } from './diff-field';
 
@@ -21,25 +21,27 @@ export interface ShownTimetable {
   direction_id: string;
 }
 
+export interface RemovedTrip {
+  key: string;
+  row: Row;
+}
+
 /**
- * The reference rows of the removed trips that ran in `shown`, by trip_id.
- * A trip with no direction_id runs in the `''` direction, as the grid has it.
+ * The removed trips that ran in `shown`, by trip_id. A trip with no
+ * direction_id runs in the `''` direction, as the grid has it.
  */
 export function removedTripsOf(
-  removed: readonly DiffEntity[],
+  removed: readonly RemovedTrip[],
   shown: ShownTimetable
-): Row[] {
+): RemovedTrip[] {
   return removed
-    .flatMap((entity) =>
-      entity.kind === 'removed' && entity.reference ? [entity.reference] : []
-    )
     .filter(
-      (row) =>
+      ({ row }) =>
         shown.routeIds.includes(row.route_id ?? '') &&
         row.service_id === shown.service_id &&
         (row.direction_id ?? '') === shown.direction_id
     )
-    .sort((a, b) => (a.trip_id ?? '').localeCompare(b.trip_id ?? ''));
+    .sort((a, b) => (a.row.trip_id ?? '').localeCompare(b.row.trip_id ?? ''));
 }
 
 // Whole class names, so Tailwind finds them in the source.
@@ -65,19 +67,19 @@ function tripLabel(row: Row): string {
  * The list under the grid of trips removed from the shown timetable; empty
  * when there are none.
  */
-export function renderRemovedTrips(rows: readonly Row[]): string {
-  if (rows.length === 0) {
+export function renderRemovedTrips(trips: readonly RemovedTrip[]): string {
+  if (trips.length === 0) {
     return '';
   }
-  const items = rows
-    .map((row) => {
+  const items = trips
+    .map(({ key, row }) => {
       const label = tripLabel(row);
-      return `<li class="flex items-center gap-1" data-removed-trip="${escapeHtml(row.trip_id ?? '')}">${diffDot('removed', false)}<code class="text-error">${escapeHtml(row.trip_id ?? '')}</code>${label ? `<span class="truncate opacity-70">${escapeHtml(label)}</span>` : ''}</li>`;
+      return `<li class="flex items-center gap-1" data-removed-trip="${escapeHtml(key)}">${diffDot('removed', false)}<code class="text-error">${escapeHtml(row.trip_id ?? '')}</code>${label ? `<span class="truncate opacity-70">${escapeHtml(label)}</span>` : ''}</li>`;
     })
     .join('');
   return `
     <section class="shrink-0 max-h-32 overflow-y-auto border-t border-base-300 px-2 py-1 text-xs" data-diff-removed-trips>
-      <h3 class="font-semibold text-error">${escapeHtml(t('tt.diffRemovedTrips', { count: formatNumber(rows.length) }))}</h3>
+      <h3 class="font-semibold text-error">${escapeHtml(t('tt.diffRemovedTrips', { count: formatNumber(trips.length) }))}</h3>
       <ul class="flex flex-wrap gap-x-4 gap-y-0.5">${items}</ul>
     </section>
   `;
