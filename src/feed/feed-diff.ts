@@ -70,6 +70,7 @@ import {
   stopTimesTrip,
   tripsOf,
 } from './diff-stop-times';
+import { diffGeometry, type DiffGeometry } from './diff-geometry';
 import type { ReferenceStore } from './feed-reference';
 import { firstValue, keyOf, rowByKey } from './patch-apply';
 import type { TouchedKeys } from './patch-build';
@@ -934,6 +935,30 @@ export class FeedDiff {
         at.liveRow ??
         (at.liveKey === null ? null : rowByKey(live, table, at.liveKey)),
     };
+  }
+
+  /** Map geometry of the stops, shapes and stop lists that differ. */
+  geometry(live: ReferenceStore): DiffGeometry {
+    const group = (table: 'shapes' | 'stop_times') => {
+      const kind = GROUP_DIFFS[table].idKind;
+      return [...(this.groups.get(table)?.entries ?? [])].map(
+        ([key, entry]) => ({
+          key,
+          entry,
+          ids: groupIds(key, this.maps[kind], this.back[kind]),
+        })
+      );
+    };
+    const stops = this.entriesOf('stops').flatMap(([key]) => {
+      const e = this.entity(live, 'stops', key) as DiffEntity | null;
+      return e ? [{ key, entry: e, reference: e.reference, live: e.live }] : [];
+    });
+    return diffGeometry(this.ref, live, {
+      stops,
+      shapes: group('shapes'),
+      trips: group('stop_times'),
+      stopRenames: this.maps.stop_id,
+    });
   }
 }
 
