@@ -125,7 +125,6 @@ import {
   loadDiff,
   removedEntities,
 } from './page-diff';
-import { pageStateHref } from './page-state-manager';
 import { diffEntryPage } from '../utils/diff-changes';
 import { diffBadge, diffDot, diffOldValueHtml } from '../utils/diff-field';
 import {
@@ -502,7 +501,7 @@ export class PageContentRenderer {
     const removedAgencies = renderRemovedList(
       (await removedEntities('agency')).map(({ key, row }) => ({
         label: renderCardLabel(getAgencyDisplay(row)),
-        href: removedEntityHref('agency', key),
+        page: diffEntryPage('agency', { kind: 'removed', key }, null),
       }))
     );
     const agenciesBox = this.listBoxes.slot(
@@ -956,9 +955,9 @@ export class PageContentRenderer {
     const goneServices = renderRemovedList(
       [...serviceDiff.gone].map(([sid, count]) => ({
         label: `${escapeHtml(sid)} <span class="opacity-70">${t('count.trips', { count })}</span>`,
-        href: calendarServiceIds.has(sid)
-          ? pageStateHref({ type: 'service', service_id: sid })
-          : removedEntityHref('calendar', sid),
+        page: calendarServiceIds.has(sid)
+          ? { type: 'service', service_id: sid }
+          : diffEntryPage('calendar', { kind: 'removed', key: sid }, null),
       }))
     );
 
@@ -2165,10 +2164,4 @@ export class PageContentRenderer {
     console.log(`[PageContentRenderer] Deleted pathway ${pathway_id}`);
     await navigateToHome();
   }
-}
-
-/** A removed entity's page as a link, or null while it has none. */
-function removedEntityHref(table: string, key: string): string | null {
-  const page = diffEntryPage(table, { kind: 'removed', key }, null);
-  return page ? pageStateHref(page) : null;
 }

@@ -9,6 +9,8 @@ import { escapeHtml } from 'gtfs-zone-web-common/util/escape-html';
 import type { Row } from 'gtfs-zone-web-common/gtfs/store/feed-store';
 import type { DiffEntry, DiffKind } from '../feed/feed-diff';
 import { t } from '../i18n/messages';
+import { pageStateHref } from '../modules/page-state-manager';
+import type { PageState } from '../types/page-state';
 import { diffDot } from './diff-field';
 
 /** A row's dot, or nothing when its entry is absent (unchanged). */
@@ -33,21 +35,24 @@ export interface RemovedListItem {
   /** Label HTML, already escaped. */
   label: string;
   /** Where it opens; null renders it without a link. */
-  href: string | null;
+  page: PageState | null;
 }
 
-/** Rows only the reference has, struck under a list. Empty for none. */
+/**
+ * Rows only the reference has, struck under a list. Empty for none. Clicks on
+ * its links are routed by `removed-entity-view`, which keeps `diff=1`.
+ */
 export function renderRemovedList(items: RemovedListItem[]): string {
   if (items.length === 0) {
     return '';
   }
   const rows = items
-    .map(({ label, href }) => {
+    .map(({ label, page }) => {
       const body = `<div class="min-w-0 flex-1 line-through opacity-60">${label}</div>${diffDot('removed', false)}`;
       const cls = 'flex items-center gap-3 px-3 py-2 rounded-lg';
-      return href === null
+      return page === null
         ? `<li><div class="${cls}">${body}</div></li>`
-        : `<li><a class="${cls} hover:bg-base-200" href="${escapeHtml(href)}">${body}</a></li>`;
+        : `<li><a class="${cls} hover:bg-base-200" href="${escapeHtml(pageStateHref(page))}">${body}</a></li>`;
     })
     .join('');
   return `<div class="mt-3" data-diff-removed-list><div class="text-sm text-error px-3">${escapeHtml(t('diff.removed', { count: items.length }))}</div><ul>${rows}</ul></div>`;

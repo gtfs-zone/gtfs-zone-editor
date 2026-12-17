@@ -19,7 +19,6 @@ import { t } from '../i18n/messages';
 import type { ListBoxSlots } from './list-box-slots';
 import type { DiffEntry } from '../feed/feed-diff';
 import { diffEntries, removedEntities } from './page-diff';
-import { pageStateHref } from './page-state-manager';
 import { diffEntryPage } from '../utils/diff-changes';
 import { diffBadge } from '../utils/diff-field';
 import { entryDot, renderRemovedList, withDiffDot } from '../utils/diff-lists';
@@ -200,13 +199,10 @@ export class AgencyViewController {
       accepted.has(normalizeAgencyId(row.agency_id))
     );
     return renderRemovedList(
-      removed.map(({ key, row }) => {
-        const page = diffEntryPage('routes', { kind: 'removed', key }, null);
-        return {
-          label: renderCardLabel(getRouteDisplay(row)),
-          href: page ? pageStateHref(page) : null,
-        };
-      })
+      removed.map(({ key, row }) => ({
+        label: renderCardLabel(getRouteDisplay(row)),
+        page: diffEntryPage('routes', { kind: 'removed', key }, null),
+      }))
     );
   }
 

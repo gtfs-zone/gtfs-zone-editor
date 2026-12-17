@@ -110,12 +110,12 @@ describe('list pieces', () => {
   it('strikes removed rows, linking only those with a page', () => {
     expect(renderRemovedList([])).toBe('');
     const html = renderRemovedList([
-      { label: 'Gone', href: '#agency_id=A' },
-      { label: 'Also gone', href: null },
+      { label: 'Gone', page: { type: 'removed', table: 'agency', key: 'A' } },
+      { label: 'Also gone', page: null },
     ]);
     expect(html).toContain(t('diff.removed', { count: 2 }));
     expect(html).toContain('line-through');
-    expect(html).toContain('href="#agency_id=A"');
+    expect(html).toMatch(/href="#[^"]*removed[^"]*"/);
     expect(html.match(/<a /g)).toHaveLength(1);
   });
 });
