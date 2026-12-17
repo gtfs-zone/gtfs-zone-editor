@@ -11,7 +11,7 @@ export const diffChanges: Translation<typeof en> = {
   'diffChanges.formattingOnly': 'mise en forme seulement',
   'diffChanges.rows':
     'lignes : {added} ajoutées, {changed} modifiées, {removed} supprimées',
-  'diffChanges.removedNoPage': 'supprimé, sans page dans ce flux',
+  'diffChanges.removed': 'supprimé',
   'diffChanges.addedColumns': 'Colonnes ajoutées : ',
   'diffChanges.removedColumns': 'Colonnes supprimées : ',
   'diffChanges.shown': '{shown} sur {total} affichés',

@@ -89,7 +89,7 @@ const MODAL_TABLES: Record<string, 'transfers' | 'translations' | 'levels'> = {
 
 /**
  * Where an entry's link goes, or null when it has none. A removed entity
- * has no live page. A trip-bound entry (trips, a trip's stop_times,
+ * opens its read-only page, built from the reference. A trip-bound entry (trips, a trip's stop_times,
  * frequencies) opens its trip's timetable from `trip`, the live trip row;
  * without one it has no link. Files with no page of their own open in Files.
  */
@@ -99,7 +99,7 @@ export function diffEntryPage(
   trip: Readonly<Record<string, unknown>> | null
 ): PageState | null {
   if (entry.kind === 'removed') {
-    return null;
+    return { type: 'removed', table, key: entry.key };
   }
   if (TRIP_TABLES.has(table)) {
     const route_id = String(trip?.route_id ?? '');
