@@ -172,6 +172,18 @@ has stop_times on the other side. With all this, the diff always equals a
 fresh full diff. `tests/feed-diff.test.ts`, `tests/diff-renames.test.ts`
 and `tests/feed-diff-incremental.test.ts` hold this.
 
+**Geometry.** `diffGeometry` (`src/feed/diff-geometry.ts`) gives the map
+the differing stops, shapes and stop lists as GeoJSON, each feature with
+its table, key, state, side and formatting flag; unchanged elements are
+left out. Stops sit at their live position, removed ones at their
+reference position, and a stop whose coordinates differ as numbers also
+gives its reference point and a move line. A changed shape gives its live
+line, and its reference line when the points differ. A trip with no usable
+shape whose stop list differs gives a line through its stops on each side,
+once per distinct line. It is built on demand from the current entries and
+both stores, so it follows every update; nothing is cached.
+`tests/diff-geometry.test.ts` holds this.
+
 **Cost.** Measured in Node on MBTA (126614 trips, 3.24 M stop_times rows,
 452737 shape points, 2000 frequencies added), on a busy machine, so times
 vary up to twice between runs. The full diff against its own import takes
