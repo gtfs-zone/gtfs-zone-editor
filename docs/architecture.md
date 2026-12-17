@@ -184,6 +184,17 @@ once per distinct line. It is built on demand from the current entries and
 both stores, so it follows every update; nothing is cached.
 `tests/diff-geometry.test.ts` holds this.
 
+**Map.** `DiffLayers` (`src/modules/diff-layers.ts`) draws it while diff
+mode is on, refetching after every summary refresh and dropping a result
+that lands after a newer request. A veil in the base colour dims the
+basemap and the normal layers; above it each state takes its theme colour
+(success, warning, error), the old point or line of a changed element sits
+under the new one hollow or dashed, and a formatting-only change is drawn
+faint. The layers are kept on top of any added later. A click opens the
+live page of the stop, shape or trip's timetable from any side of it; a
+removed element has no page and shows a popup instead.
+`tests/diff-map-style.test.ts` holds this.
+
 **Cost.** Measured in Node on MBTA (126614 trips, 3.24 M stop_times rows,
 452737 shape points, 2000 frequencies added), on a busy machine, so times
 vary up to twice between runs. The full diff against its own import takes
