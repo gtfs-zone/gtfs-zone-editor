@@ -106,18 +106,10 @@ export function onPageDiffChanged(listener: () => void): () => void {
   return () => listeners.delete(listener);
 }
 
-/**
- * Fetch the diff of `keys` in `table` into the cache, so `entityDiff` and
- * `fieldDiff` can answer for them. Does nothing while diff mode is off. The
- * table's entry keys are listed once per clear; only keys among them are
- * fetched, in one call.
- */
-export async function loadDiff(table: string, keys: string[]): Promise<void> {
-  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
-    return;
-  }
-  const feed = deps.feed;
-  const at = epoch;
+function entryList(
+  feed: PageDiffDeps['feed'],
+  table: string
+): Promise<Map<string, DiffEntry>> {
   let list = entryLists.get(table);
   if (!list) {
     list = feed
@@ -131,7 +123,22 @@ export async function loadDiff(table: string, keys: string[]): Promise<void> {
       }
     });
   }
-  const listed = await list;
+  return list;
+}
+
+/**
+ * Fetch the diff of `keys` in `table` into the cache, so `entityDiff` and
+ * `fieldDiff` can answer for them. Does nothing while diff mode is off. The
+ * table's entry keys are listed once per clear; only keys among them are
+ * fetched, in one call.
+ */
+export async function loadDiff(table: string, keys: string[]): Promise<void> {
+  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]) {
+    return;
+  }
+  const feed = deps.feed;
+  const at = epoch;
+  const listed = await entryList(feed, table);
   if (at !== epoch) {
     return;
   }
@@ -150,6 +157,34 @@ export async function loadDiff(table: string, keys: string[]): Promise<void> {
   for (const entity of found) {
     entities.set(entityId(table, entity.key), entity);
   }
+}
+
+/**
+ * Every removed entity of `table`, with its reference row, for a page that
+ * lists what is gone from it (a station's removed platforms). Empty while
+ * diff mode is off.
+ */
+export async function loadRemovedDiff(table: string): Promise<DiffEntity[]> {
+  if (!deps || !pageDiffOn() || !deps.diff.view.summary?.[table]?.removed) {
+    return [];
+  }
+  const at = epoch;
+  const listed = await entryList(deps.feed, table);
+  if (at !== epoch) {
+    return [];
+  }
+  const keys = [...listed]
+    .filter(([, entry]) => entry.kind === 'removed')
+    .map(([key]) => key);
+  await loadDiff(table, keys);
+  if (at !== epoch) {
+    return [];
+  }
+  return keys
+    .map((key) => entityDiff(table, key))
+    .filter(
+      (entity): entity is DiffEntity => entity !== null && 'reference' in entity
+    );
 }
 
 /** A loaded row's diff; null when it is unchanged or was not loaded. */
