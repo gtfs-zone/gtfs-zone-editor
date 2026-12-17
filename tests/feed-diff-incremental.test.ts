@@ -4,7 +4,8 @@
  * re-keys and edits that pair or un-pair a rename included; a patch then
  * its undo gives an empty diff; compaction leaves the diff unchanged; an
  * edit finds renames again only from the first rename step reading a
- * table it touched.
+ * table it touched; a column added to one trip or shape and taken back
+ * again lists no column, and an update reads only the groups it touched.
  * The feed database runs on fake-indexeddb. Node has no OPFS, so base files
  * are bytes in memory, written and read by the real base file format.
  * https://github.com/OpenRailAssociation/gtfs-zone-editor/blob/main/docs/architecture.md#diff-core
@@ -712,5 +713,62 @@ describe('incremental feed diff', () => {
     expect(
       await edit(updateOp('stops', stop, { ...stop, stop_name: 'Other' }))
     ).toEqual(from('stop_id'));
+  });
+
+  it('lists no column once a column added to one trip or shape is taken back', async () => {
+    const o = await opened();
+    const [time] = o.store().stopTimesForTrip('T1');
+    const [point] = o.store().shapeRows('SH2');
+    const cases: [string, Row, Row, string][] = [
+      ['stop_times', time, { ...time, stop_headsign: 'Town' }, 'stop_headsign'],
+      [
+        'shapes',
+        point,
+        { ...point, shape_dist_traveled: '5' },
+        'shape_dist_traveled',
+      ],
+    ];
+    for (const [table, row, withCol, col] of cases) {
+      await o.api.edit(updateOp(table, row, withCol)!);
+      expect(o.api.diffSummary()[table].addedColumns).toEqual([col]);
+      await o.api.undo();
+      expect(o.api.diffSummary()).toEqual({});
+      await o.api.redo();
+      expect(o.api.diffSummary()[table].addedColumns).toEqual([col]);
+      await o.api.edit(updateOp(table, withCol, { ...withCol, [col]: '' })!);
+      expect(o.api.diffSummary()).toEqual({});
+      expect(view(o.live)).toEqual(view(o.fresh()));
+    }
+  });
+
+  it('reads only the touched shapes and trips once their columns are kept', async () => {
+    const o = await opened();
+    const [point] = o.store().shapeRows('SH1');
+    const [time] = o.store().stopTimesForTrip('T1');
+    await o.api.edit(
+      updateOp('shapes', point, { ...point, shape_pt_lat: '46.5' })!
+    );
+    await o.api.edit(
+      updateOp('stop_times', time, { ...time, stop_headsign: 'X' })!
+    );
+    const shapeRows = vi.spyOn(o.store(), 'shapeRows');
+    const tripRows = vi.spyOn(o.store(), 'stopTimesForTrip');
+    const [moved] = o.store().shapeRows('SH1');
+    shapeRows.mockClear();
+    await o.api.edit(
+      updateOp('shapes', moved, { ...moved, shape_pt_lat: '46.6' })!
+    );
+    expect(new Set(shapeRows.mock.calls.map(([id]) => id))).toEqual(
+      new Set(['SH1'])
+    );
+    const [edited] = o.store().stopTimesForTrip('T1');
+    tripRows.mockClear();
+    await o.api.edit(
+      updateOp('stop_times', edited, { ...edited, stop_headsign: 'Y' })!
+    );
+    expect(new Set(tripRows.mock.calls.map(([id]) => id))).toEqual(
+      new Set(['T1'])
+    );
+    expect(view(o.live)).toEqual(view(o.fresh()));
   });
 });

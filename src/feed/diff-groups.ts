@@ -52,6 +52,10 @@ export interface GroupResult {
   entries: Map<string, GroupEntry>;
   addedColumns: string[];
   removedColumns: string[];
+  /** The reference's columns, when the diff read them all. */
+  refPresent?: Set<string>;
+  /** The live columns per group, when the diff read every live group. */
+  live?: GroupPresence;
 }
 
 export function emptyResult(): GroupResult {
@@ -333,5 +337,61 @@ export function oneSidedColumns(
     } else if (presentA.has(col) && !presentB.has(col)) {
       out.removedColumns.push(col);
     }
+  }
+}
+
+/**
+ * Per group id, the columns with a value in any of its rows, and per
+ * distinct column set how many groups have it. Setting a group again
+ * replaces its columns, so a column added to one group and taken back
+ * leaves no count.
+ */
+export class GroupPresence {
+  private byGroup = new Map<string, readonly string[]>();
+  /** Groups per distinct column set; most groups share theirs. */
+  private counts = new Map<readonly string[], number>();
+  private interned = new Map<string, readonly string[]>();
+  /** Sets given more than once (trips sharing a pattern), by identity. */
+  private bySet = new WeakMap<Set<string>, readonly string[]>();
+
+  /** `cols` may be shared with other groups but must not change after. */
+  set(id: string, cols: Set<string>): void {
+    const was = this.byGroup.get(id);
+    if (was) {
+      const n = this.counts.get(was)! - 1;
+      if (n === 0) {
+        this.counts.delete(was);
+      } else {
+        this.counts.set(was, n);
+      }
+    }
+    if (cols.size === 0) {
+      this.byGroup.delete(id);
+      return;
+    }
+    let list = this.bySet.get(cols);
+    if (!list) {
+      const sorted = [...cols].sort();
+      const key = sorted.join('\n');
+      list = this.interned.get(key) ?? sorted;
+      this.interned.set(key, list);
+      this.bySet.set(cols, list);
+    }
+    this.byGroup.set(id, list);
+    this.counts.set(list, (this.counts.get(list) ?? 0) + 1);
+  }
+
+  /** Columns with a value in any group. */
+  present(): Set<string> {
+    const out = new Set<string>();
+    for (const list of this.counts.keys()) {
+      list.forEach((col) => out.add(col));
+    }
+    return out;
+  }
+
+  /** True when any group has a row: every row holds its group id. */
+  hasRows(): boolean {
+    return this.byGroup.size > 0;
   }
 }
