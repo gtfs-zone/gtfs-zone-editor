@@ -394,6 +394,8 @@ export async function showTranslationsModal(
     }
     const feedInfo = feed.table(specStoreName(GTFS_TABLES.FEED_INFO))[0];
     const rows = buildRows(entry, mode, index, feedInfo);
+    // Diff mode turning off mid-read rejects; the redraw that follows the
+    // change draws the matrix again.
     const diff = await loadMatrixDiff(
       entry,
       mode,
@@ -403,7 +405,10 @@ export async function showTranslationsModal(
         ...translations.byRecord.values(),
         ...translations.byField.values(),
       ].flatMap((byKey) => [...byKey.values()])
-    );
+    ).catch((err: unknown) => {
+      console.error('[Translations] diff not read:', err);
+      return null;
+    });
 
     const languages = [...(await scanTranslations()).languages];
     // A language only removed translations use still gets its column.

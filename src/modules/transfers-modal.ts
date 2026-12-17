@@ -142,10 +142,16 @@ async function buildGroups(
     }
   }
   // A group whose live rows are all gone still lists its removed ones.
-  if (pageDiffOn()) {
-    for (const { row } of await removedEntities('transfers')) {
-      groupFor(row.from_stop_id ?? '').removed++;
-    }
+  // Diff mode turning off mid-read rejects; the live groups still list, and
+  // the redraw that follows the change rebuilds them.
+  const removed = pageDiffOn()
+    ? await removedEntities('transfers').catch((err: unknown) => {
+        console.error('[Transfers] removed transfers not read:', err);
+        return [];
+      })
+    : [];
+  for (const { row } of removed) {
+    groupFor(row.from_stop_id ?? '').removed++;
   }
 
   for (const group of byKey.values()) {
