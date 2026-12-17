@@ -46,6 +46,14 @@ export const diff: Translation<typeof en> = {
   'diff.removedPage.rows_one': '{count} Zeile',
   'diff.removedPage.rows_other': '{count} Zeilen',
   'diff.removedPage.moreRows': '{shown} von {total} Zeilen angezeigt',
+  'diff.serviceDates.title': 'Verkehrstage im Vergleich zur Referenz',
+  'diff.serviceDates.runs_one': '{count} Tag neu in Betrieb',
+  'diff.serviceDates.runs_other': '{count} Tage neu in Betrieb',
+  'diff.serviceDates.stopped_one': '{count} Tag nicht mehr in Betrieb',
+  'diff.serviceDates.stopped_other': '{count} Tage nicht mehr in Betrieb',
+  'diff.serviceDates.runsOn': 'Jetzt in Betrieb, nicht in der Referenz: {date}',
+  'diff.serviceDates.stoppedOn':
+    'In der Referenz in Betrieb, jetzt nicht mehr: {date}',
   'diff.fieldChanged': 'Gegenüber der Referenz geändert',
   'diff.fieldFormatting': 'Nur Formatierung: der Wert bedeutet dasselbe',
   'diff.fieldColumnAdded':

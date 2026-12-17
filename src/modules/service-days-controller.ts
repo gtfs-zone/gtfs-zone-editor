@@ -38,6 +38,8 @@ import {
 } from '../utils/weekday-toggles';
 import { defaultServiceRange } from '../utils/default-values';
 import { t, tHtml } from '../i18n/messages';
+import { fieldDiff, loadDiff } from './page-diff';
+import { diffDot } from '../utils/diff-field';
 
 /**
  * ServiceDaysController - Manages GTFS calendar and calendar_dates editing
@@ -230,6 +232,8 @@ export class ServiceDaysController {
     calendar: Calendar | null,
     exceptions: CalendarDates[]
   ): Promise<string> {
+    // The weekday toggles read the row's diff synchronously.
+    await loadDiff('calendar', [service_id]);
     const serviceIdHTML = await this.renderServiceId(service_id, calendar);
     const weeklyPatternHTML = this.renderWeeklyPattern(service_id, calendar);
     const dateRangeHTML = await this.renderDateRange(service_id, calendar);
@@ -284,11 +288,15 @@ export class ServiceDaysController {
       active,
       (key) =>
         `data-service-id="${service_id}" onclick="window.gtfsEditor.serviceDaysController.toggleDay('${service_id}', '${key}')"`,
-      (key) => `
+      (key) => {
+        const diff = fieldDiff('calendar', service_id, key);
+        return `
+        ${diff ? diffDot(diff.state, diff.formatting) : ''}
         <span class="saving-indicator" id="saving-day-${key}-${service_id}" style="display: none;">
           <span class="loading loading-spinner loading-xs"></span>
         </span>
-      `
+      `;
+      }
     );
   }
 

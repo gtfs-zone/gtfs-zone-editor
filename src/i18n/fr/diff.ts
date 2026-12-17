@@ -46,6 +46,15 @@ export const diff: Translation<typeof en> = {
   'diff.removedPage.rows_one': '{count} ligne',
   'diff.removedPage.rows_other': '{count} lignes',
   'diff.removedPage.moreRows': '{shown} lignes affichées sur {total}',
+  'diff.serviceDates.title': 'Jours de circulation, comparés à la référence',
+  'diff.serviceDates.runs_one': '{count} jour circule désormais',
+  'diff.serviceDates.runs_other': '{count} jours circulent désormais',
+  'diff.serviceDates.stopped_one': '{count} jour ne circule plus',
+  'diff.serviceDates.stopped_other': '{count} jours ne circulent plus',
+  'diff.serviceDates.runsOn':
+    'Circule désormais, pas dans la référence : {date}',
+  'diff.serviceDates.stoppedOn':
+    'Circulait dans la référence, plus maintenant : {date}',
   'diff.fieldChanged': 'Modifié par rapport à la référence',
   'diff.fieldFormatting':
     'Mise en forme seulement : la valeur se lit de la même façon',

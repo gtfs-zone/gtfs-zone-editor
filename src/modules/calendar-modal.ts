@@ -16,7 +16,9 @@ import {
   getServiceColor,
   isServiceActive,
   loadTripCounts,
+  loadServiceDiffs,
   NO_DATE,
+  referenceDayBounds,
   renderNoTimeline,
   renderServiceTimelineFrame,
   renderServiceTimelineRows,
@@ -31,6 +33,7 @@ import {
 } from 'gtfs-zone-web-common/ui/lazy-list';
 import { renderModalLoading } from '../utils/modal-loading';
 import { t } from '../i18n/messages';
+import { onPageDiffChanged } from './page-diff';
 
 export interface CalendarModalDeps {
   feed: EditorFeed;
@@ -87,9 +90,10 @@ interface CalendarIndex {
 type Exceptions = Record<string, unknown>[];
 
 async function loadCalendarIndex(feed: EditorFeed): Promise<CalendarIndex> {
-  const [bounds, tripCounts] = await Promise.all([
+  const [bounds, tripCounts, reference] = await Promise.all([
     feed.exceptionBounds(),
     loadTripCounts(feed),
+    referenceDayBounds(),
   ]);
   const calendar = new Map<string, Record<string, unknown>>();
   for (const row of feed.table('calendar')) {
@@ -131,6 +135,10 @@ async function loadCalendarIndex(feed: EditorFeed): Promise<CalendarIndex> {
       }
     }
     runs.set(sid, { first, last: last === '' ? NO_DATE : last });
+  }
+  // Days a service no longer runs on are marked on the axis too.
+  if (reference) {
+    widen(reference.first, reference.last);
   }
   const order = [...ids].sort((aId, bId) => {
     const a = runs.get(aId)!;
@@ -373,16 +381,19 @@ export async function showCalendarModal(
       pageSize: CONFIG.MODAL_LIST_ROWS,
       renderPage: async (slice) => {
         await loadServiceExceptions(slice);
-        const entries: Array<[string, ServiceData]> = slice.map((sid) => [
-          sid,
-          {
-            calendar: idx.calendar.get(sid) ?? null,
-            exceptions: serviceExceptions.get(sid) ?? [],
-            color: idx.color.get(sid) ?? '',
-            label: sid,
-          },
-        ]);
-        return renderServiceTimelineRows(frame, entries, {
+        const data = new Map<string, ServiceData>(
+          slice.map((sid) => [
+            sid,
+            {
+              calendar: idx.calendar.get(sid) ?? null,
+              exceptions: serviceExceptions.get(sid) ?? [],
+              color: idx.color.get(sid) ?? '',
+              label: sid,
+            },
+          ])
+        );
+        await loadServiceDiffs(data);
+        return renderServiceTimelineRows(frame, [...data], {
           tripCounts: idx.tripCounts,
         });
       },
@@ -448,39 +459,53 @@ export async function showCalendarModal(
       });
   };
 
-  await showSharedCalendarModal({
-    title: t('cal.title'),
-    codec: GTFS_DATE_CODEC,
-    weekStart: CONFIG.WEEK_START,
-    today: todayGtfsDate,
-    tabs: [
-      { key: 'month', label: t('cal.monthGrid'), render: renderGrid },
-      {
-        key: 'timeline',
-        label: t('cal.timeline'),
-        monthless: true,
-        render: renderTimeline,
-      },
-    ],
-    onMount: (handle) => {
-      root = handle.root;
-      redrawModal = handle.redraw;
-      openService = (sid) => {
-        handle.close();
-        deps.onServiceClick(sid);
-      };
-
-      handle.root.addEventListener('click', (event) => {
-        const source = event.target as HTMLElement | null;
-        const chip = source?.closest<HTMLElement>('.cal-chip');
-        if (chip?.dataset.serviceId) {
-          openService(chip.dataset.serviceId);
-          return;
-        }
-      });
-
-      console.log('[CalendarModal] opened');
-    },
-    onRender: mountLists,
+  // The index's axis and the timeline's marks come from the diff.
+  const unsubscribe = onPageDiffChanged(() => {
+    if (!root?.isConnected) {
+      return;
+    }
+    console.log('[CalendarModal] diff changed, reloading the timeline');
+    index = null;
+    redrawModal();
   });
+
+  try {
+    await showSharedCalendarModal({
+      title: t('cal.title'),
+      codec: GTFS_DATE_CODEC,
+      weekStart: CONFIG.WEEK_START,
+      today: todayGtfsDate,
+      tabs: [
+        { key: 'month', label: t('cal.monthGrid'), render: renderGrid },
+        {
+          key: 'timeline',
+          label: t('cal.timeline'),
+          monthless: true,
+          render: renderTimeline,
+        },
+      ],
+      onMount: (handle) => {
+        root = handle.root;
+        redrawModal = handle.redraw;
+        openService = (sid) => {
+          handle.close();
+          deps.onServiceClick(sid);
+        };
+
+        handle.root.addEventListener('click', (event) => {
+          const source = event.target as HTMLElement | null;
+          const chip = source?.closest<HTMLElement>('.cal-chip');
+          if (chip?.dataset.serviceId) {
+            openService(chip.dataset.serviceId);
+            return;
+          }
+        });
+
+        console.log('[CalendarModal] opened');
+      },
+      onRender: mountLists,
+    });
+  } finally {
+    unsubscribe();
+  }
 }

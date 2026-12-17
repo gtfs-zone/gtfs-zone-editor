@@ -27,6 +27,14 @@ import {
 } from './option-picker-modal';
 import { t } from '../i18n/messages';
 import { notify } from 'gtfs-zone-web-common/ui/notification-system';
+import { diffBadge } from '../utils/diff-field';
+import { pageDiffOn } from './page-diff';
+import {
+  filterServiceDataMap,
+  loadServiceData,
+  renderServiceTimeline,
+  type ServiceDataMap,
+} from './service-timeline';
 
 const CREATE_TIMETABLE_BTN = 'create-timetable-btn';
 const TRIM_TO_FEED_START_BTN = 'trim-to-feed-start-btn';
@@ -91,10 +99,18 @@ export class ServiceViewController {
       const { calendar, calendarDates } =
         await this.getServiceCalendar(service_id);
       const bounds = feedBounds(this.dependencies.feed);
+      // Loaded over the whole feed so the service keeps its timeline colour.
+      const serviceData = pageDiffOn()
+        ? filterServiceDataMap(
+            await loadServiceData(this.dependencies.feed, [service_id]),
+            [service_id]
+          )
+        : null;
 
       const html = `
-        <div class="p-4 space-y-4">
-          ${await this.renderServiceProperties(service_id, calendar, calendarDates, bounds)}
+        <div class="p-4 space-y-4" data-diff-slot>
+          ${await this.renderServiceProperties(service_id, calendar, calendarDates, bounds, serviceData)}
+          ${serviceData ? this.renderDayChanges(serviceData) : ''}
           ${this.renderTimetablesSection(service_id, routes, agencyNameByNormalizedId, tripCountByRoute, calendar, calendarDates)}
         </div>
       `;
@@ -155,8 +171,10 @@ export class ServiceViewController {
     service_id: string,
     calendar: Record<string, unknown>,
     calendarDates: Array<{ date: string; exception_type: string | number }>,
-    bounds: FeedBounds
+    bounds: FeedBounds,
+    serviceData: ServiceDataMap | null
   ): Promise<string> {
+    const diff = serviceData?.get(service_id)?.diff;
     // Use the service days controller to render the weekly pattern editor
     const serviceEditorHTML =
       await this.dependencies.serviceDaysController.renderServiceEditor(
@@ -214,7 +232,7 @@ export class ServiceViewController {
     return `
       <div class="space-y-4">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-lg font-semibold">${t('view.serviceSchedule')}</h2>
+          <h2 class="text-lg font-semibold flex items-center gap-2">${t('view.serviceSchedule')}${diff ? diffBadge(diff) : ''}</h2>
           <div class="flex items-center gap-2">
             <button class="btn btn-xs btn-outline ${TRIM_TO_FEED_START_BTN}" data-service-id="${service_id}" title="${trimTitle}" ${trimDisabled ? 'disabled' : ''}>${t('view.trimToStart')}</button>
             <button class="btn btn-xs btn-outline ${EXTEND_TO_FEED_END_BTN}" data-service-id="${service_id}" title="${extendTitle}" ${extendDisabled ? 'disabled' : ''}>${t('view.extendToEnd')}</button>
@@ -224,6 +242,36 @@ export class ServiceViewController {
         <div class="card bg-base-100 shadow-lg">
           <div class="card-body p-4">
             ${serviceEditorHTML}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  /**
+   * The days the service runs on now and not in the reference, and the other
+   * way round, on its timeline row. Nothing when they are the same days.
+   */
+  private renderDayChanges(serviceData: ServiceDataMap): string {
+    const diff = [...serviceData.values()][0]?.diff;
+    if (!diff || (diff.runs.length === 0 && diff.stopped.length === 0)) {
+      return '';
+    }
+    const counts = [
+      ...(diff.runs.length > 0
+        ? [t('diff.serviceDates.runs', { count: diff.runs.length })]
+        : []),
+      ...(diff.stopped.length > 0
+        ? [t('diff.serviceDates.stopped', { count: diff.stopped.length })]
+        : []),
+    ].join(', ');
+    return `
+      <div class="space-y-2" data-service-day-changes>
+        <h2 class="text-lg font-semibold">${t('diff.serviceDates.title')}</h2>
+        <div class="text-sm opacity-70">${counts}</div>
+        <div class="card bg-base-100 shadow-lg">
+          <div class="card-body p-4">
+            ${renderServiceTimeline(serviceData, { keepOrder: true })}
           </div>
         </div>
       </div>
