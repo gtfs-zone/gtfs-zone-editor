@@ -23,7 +23,9 @@ export type PageLocation =
   | { type: 'pathway'; pathway_id: string }
   | { type: 'zone'; location_id: string }
   | { type: 'location_group'; location_group_id: string }
-  | { type: 'shape'; shape_id: string };
+  | { type: 'shape'; shape_id: string }
+  /** An entity in the diff reference only: a store table and its entry key. */
+  | { type: 'removed'; table: string; key: string };
 
 /**
  * The content modals that live in the URL hash, with `table` naming the pane
@@ -241,6 +243,19 @@ export function isPageState(value: unknown): value is PageState {
       return (
         Object.keys(state).length === 2 &&
         typeof shapeState.shape_id === 'string'
+      );
+    }
+
+    case 'removed': {
+      const removedState = state as {
+        type: string;
+        table?: unknown;
+        key?: unknown;
+      };
+      return (
+        Object.keys(state).length === 3 &&
+        typeof removedState.table === 'string' &&
+        typeof removedState.key === 'string'
       );
     }
 
