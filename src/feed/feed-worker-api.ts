@@ -16,7 +16,8 @@
  *
  * Diff mode: `openReference()` loads the reference file as a second,
  * read-only store and diffs it against the live one; `closeReference()`
- * drops both. `diffSummary`, `diffList` and `diffEntity` read the diff.
+ * drops both. `diffSummary`, `diffList`, `diffEntity` and
+ * `diffGeometry` read the diff.
  */
 
 import type {
@@ -47,6 +48,7 @@ import {
   type DiffEntry,
   type DiffGroupEntity,
 } from './feed-diff';
+import type { DiffGeometry } from './diff-geometry';
 import { FeedReference, type ReferenceStore } from './feed-reference';
 import { MapTiles, type MapRoutesBuilt, type MapTileLayer } from './map-tiles';
 import {
@@ -1075,6 +1077,9 @@ export function feedWorkerApi(
       key: string
     ): DiffEntity | DiffGroupEntity | null =>
       requireDiff().entity(ctx.store(), table, key),
+
+    /** Map geometry of the differing stops, shapes and shapeless stop lists. */
+    diffGeometry: (): DiffGeometry => requireDiff().geometry(ctx.store()),
 
     state: (): FeedState => ({ ...requireState() }),
     versions,

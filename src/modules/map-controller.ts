@@ -12,6 +12,8 @@ import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&ur
 import { registerMapTileProtocol } from './map-tile-protocol';
 import { RouteRenderer } from './route-renderer';
 import { LayerManager } from './layer-manager';
+import { DiffLayers } from './diff-layers';
+import type { DiffController } from './diff-controller';
 import {
   InteractionHandler,
   InteractionCallbacks,
@@ -84,6 +86,7 @@ export class MapController {
   // Core modules
   private routeRenderer: RouteRenderer | null = null;
   private layerManager: LayerManager | null = null;
+  private diffLayers: DiffLayers | null = null;
   private interactionHandler: InteractionHandler | null = null;
   private basemapControl: BasemapControl | null = null;
 
@@ -383,6 +386,9 @@ export class MapController {
       onEmptyClick: () => {
         void this.handleEmptyClick();
       },
+      onDiffFeatureClick: (props, at) => {
+        void this.diffLayers?.open(props, at);
+      },
     };
 
     this.interactionHandler.setCallbacks(interactionCallbacks);
@@ -468,6 +474,19 @@ export class MapController {
   /**
    * Set page state manager for URL integration
    */
+  /** Draw diff mode's layers whenever it is on. */
+  public attachDiff(diff: DiffController): void {
+    if (!this.map || !this.feed || !this.pageStateManager) {
+      throw new Error('[MapController] attachDiff before the map is ready');
+    }
+    this.diffLayers = new DiffLayers(
+      this.map,
+      this.feed,
+      this.pageStateManager
+    );
+    this.diffLayers.attach(diff);
+  }
+
   public setPageStateManager(pageStateManager: PageStateManager): void {
     this.pageStateManager = pageStateManager;
   }
@@ -908,6 +927,7 @@ export class MapController {
    */
   public refreshAccentColor(): void {
     this.layerManager?.refreshAccentColor();
+    this.diffLayers?.refreshColors();
     this.placeMarker?.redraw();
   }
 

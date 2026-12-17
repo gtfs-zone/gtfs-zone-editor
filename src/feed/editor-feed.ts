@@ -42,6 +42,7 @@ import type {
   DiffEntry,
   DiffGroupEntity,
 } from './feed-diff';
+import type { DiffGeometry } from './diff-geometry';
 import type { ExportFileSize } from './feed-export';
 import type { FeedState, NetworksMode } from './feed-log';
 import { QUOTA_MESSAGE } from './quota';
@@ -614,6 +615,14 @@ export class EditorFeed {
     key: string
   ): Promise<DiffEntity | DiffGroupEntity | null> {
     return this.requireClient().call('diffEntity', table, key);
+  }
+
+  /**
+   * GeoJSON of what differs on the map: stops, shapes, and stop lists of
+   * trips without a shape. Unchanged elements are left out.
+   */
+  diffGeometry(): Promise<DiffGeometry> {
+    return this.requireClient().call('diffGeometry');
   }
 
   history(): Promise<(FeedPatchRecord & { applied: boolean })[]> {

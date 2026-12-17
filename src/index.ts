@@ -342,6 +342,7 @@ export class GTFSEditor {
       // Initialize all modules
       await this.mapController.initialize(this.feed, this.routeRefs);
       this.mapController.setPageStateManager(this.pageStateManager);
+      this.mapController.attachDiff(this.diffController);
       this.mapController.setCallbacks({
         onEmptyClick: () => {
           this.pageStateManager.setPageState({ type: 'home' });
