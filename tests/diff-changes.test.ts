@@ -10,6 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiffCounts } from '../src/feed/feed-diff';
 import {
+  diffEntryLabel,
   diffEntryPage,
   diffEntryTripId,
   diffFileName,
@@ -139,5 +140,22 @@ describe('diffEntryPage', () => {
       type: 'home',
       modal: { type: 'files', table: 'booking_rules.txt' },
     });
+  });
+
+  it('opens a whole file in Files, even removed', () => {
+    for (const kind of ['added', 'changed', 'removed'] as const) {
+      expect(diffEntryPage('notes.md', { kind, key: '' }, null)).toEqual({
+        type: 'home',
+        modal: { type: 'files', table: 'notes.md' },
+      });
+    }
+  });
+});
+
+describe('diffEntryLabel', () => {
+  it('names a whole-file entry by its file', () => {
+    expect(diffEntryLabel('notes.md', '')).toBe('notes.md');
+    expect(diffEntryLabel('locations.geojson', 'z1')).toBe('z1');
+    expect(diffEntryLabel('stops', 'S1')).toBe('S1');
   });
 });

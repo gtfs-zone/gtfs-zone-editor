@@ -6,7 +6,7 @@
 import type { DiffCounts, DiffEntry } from '../feed/feed-diff';
 import { firstValue } from '../feed/patch-apply';
 import { timetableModalState, type PageState } from '../types/page-state';
-import { isDiffFile } from '../feed/diff-files';
+import { isDiffFile, WHOLE_FILE } from '../feed/diff-files';
 import { FARES_TABLES } from './fares-tables';
 
 /** A store table's file name: `stops` is `stops.txt`. */
@@ -44,6 +44,14 @@ export function diffFileRows(
         row.counts.removedColumns.length > 0
     )
     .sort((a, b) => b.total - a.total || a.file.localeCompare(b.file));
+}
+
+/**
+ * An entry's label in the Changes list: its key, or the file name for a
+ * file's whole-file entry, whose key is empty.
+ */
+export function diffEntryLabel(table: string, key: string): string {
+  return key === WHOLE_FILE && isDiffFile(table) ? table : key;
 }
 
 /** Store tables whose entries open by a trip's route and service. */
@@ -99,6 +107,10 @@ export function diffEntryPage(
   entry: Pick<DiffEntry, 'kind'> & { key: string },
   trip: Readonly<Record<string, unknown>> | null
 ): PageState | null {
+  // A file as a whole, even removed, opens in Files, which shows the reference.
+  if (entry.key === WHOLE_FILE && isDiffFile(table)) {
+    return { type: 'home', modal: { type: 'files', table } };
+  }
   if (entry.kind === 'removed') {
     return { type: 'removed', table, key: entry.key };
   }
