@@ -33,11 +33,15 @@ import {
   ensureRecords,
   filterRows,
   hasRecordTranslations,
+  placeRemovedTranslations,
   readEntryTranslations,
+  recordKey,
   renderMatrix,
   validateTranslationRow,
   writeCell,
+  type MatrixDiff,
   type MatrixMode,
+  type MatrixRow,
   type MatrixView,
   type SourceIndex,
   type TranslationEntry,
@@ -53,9 +57,123 @@ import {
   languageOptions,
 } from '../utils/constrained-values';
 import { GTFS_TABLES } from '../types/gtfs';
+import { getGTFSPrimaryKey } from 'gtfs-zone-web-common/gtfs/spec/primary-keys';
+import { getEntityDisplay } from '../utils/entity-display';
+import { diffRowKey } from '../utils/diff-table';
+import {
+  entityDiff,
+  fieldDiff,
+  loadDiff,
+  onPageDiffChanged,
+  pageDiffOn,
+  removedEntities,
+} from './page-diff';
+import { translationRecordFields } from '../utils/translation-targets';
 import { t, tHtml } from '../i18n/messages';
 
 export type TranslationsModalDeps = EditableTableDeps;
+
+/**
+ * The diff key of the source row a by record translation names, when the
+ * table is keyed on its record_id (and record_sub_id) alone.
+ */
+function sourceDiffKey(table: string, id: string, sub: string): string | null {
+  const pk = getGTFSPrimaryKey(table);
+  const ids = translationRecordFields(table);
+  if (
+    !ids ||
+    !pk ||
+    (pk.type !== 'natural' && pk.type !== 'composite') ||
+    pk.fields.length > (ids.sub ? 2 : 1)
+  ) {
+    return null;
+  }
+  const row: Record<string, string> = { [ids.id]: id };
+  if (ids.sub) {
+    row[ids.sub] = sub;
+  }
+  return generateCompositeKeyFromRecord(table, row);
+}
+
+/**
+ * Load the diff the matrix shows: its translations, the source rows it lists
+ * and the removed translations naming the entry. Null while diff mode is off.
+ */
+async function loadMatrixDiff(
+  entry: TranslationEntry,
+  mode: MatrixMode,
+  rows: MatrixRow[],
+  ownRows: Record<string, unknown>[]
+): Promise<MatrixDiff | null> {
+  if (!pageDiffOn()) {
+    return null;
+  }
+  const removed = (await removedEntities(STORE)).map((r) => r.row);
+  await loadDiff(
+    STORE,
+    ownRows.map((row) => diffRowKey(STORE, row))
+  );
+
+  const sourceKey = (row: MatrixRow): string | null =>
+    entry.id === 'feed_info'
+      ? 'feed_info'
+      : row.record
+        ? sourceDiffKey(entry.table, row.record.id, row.record.sub)
+        : null;
+  const sourceKeys = rows.flatMap((row) => sourceKey(row) ?? []);
+  if (sourceKeys.length > 0) {
+    await loadDiff(entry.table, sourceKeys);
+  }
+
+  // A ghost by record row reads its text from the removed source row.
+  const removedSources = new Map<string, Record<string, string>>();
+  const ids = translationRecordFields(entry.table);
+  if (mode === 'record' && ids && entry.id !== 'feed_info') {
+    for (const { row } of await removedEntities(entry.table)) {
+      removedSources.set(
+        recordKey(row[ids.id] ?? '', ids.sub ? (row[ids.sub] ?? '') : ''),
+        row
+      );
+    }
+  }
+  const field = entry.fields[0];
+
+  return {
+    removed: placeRemovedTranslations(entry, mode, rows, removed, (id, sub) => {
+      const source = removedSources.get(recordKey(id, sub));
+      if (!source) {
+        return null;
+      }
+      const label = String(getEntityDisplay(entry.table, source).primary);
+      return {
+        original: source[field] ?? '',
+        label: label !== id ? label : '',
+      };
+    }),
+    translation: (row) => {
+      const key = diffRowKey(STORE, row);
+      const entity = entityDiff(STORE, key);
+      if (!entity || entity.kind === 'removed') {
+        return null;
+      }
+      if (entity.kind === 'added') {
+        return { state: 'added', formatting: false, old: null };
+      }
+      const text = fieldDiff(STORE, key, 'translation');
+      return {
+        state: 'changed',
+        formatting: entity.formatting,
+        old: text?.old ?? null,
+      };
+    },
+    source: (row) => {
+      const key = sourceKey(row);
+      return key === null
+        ? null
+        : fieldDiff(entry.table, key, row.field ?? field);
+    },
+  };
+}
 
 /**
  * A table's rows for the matrix: the mirror, or a copy from the worker.
@@ -275,8 +393,26 @@ export async function showTranslationsModal(
       await ensureRecords(entry, index, await rowsOf(entry.file));
     }
     const feedInfo = feed.table(specStoreName(GTFS_TABLES.FEED_INFO))[0];
+    const rows = buildRows(entry, mode, index, feedInfo);
+    const diff = await loadMatrixDiff(
+      entry,
+      mode,
+      rows,
+      [
+        ...translations.byValue.values(),
+        ...translations.byRecord.values(),
+        ...translations.byField.values(),
+      ].flatMap((byKey) => [...byKey.values()])
+    );
 
-    const languages = (await scanTranslations()).languages;
+    const languages = [...(await scanTranslations()).languages];
+    // A language only removed translations use still gets its column.
+    for (const ref of diff?.removed.cells.values() ?? []) {
+      const lang = ref.language ?? '';
+      if (lang !== '' && !languages.includes(lang)) {
+        languages.push(lang);
+      }
+    }
     for (const lang of [...pendingLanguages]) {
       if (languages.includes(lang)) {
         pendingLanguages.delete(lang);
@@ -285,12 +421,13 @@ export async function showTranslationsModal(
     return {
       entry,
       mode,
-      rows: buildRows(entry, mode, index, feedInfo),
+      rows,
       languages: [...languages, ...pendingLanguages],
       pending: new Set(pendingLanguages),
       feedLang: String(feedInfo?.feed_lang ?? ''),
       translations,
       overrides: index ? countOverrides(translations, index) : new Map(),
+      diff,
     };
   };
 
@@ -334,7 +471,8 @@ export async function showTranslationsModal(
     const filter = filterFor(view.entry.id);
     return renderMatrix(
       view,
-      filterRows(view, filter.search, filter.untranslatedOnly)
+      filterRows(view, filter.search, filter.untranslatedOnly),
+      filterRows(view, filter.search, false, view.diff?.removed.ghosts ?? [])
     );
   };
 
@@ -597,6 +735,13 @@ export async function showTranslationsModal(
       field_value: { widthClass: 'min-w-48' },
     },
     validateRow: validateTranslationRow,
+    diffRemovedFilter: (ref) => {
+      const needle = filterFor(ALL_ROWS_ID).search.trim().toLowerCase();
+      return (
+        needle === '' ||
+        Object.values(ref).some((value) => value.toLowerCase().includes(needle))
+      );
+    },
     onInsert: () => void refreshRef.refresh(),
     onRowsChanged: () => void refreshRef.refresh(),
     onDelete: () => void refreshRef.refresh(),
@@ -688,6 +833,10 @@ export async function showTranslationsModal(
 
   installEditableTableHandlers(rawConfig);
   const offEdit = feed.onEdit(onEdit);
+  const offDiff = onPageDiffChanged(() => {
+    console.log('[Translations] diff changed, refreshing');
+    void refreshRef.refresh();
+  });
   const tabs = routeSidebarTabs(
     'translations',
     initialId ?? entries[0]?.id ?? ALL_ROWS_ID
@@ -749,6 +898,7 @@ export async function showTranslationsModal(
       clearTimeout(searchTimer);
     }
     offEdit();
+    offDiff();
     uninstallEditableTableHandlers(RAW_INSTANCE_ID);
     if (pendingLanguages.size > 0) {
       console.log(

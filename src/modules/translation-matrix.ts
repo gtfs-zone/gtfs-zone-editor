@@ -16,6 +16,8 @@ import { generateCompositeKeyFromRecord } from '../utils/gtfs-primary-keys';
 import { deleteOp, insertOp, updateOp } from '../feed/patch-build';
 import { specStoreName, validateFieldValue } from '../utils/spec-field-edit';
 import { yieldToEventLoop } from '../utils/async-yield';
+import { diffDot, diffOldValueHtml } from '../utils/diff-field';
+import type { FieldDiff } from './page-diff';
 import {
   translatableFields,
   translatableTables,
@@ -73,6 +75,32 @@ export interface MatrixRow {
   record?: { id: string; sub: string; label: string };
   /** The feed_info field this row is. */
   field?: string;
+  /** In diff mode, a row only removed translations name: read-only, struck. */
+  ghost?: boolean;
+}
+
+/** How a live translation's text differs from the reference. */
+export interface TranslationTextDiff {
+  state: 'added' | 'changed';
+  formatting: boolean;
+  /** The reference translation; null for an added one. */
+  old: string | null;
+}
+
+/** Where the removed translations of an entry show. */
+export interface RemovedTranslations {
+  /** By `cellId`: the reference row of a removed translation of a live row. */
+  cells: Map<string, Record<string, string>>;
+  /** Rows only removed translations name, after the live rows. */
+  ghosts: MatrixRow[];
+}
+
+/** What the matrix shows in diff mode (ADR 0001). */
+export interface MatrixDiff {
+  removed: RemovedTranslations;
+  translation: (row: Record<string, unknown>) => TranslationTextDiff | null;
+  /** The source field of a by record or feed_info row. */
+  source: (row: MatrixRow) => FieldDiff | null;
 }
 
 export interface MatrixView {
@@ -85,6 +113,8 @@ export interface MatrixView {
   translations: EntryTranslations;
   /** Language -> source value -> records overriding that value. */
   overrides: Map<string, Map<string, number>>;
+  /** Null while diff mode is off. */
+  diff: MatrixDiff | null;
 }
 
 /** What a cell shows and what writing it starts from. */
@@ -102,9 +132,13 @@ function str(value: unknown): string {
   return value === undefined || value === null ? '' : String(value);
 }
 
-function recordKey(id: string, sub: string): string {
+export function recordKey(id: string, sub: string): string {
   // Rendered into data-tr-key, so no NUL: HTML turns it into U+FFFD.
   return JSON.stringify([id, sub]);
+}
+
+export function cellId(rowKey: string, language: string): string {
+  return `${rowKey}\u0000${language}`;
 }
 
 // ─── Spec derivation ──────────────────────────────────────────────────────────
@@ -365,6 +399,68 @@ export function hasRecordTranslations(
   return [...translations.byRecord.values()].some((byKey) => byKey.size > 0);
 }
 
+// ─── Diff ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Place the removed translations naming this entry: in the cell of a live row
+ * when the row they name is still listed, else in a ghost row. A mode shows
+ * only its own kind, as for live translations: by value rows hold by value
+ * translations, by record rows by record ones. `sourceOf` gives a ghost by
+ * record row the text and label its record had in the reference.
+ */
+export function placeRemovedTranslations(
+  entry: TranslationEntry,
+  mode: MatrixMode,
+  rows: MatrixRow[],
+  removed: Record<string, string>[],
+  sourceOf: (
+    id: string,
+    sub: string
+  ) => { original: string; label: string } | null = () => null
+): RemovedTranslations {
+  const listed = new Set(rows.map((row) => row.key));
+  const fields = new Set(entry.fields);
+  const cells = new Map<string, Record<string, string>>();
+  const ghosts = new Map<string, MatrixRow>();
+  for (const ref of removed) {
+    if (
+      str(ref.table_name) !== entry.table ||
+      !fields.has(str(ref.field_name))
+    ) {
+      continue;
+    }
+    const id = str(ref.record_id);
+    let row: MatrixRow;
+    if (entry.id === 'feed_info') {
+      const field = str(ref.field_name);
+      row = { key: field, field, original: '', ghost: true };
+    } else if (mode === 'value') {
+      if (id !== '') {
+        continue;
+      }
+      const value = str(ref.field_value);
+      row = { key: value, original: value, usedBy: 0, ghost: true };
+    } else {
+      if (id === '') {
+        continue;
+      }
+      const sub = str(ref.record_sub_id);
+      const source = sourceOf(id, sub);
+      row = {
+        key: recordKey(id, sub),
+        original: source?.original ?? '',
+        record: { id, sub, label: source?.label ?? '' },
+        ghost: true,
+      };
+    }
+    cells.set(cellId(row.key, str(ref.language)), ref);
+    if (!listed.has(row.key) && !ghosts.has(row.key)) {
+      ghosts.set(row.key, row);
+    }
+  }
+  return { cells, ghosts: [...ghosts.values()] };
+}
+
 // ─── Rows ─────────────────────────────────────────────────────────────────────
 
 export function buildRows(
@@ -450,14 +546,18 @@ export function coverage(view: MatrixView): Map<string, number> {
   return result;
 }
 
-/** Rows matching the search, and missing a language when asked to. */
+/**
+ * Rows matching the search, and missing a language when asked to; `rows`
+ * defaults to the live ones.
+ */
 export function filterRows(
   view: MatrixView,
   search: string,
-  untranslatedOnly: boolean
+  untranslatedOnly: boolean,
+  rows: MatrixRow[] = view.rows
 ): MatrixRow[] {
   const needle = search.trim().toLowerCase();
-  return view.rows.filter((row) => {
+  return rows.filter((row) => {
     if (
       untranslatedOnly &&
       view.languages.every((lang) => shownText(view, row, lang) !== '')
@@ -508,20 +608,86 @@ function renderHeader(view: MatrixView): string {
   return `<tr>${lead}${languages}<th class="w-0"><button type="button" class="btn btn-xs btn-ghost" data-tr-add-lang title="${escapeHtml(t('translations.addLanguage'))}">+</button></th></tr>`;
 }
 
+/** The source text, with its reference value under it when it changed. */
+function renderOriginal(view: MatrixView, row: MatrixRow): string {
+  const cls = 'min-w-48 max-w-96 break-words';
+  if (row.ghost) {
+    return `<td class="${cls}"><span class="line-through opacity-60">${escapeHtml(row.original)}</span></td>`;
+  }
+  const diff =
+    view.mode === 'record' || row.field ? view.diff?.source(row) : null;
+  if (!diff) {
+    return `<td class="${cls}">${escapeHtml(row.original)}</td>`;
+  }
+  const old =
+    diff.old === null
+      ? ''
+      : diffOldValueHtml(
+          diff.old,
+          diff.formatting ? { now: row.original } : {}
+        );
+  return `<td class="${cls}"><div class="flex items-center gap-1">${diffDot(diff.state, diff.formatting)}<span>${escapeHtml(row.original)}</span></div>${old}</td>`;
+}
+
 function renderLead(view: MatrixView, row: MatrixRow): string {
-  const original = `<td class="min-w-48 max-w-96 break-words">${escapeHtml(row.original)}</td>`;
+  const original = renderOriginal(view, row);
+  const struck = row.ghost ? ' line-through opacity-60' : '';
+  const dot = row.ghost ? diffDot('removed', false) : '';
   if (view.entry.id === 'feed_info') {
-    return `<td class="text-xs">${gtfsName(row.field ?? '')}</td>${original}`;
+    return `<td class="text-xs"><div class="flex items-center gap-1">${dot}<span class="${struck}">${gtfsName(row.field ?? '')}</span></div></td>${original}`;
   }
   if (view.mode === 'value') {
-    return `${original}<td class="text-right tabular-nums">${row.usedBy ?? 0}</td>`;
+    return `${original}<td class="text-right tabular-nums"><div class="flex items-center justify-end gap-1">${dot}<span>${row.usedBy ?? 0}</span></div></td>`;
   }
   const record = row.record!;
   const id = record.sub ? `${record.id} / ${record.sub}` : record.id;
   const label = record.label
     ? `<div class="text-xs opacity-60">${escapeHtml(record.label)}</div>`
     : '';
-  return `<td><div class="font-mono text-xs">${escapeHtml(id)}</div>${label}</td>${original}`;
+  return `<td><div class="flex items-center gap-1">${dot}<span class="font-mono text-xs${struck}">${escapeHtml(id)}</span></div>${label}</td>${original}`;
+}
+
+/** A removed translation, struck, with the removed dot. */
+function renderRemovedText(ref: Record<string, string>): string {
+  return `<div class="flex items-center gap-1" data-diff-removed>${diffDot('removed', false)}<span class="line-through opacity-60">${escapeHtml(str(ref.translation))}</span></div>`;
+}
+
+/** A ghost row's cell: its removed translation, if any, and no editor. */
+function renderGhostCell(
+  view: MatrixView,
+  row: MatrixRow,
+  language: string
+): string {
+  const ref = view.diff?.removed.cells.get(cellId(row.key, language));
+  return `<td class="min-w-40">${ref ? renderRemovedText(ref) : ''}</td>`;
+}
+
+/** The dot and old value of a cell's own translation, or its removed one. */
+function cellDiffHtml(
+  view: MatrixView,
+  row: MatrixRow,
+  language: string,
+  own: Record<string, unknown> | undefined
+): { dot: string; below: string } {
+  if (!view.diff) {
+    return { dot: '', below: '' };
+  }
+  if (!own) {
+    const ref = view.diff.removed.cells.get(cellId(row.key, language));
+    return { dot: '', below: ref ? renderRemovedText(ref) : '' };
+  }
+  const diff = view.diff.translation(own);
+  if (!diff) {
+    return { dot: '', below: '' };
+  }
+  const below =
+    diff.old === null
+      ? ''
+      : diffOldValueHtml(
+          diff.old,
+          diff.formatting ? { now: str(own.translation) } : {}
+        );
+  return { dot: diffDot(diff.state, diff.formatting), below };
 }
 
 function renderCell(
@@ -529,6 +695,9 @@ function renderCell(
   row: MatrixRow,
   language: string
 ): string {
+  if (row.ghost) {
+    return renderGhostCell(view, row, language);
+  }
   const cell = cellState(view, row, language);
   const pending = view.pending.has(language) ? ' bg-warning/5' : '';
   let content = '';
@@ -540,22 +709,33 @@ function renderCell(
   if (cell.overrides > 0) {
     content += ` <span class="badge badge-warning badge-xs whitespace-nowrap" title="${escapeHtml(t('translations.overridesTitle'))}">${t('translations.overrides', { count: cell.overrides })}</span>`;
   }
+  const diff = cellDiffHtml(view, row, language, cell.own);
+  if (diff.dot) {
+    content = `<div class="flex items-center gap-1">${diff.dot}<span>${content}</span></div>`;
+  }
+  content += diff.below;
   return `<td class="min-w-40 cursor-text hover:bg-base-200${pending}" data-tr-key="${escapeHtml(row.key)}" data-tr-lang="${escapeHtml(language)}">${content}</td>`;
 }
 
-/** The grid for the rows that passed the filter, capped. */
-export function renderMatrix(view: MatrixView, shown: MatrixRow[]): string {
-  if (view.rows.length === 0) {
+/**
+ * The grid for the rows that passed the filter, capped, then the ghost rows
+ * that did (diff mode).
+ */
+export function renderMatrix(
+  view: MatrixView,
+  shown: MatrixRow[],
+  ghosts: MatrixRow[] = []
+): string {
+  if (view.rows.length === 0 && ghosts.length === 0) {
     return `<p class="text-sm opacity-60 py-4">${t('translations.noValues')}</p>`;
   }
-  if (shown.length === 0) {
+  if (shown.length === 0 && ghosts.length === 0) {
     return `<p class="text-sm opacity-60 py-4">${t('translations.noMatch')}</p>`;
   }
-  const body = shown
-    .slice(0, MATRIX_ROW_LIMIT)
+  const body = [...shown.slice(0, MATRIX_ROW_LIMIT), ...ghosts]
     .map(
       (row) =>
-        `<tr>${renderLead(view, row)}${view.languages.map((lang) => renderCell(view, row, lang)).join('')}<td></td></tr>`
+        `<tr${row.ghost ? ' data-diff-removed' : ''}>${renderLead(view, row)}${view.languages.map((lang) => renderCell(view, row, lang)).join('')}<td></td></tr>`
     )
     .join('');
   const more =
