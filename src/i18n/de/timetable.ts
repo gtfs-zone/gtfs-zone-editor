@@ -75,6 +75,7 @@ export const timetable: Translation<typeof en> = {
   'tt.addFirstTrip': 'Erste Fahrt anlegen',
   'tt.directionNoTrips': '{name}: Keine Fahrten',
   'tt.error': 'Fehler',
+  'tt.diffRemovedTrips': 'Aus diesem Fahrplan entfernte Fahrten: {count}',
   'tt.noTrips':
     'Dieser Feed hat noch keine Fahrten, daher gibt es keinen Fahrplan.',
   'tt.tripNotFound': 'Die Fahrt {trip} gibt es in diesem Feed nicht.',

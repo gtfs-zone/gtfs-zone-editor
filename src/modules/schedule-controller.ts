@@ -27,6 +27,14 @@ import {
   TimetableData,
 } from './timetable-data-processor';
 import { TimetableRenderer } from './timetable-renderer';
+import {
+  diffEntries,
+  entityDiff,
+  loadDiff,
+  onPageDiffChanged,
+  removedEntities,
+} from './page-diff';
+import { removedTripsOf, type RemovedTrip } from '../utils/timetable-trip-diff';
 import { contentLeft, tripColumnScrollLeft } from '../utils/timetable-trip';
 import { CONFIG } from '../config';
 import {
@@ -62,6 +70,7 @@ import {
   navigateToZone,
   openTimetable,
 } from './navigation-actions';
+import { getPageStateManager } from './page-state-manager';
 import {
   TIMETABLE_ADD_DIRECTION,
   TIMETABLE_DIRECTION_TAB,
@@ -313,6 +322,15 @@ export class ScheduleController {
       }
     });
 
+    // The trip columns read the diff from a cache that every change of diff
+    // mode clears; the modal is not the browse panel, so it redraws itself.
+    onPageDiffChanged(() => {
+      if (document.getElementById('schedule-view') && this.currentRouteId) {
+        console.log('[ScheduleController] diff changed, redrawing timetable');
+        void this.refreshCurrentTimetable();
+      }
+    });
+
     // Capture-phase scroll listener: fires synchronously when the user scrolls
     // the timetable, before any edit handlers run.  This is the only reliable
     // way to read scrollLeft, DOM reads inside async handlers always see 0.
@@ -358,6 +376,24 @@ export class ScheduleController {
         if (stop_id) {
           void navigateToStop(stop_id);
         }
+        return;
+      }
+
+      const removedTrip = (e.target as Element)?.closest?.<HTMLAnchorElement>(
+        'a[data-removed-trip]'
+      );
+      if (removedTrip) {
+        // Following the bare href would drop the feed params, `diff=1` with
+        // them. The removed page's state has no modal, so the timetable closes.
+        e.preventDefault();
+        const manager = getPageStateManager();
+        const state = manager.urlToPageState(
+          removedTrip.getAttribute('href')!.replace(/^#/, '')
+        );
+        console.log(
+          `[ScheduleController] opening removed trip ${removedTrip.dataset.removedTrip}`
+        );
+        void manager.navigateTo(state);
         return;
       }
 
@@ -3288,11 +3324,19 @@ export class ScheduleController {
         }
       }
 
+      const removedTrips = await this.loadTripsDiff(
+        route_id,
+        service_id,
+        selectedDirection,
+        timetableData.trips.map((trip) => trip.trip_id)
+      );
+
       return this.renderer.renderTimetableHTML(
         timetableData,
         this.pendingRow?.ref,
         this.provisionalFields,
-        this.viewMode
+        this.viewMode,
+        removedTrips
       );
     } catch (error) {
       console.error('Error rendering schedule:', error);
@@ -3526,6 +3570,41 @@ export class ScheduleController {
    * direction without tearing the modal down. No-op when nothing is displayed
    * and no target names one.
    */
+  /**
+   * Load the diff of the shown trips for the renderer to read, and return
+   * the trips removed from this timetable. A removed trip names the route's
+   * or the service's reference id when it was renamed.
+   */
+  private async loadTripsDiff(
+    route_id: string,
+    service_id: string,
+    direction_id: string,
+    tripIds: string[]
+  ): Promise<RemovedTrip[]> {
+    const [, removed, , calendar, calendarDates] = await Promise.all([
+      loadDiff('trips', tripIds),
+      removedEntities('trips'),
+      loadDiff('routes', [route_id]),
+      diffEntries('calendar'),
+      diffEntries('calendar_dates'),
+    ]);
+    const routeRename = entityDiff('routes', route_id)?.renamedFrom;
+    // A renamed service's entry is keyed by its live service_id: in calendar,
+    // or in calendar_dates when it has no calendar row.
+    const serviceRename =
+      calendar?.get(service_id)?.renamedFrom ??
+      calendarDates?.get(service_id)?.renamedFrom;
+    return removedTripsOf(removed, {
+      routeIds:
+        routeRename === undefined ? [route_id] : [route_id, routeRename],
+      serviceIds:
+        serviceRename === undefined
+          ? [service_id]
+          : [service_id, serviceRename],
+      direction_id,
+    });
+  }
+
   async refreshCurrentTimetable(target?: TimetableTarget): Promise<void> {
     const route_id = target?.route_id ?? this.currentRouteId;
     const service_id = target?.service_id ?? this.currentServiceId;

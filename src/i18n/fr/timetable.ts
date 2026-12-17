@@ -75,6 +75,7 @@ export const timetable: Translation<typeof en> = {
   'tt.addFirstTrip': 'Ajouter le premier voyage',
   'tt.directionNoTrips': '{name} : aucun voyage',
   'tt.error': 'Erreur',
+  'tt.diffRemovedTrips': 'Courses supprimées de cet horaire : {count}',
   'tt.noTrips':
     "Ce flux n'a pas encore de voyage, il n'y a donc pas d'horaire.",
   'tt.tripNotFound': "Le voyage {trip} n'existe pas dans ce flux.",
