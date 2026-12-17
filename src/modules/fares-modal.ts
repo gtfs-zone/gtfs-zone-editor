@@ -39,6 +39,22 @@ import { FARES_TABLES } from '../utils/fares-tables';
 import { routeSidebarTabs } from './routed-sidebar-tabs';
 import { t, tHtml } from '../i18n/messages';
 import { fileNameLink } from 'gtfs-zone-web-common/gtfs/field';
+import {
+  diffEntries,
+  entityDiff,
+  loadDiff,
+  onPageDiffChanged,
+  removedEntities,
+  tableDiffCounts,
+} from './page-diff';
+import { diffRowKey, matchDiffKeys } from '../utils/diff-table';
+import {
+  diffTabCountsHtml,
+  joinMemberChanges,
+  joinPairKey,
+  type JoinRowDiff,
+  type MemberDiff,
+} from '../utils/diff-members';
 
 export type FaresModalDeps = EditableTableDeps;
 
@@ -63,6 +79,8 @@ interface FaresEntry {
   joinColumns?: (deps: FaresModalDeps) => Promise<EditableTableJoinColumn[]>;
   /** A line of explanation shown above the table, as HTML. */
   note?: string;
+  /** The join table its join column edits, whose diff the tab counts too. */
+  joinTable?: string;
 }
 
 /** The two columns of a join table, and how to label what it names. */
@@ -100,12 +118,9 @@ export async function memberJoinColumn(
     members.map((m) => [String(m[spec.memberField] ?? ''), m])
   );
 
-  const byGroup = new Map<string, { value: string; label: string }[]>();
-  for (const row of joins) {
-    const group_id = String(row[spec.groupField] ?? '');
-    const member_id = String(row[spec.memberField] ?? '');
+  const labelOf = (member_id: string): string => {
     const member = memberById.get(member_id);
-    const label = member
+    return member
       ? renderOptionLabel(
           getEntityDisplay(
             specStoreName(spec.memberTable),
@@ -113,8 +128,24 @@ export async function memberJoinColumn(
           )
         ) + (spec.memberSuffix?.(member) ?? '')
       : t('fares.missingMember', { id: member_id, table: spec.memberTable });
+  };
+  const changes = await joinDiff(joinStore, joins, spec);
+
+  const byGroup = new Map<
+    string,
+    { value: string; label: string; diff?: MemberDiff }[]
+  >();
+  for (const row of joins) {
+    const group_id = String(row[spec.groupField] ?? '');
+    const member_id = String(row[spec.memberField] ?? '');
     const list = byGroup.get(group_id) ?? [];
-    list.push({ value: member_id, label });
+    list.push({
+      value: member_id,
+      label: labelOf(member_id),
+      diff: changes?.added.has(joinPairKey(group_id, member_id))
+        ? 'added'
+        : null,
+    });
     byGroup.set(group_id, list);
   }
 
@@ -122,7 +153,19 @@ export async function memberJoinColumn(
     label: spec.label,
     spec: { tableName: spec.joinTable, field: spec.memberField },
     options: spec.options,
-    values: (row) => byGroup.get(String(row[spec.groupField] ?? '')) ?? [],
+    values: (row) => {
+      const group_id = String(row[spec.groupField] ?? '');
+      // A member gone from live may be gone from its table too: its raw id
+      // then reads better than the missing-member warning.
+      const removed = (changes?.removed.get(group_id) ?? []).map(
+        (member_id) => ({
+          value: member_id,
+          label: memberById.has(member_id) ? labelOf(member_id) : member_id,
+          diff: 'removed' as const,
+        })
+      );
+      return [...(byGroup.get(group_id) ?? []), ...removed];
+    },
     apply: async (row, picked) => {
       const group_id = String(row[spec.groupField] ?? '');
       const current = new Set(
@@ -154,6 +197,42 @@ export async function memberJoinColumn(
       );
     },
   };
+}
+
+/**
+ * In diff mode, which members the join table added and removed per group;
+ * null while diff mode is off or the join table does not differ.
+ */
+async function joinDiff(
+  joinStore: string,
+  joins: readonly Record<string, unknown>[],
+  spec: Pick<MemberJoinSpec, 'groupField' | 'memberField'>
+): Promise<ReturnType<typeof joinMemberChanges> | null> {
+  const entries = await diffEntries(joinStore);
+  if (!entries) {
+    return null;
+  }
+  const keys = matchDiffKeys(
+    joins.map((row) => diffRowKey(joinStore, row)),
+    entries
+  );
+  await loadDiff(
+    joinStore,
+    keys.filter((k): k is string => k !== null)
+  );
+  const live: JoinRowDiff[] = joins.map((row, i) => {
+    const key = keys[i];
+    const entity = key ? entityDiff(joinStore, key) : null;
+    return {
+      row,
+      entity:
+        entity && 'reference' in entity
+          ? { kind: entity.kind, reference: entity.reference }
+          : null,
+    };
+  });
+  const removed = (await removedEntities(joinStore)).map(({ row }) => row);
+  return joinMemberChanges(live, removed, spec.groupField, spec.memberField);
 }
 
 /**
@@ -455,6 +534,7 @@ const FARES_ENTRIES: FaresEntry[] = [
     group: 'Geography',
     emptyMessage: emptyState(GTFS_TABLES.AREAS, tHtml('fares.areasHint')),
     note: tHtml('fares.areasNote'),
+    joinTable: GTFS_TABLES.STOP_AREAS,
     joinColumns: async (deps) => [
       await memberJoinColumn(deps, {
         label: t('fares.stops'),
@@ -474,6 +554,7 @@ const FARES_ENTRIES: FaresEntry[] = [
     group: 'Geography',
     emptyMessage: emptyState(GTFS_TABLES.NETWORKS, tHtml('fares.networksHint')),
     note: tHtml('fares.networksNote'),
+    joinTable: GTFS_TABLES.ROUTE_NETWORKS,
     joinColumns: async (deps) => [
       await memberJoinColumn(deps, {
         label: t('fares.routes'),
@@ -499,6 +580,39 @@ const INTRO = `${t('fares.intro', {
 })}
   <a href="https://gtfs.org/documentation/schedule/reference/#fare_productstxt"
      target="_blank" rel="noopener noreferrer" class="link">${t('fares.reference')}</a>.`;
+
+/**
+ * Put each tab's diff counts beside its row count. The scaffold renders the
+ * sidebar from numbers only, so they go in after each render, which redraws
+ * the sidebar and the pane together.
+ */
+function markDiffTabs(paneEl: HTMLElement): void {
+  const box = paneEl.closest('.modal-box');
+  for (const entry of FARES_ENTRIES) {
+    const button = box?.querySelector<HTMLElement>(
+      `[data-sidebar-entry="${CSS.escape(entry.table)}"]`
+    );
+    if (!button) {
+      continue;
+    }
+    button.querySelector('[data-diff-tab]')?.remove();
+    const html = diffTabCountsHtml(
+      [entry.table, entry.joinTable]
+        .filter((table): table is string => table !== undefined)
+        .map((table) => tableDiffCounts(specStoreName(table)))
+    );
+    const badge = button.querySelector('.badge');
+    badge?.classList.toggle('ml-auto', !html);
+    if (html) {
+      if (badge) {
+        badge.insertAdjacentHTML('beforebegin', html);
+      } else {
+        button.insertAdjacentHTML('beforeend', html);
+      }
+      button.querySelector('[data-diff-tab]')?.classList.add('ml-auto');
+    }
+  }
+}
 
 /** `table` is the pane to open on, a fares file name. */
 export async function showFaresModal(
@@ -533,6 +647,9 @@ export async function showFaresModal(
   };
 
   installEditableTableHandlers(tableConfig);
+  // The table redraws itself, but the tab counts and the join columns' members
+  // are read here, per refresh.
+  const unsubscribeDiff = onPageDiffChanged(() => void refreshRef.refresh());
 
   const tabs = routeSidebarTabs('fares', table ?? FARES_ENTRIES[0].table);
   try {
@@ -544,6 +661,7 @@ export async function showFaresModal(
       initialId: table,
       refreshRef,
       onSelect: tabs.onSelect,
+      onPaneRendered: (paneEl) => markDiffTabs(paneEl),
       selectRef: tabs.selectRef,
       entries: FARES_ENTRIES.map((entry) => ({
         id: entry.table,
@@ -557,6 +675,7 @@ export async function showFaresModal(
     });
   } finally {
     tabs.dispose();
+    unsubscribeDiff();
     uninstallEditableTableHandlers(INSTANCE_ID);
   }
 }

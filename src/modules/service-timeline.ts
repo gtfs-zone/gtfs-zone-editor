@@ -22,12 +22,29 @@ import {
 } from 'gtfs-zone-web-common/ui/modal-utils';
 import { t } from '../i18n/messages';
 import { formatDate, weekdayName } from 'gtfs-zone-web-common/i18n/fmt';
+import type { DiffEntity, DiffKind } from '../feed/feed-diff';
+import { diffRowKey, matchDiffKeys } from '../utils/diff-table';
+import { diffDot } from '../utils/diff-field';
+import { diffEntries, entityDiff, loadDiff, pageDiffOn } from './page-diff';
 
 export interface ServiceData {
   calendar: Record<string, unknown> | null;
   exceptions: Record<string, unknown>[];
   color: string;
   label: string;
+  /** How the service differs from the reference, in diff mode. */
+  diff?: ServiceDiff;
+}
+
+/** A live service that differs from the reference (ADR 0001). */
+export interface ServiceDiff {
+  kind: Exclude<DiffKind, 'removed'>;
+  formatting: boolean;
+  renamedFrom?: string;
+  /** Days live runs on and the reference does not, sorted. */
+  runs: string[];
+  /** Days the reference runs on and live does not, sorted. */
+  stopped: string[];
 }
 
 export type ServiceDataMap = Map<string, ServiceData>;
@@ -47,6 +64,9 @@ export interface ServiceTimelineOptions {
   keepOrder?: boolean;
   /** The table is the page's `.scroll-rows` region, with a pinned header. */
   scrollRows?: boolean;
+  /** service_id -> HTML shown after the service's name in place of its own
+   * diff dot, so a row never carries two. */
+  labelMarks?: ReadonlyMap<string, string>;
 }
 
 /** First and last day on a timeline's week axis, as epoch ms. */
@@ -137,6 +157,219 @@ export function isServiceActive(
   return Number(calendar[WEEKDAY_KEYS[dow]]) === 1;
 }
 
+const GTFS_DATE = /^\d{8}$/;
+
+/**
+ * Every day a service runs on: its calendar's weekdays within its range, plus
+ * added exceptions, minus removed ones (as `isServiceActive` reads them).
+ */
+export function serviceRunDays(
+  calendar: Record<string, unknown> | null,
+  exceptions: Record<string, unknown>[]
+): Set<string> {
+  const days = new Set<string>();
+  const start = String(calendar?.start_date ?? '');
+  const end = String(calendar?.end_date ?? '');
+  if (calendar && GTFS_DATE.test(start) && GTFS_DATE.test(end)) {
+    const on = WEEKDAY_KEYS.map((k) => Number(calendar[k]) === 1);
+    const last = parseGTFSDate(end).getTime();
+    for (let ts = parseGTFSDate(start).getTime(); ts <= last; ts += 86400000) {
+      if (on[new Date(ts).getUTCDay()]) {
+        days.add(formatGTFS(new Date(ts)));
+      }
+    }
+  }
+  // The first exception of a date wins, as in isServiceActive.
+  const seen = new Set<string>();
+  for (const ex of exceptions) {
+    const date = String(ex.date);
+    if (seen.has(date)) {
+      continue;
+    }
+    seen.add(date);
+    if (Number(ex.exception_type) === 1) {
+      days.add(date);
+    } else if (Number(ex.exception_type) === 2) {
+      days.delete(date);
+    }
+  }
+  return days;
+}
+
+/** Days `live` runs on that `reference` does not, and the other way round. */
+export function serviceDayChanges(
+  reference: Pick<ServiceData, 'calendar' | 'exceptions'>,
+  live: Pick<ServiceData, 'calendar' | 'exceptions'>
+): { runs: string[]; stopped: string[] } {
+  const before = serviceRunDays(reference.calendar, reference.exceptions);
+  const now = serviceRunDays(live.calendar, live.exceptions);
+  return {
+    runs: [...now].filter((d) => !before.has(d)).sort(),
+    stopped: [...before].filter((d) => !now.has(d)).sort(),
+  };
+}
+
+/**
+ * The service_id a calendar_dates entry key names: keys are
+ * `service_id:date`, with `#n` on a duplicate. A renamed service with no
+ * calendar row has one entry keyed by its bare service_id, which this cannot
+ * tell apart, so callers check the loaded rows.
+ */
+export function calendarDateKeyService(key: string): string {
+  const base = key.replace(/#\d+$/, '');
+  const at = base.lastIndexOf(':');
+  return at < 0 ? base : base.slice(0, at);
+}
+
+function rowEntity(table: string, key: string): DiffEntity | null {
+  const entity = entityDiff(table, key);
+  return entity && 'reference' in entity ? entity : null;
+}
+
+/**
+ * Set `diff` on each service of `data` (or of `only`) that differs from the
+ * reference: its calendar row or any of its calendar_dates. Its reference
+ * side is the live rows with the differing ones swapped for their reference
+ * rows. Does nothing while diff mode is off.
+ */
+export async function loadServiceDiffs(
+  data: ServiceDataMap,
+  only?: Iterable<string>
+): Promise<void> {
+  if (!pageDiffOn()) {
+    return;
+  }
+  const [calendarEntries, dateEntries] = await Promise.all([
+    diffEntries('calendar'),
+    diffEntries('calendar_dates'),
+  ]);
+  if (!calendarEntries && !dateEntries) {
+    return;
+  }
+  const dateKeysOf = new Map<string, string[]>();
+  for (const key of dateEntries?.keys() ?? []) {
+    for (const sid of new Set([calendarDateKeyService(key), key])) {
+      const list = dateKeysOf.get(sid) ?? [];
+      dateKeysOf.set(sid, list);
+      list.push(key);
+    }
+  }
+  const ids = (only ? [...new Set(only)] : [...data.keys()]).filter((sid) =>
+    data.has(sid)
+  );
+  await Promise.all([
+    loadDiff(
+      'calendar',
+      ids.filter((sid) => calendarEntries?.has(sid))
+    ),
+    loadDiff(
+      'calendar_dates',
+      ids.filter((sid) => dateEntries?.has(sid))
+    ),
+  ]);
+  // Rows of a renamed service that are gone from live keep their old id.
+  const renamedFrom = (sid: string): string | undefined =>
+    rowEntity('calendar', sid)?.renamedFrom ??
+    rowEntity('calendar_dates', sid)?.renamedFrom;
+  const keysOf = (sid: string): string[] => {
+    const from = renamedFrom(sid);
+    return [
+      ...(dateKeysOf.get(sid) ?? []),
+      ...(from === undefined ? [] : (dateKeysOf.get(from) ?? [])),
+    ];
+  };
+  const changed = ids.filter(
+    (sid) => calendarEntries?.has(sid) || keysOf(sid).length > 0
+  );
+  await loadDiff('calendar_dates', changed.flatMap(keysOf));
+
+  for (const sid of changed) {
+    const sd = data.get(sid)!;
+    const calendar = rowEntity('calendar', sid);
+    const from = renamedFrom(sid);
+    const ownIds = new Set([sid, from]);
+    const dates = keysOf(sid).flatMap((key) => {
+      const entity = rowEntity('calendar_dates', key);
+      const row = entity?.live ?? entity?.reference;
+      return entity && ownIds.has(row?.service_id) ? [entity] : [];
+    });
+    if (!calendar && dates.length === 0) {
+      continue;
+    }
+    const liveKeys = dateEntries
+      ? matchDiffKeys(
+          sd.exceptions.map((row) => diffRowKey('calendar_dates', row)),
+          dateEntries
+        )
+      : sd.exceptions.map(() => null);
+    const reference = {
+      calendar: calendar ? calendar.reference : sd.calendar,
+      exceptions: [
+        ...sd.exceptions.filter((_, i) => liveKeys[i] === null),
+        // A renamed service's own entry carries only its service_id.
+        ...dates.flatMap((e) =>
+          e.reference?.date !== undefined ? [e.reference] : []
+        ),
+      ],
+    };
+    const involved = calendar ? [calendar, ...dates] : dates;
+    sd.diff = {
+      kind:
+        calendar?.kind === 'added' ||
+        (reference.calendar === null && reference.exceptions.length === 0)
+          ? 'added'
+          : 'changed',
+      formatting: involved.every((e) => e.kind === 'changed' && e.formatting),
+      renamedFrom: from,
+      ...serviceDayChanges(reference, sd),
+    };
+  }
+  console.log(
+    `[ServiceTimeline] ${changed.length} of ${ids.length} service(s) differ from the reference`
+  );
+}
+
+/**
+ * The first and last day the reference's differing calendar rows and
+ * calendar_dates entries name, so an axis drawn from live data can widen to
+ * days a service no longer runs on. Null while diff mode is off or when
+ * neither table differs.
+ */
+export async function referenceDayBounds(): Promise<{
+  first: string;
+  last: string;
+} | null> {
+  if (!pageDiffOn()) {
+    return null;
+  }
+  const [calendarEntries, dateEntries] = await Promise.all([
+    diffEntries('calendar'),
+    diffEntries('calendar_dates'),
+  ]);
+  const days: string[] = [];
+  for (const key of dateEntries?.keys() ?? []) {
+    const date = key.replace(/#\d+$/, '').split(':').pop() ?? '';
+    if (GTFS_DATE.test(date)) {
+      days.push(date);
+    }
+  }
+  const calendarKeys = [...(calendarEntries ?? [])]
+    .filter(([, e]) => e.kind !== 'added')
+    .map(([key]) => key);
+  await loadDiff('calendar', calendarKeys);
+  for (const key of calendarKeys) {
+    const ref = rowEntity('calendar', key)?.reference ?? null;
+    if (calendarRuns(ref)) {
+      days.push(String(ref.start_date), String(ref.end_date));
+    }
+  }
+  if (days.length === 0) {
+    return null;
+  }
+  days.sort();
+  return { first: days[0], last: days[days.length - 1] };
+}
+
 /**
  * Every service with its calendar row, colored by its place among all the
  * feed's service ids. Exceptions are read for `only` when given (the
@@ -185,6 +418,7 @@ export async function loadServiceData(
       label: sid,
     });
   });
+  await loadServiceDiffs(result, wanted ?? undefined);
 
   return result;
 }
@@ -326,8 +560,32 @@ function hexToRgba(hex: string, alpha: number): string {
  * @param pct horizontal position of the line within the cell, 0-100.
  */
 function todayLineStyle(pct: number): string {
+  return `background-image:${todayLineImage(pct)}`;
+}
+
+function todayLineImage(pct: number): string {
   const c = 'color-mix(in srgb, var(--color-base-content) 35%, transparent)';
-  return `background-image:linear-gradient(to right, transparent calc(${pct}% - 0.5px), ${c} calc(${pct}% - 0.5px), ${c} calc(${pct}% + 0.5px), transparent calc(${pct}% + 0.5px))`;
+  return `linear-gradient(to right, transparent calc(${pct}% - 0.5px), ${c} calc(${pct}% - 0.5px), ${c} calc(${pct}% + 0.5px), transparent calc(${pct}% + 0.5px))`;
+}
+
+/**
+ * A strip along a week cell's bottom edge, one seventh per day: success where
+ * the service now runs and the reference did not, error where it no longer
+ * runs. Drawn as a background so it stays inside the table layout.
+ */
+function dayStripImage(marks: Array<'runs' | 'stopped' | null>): string {
+  const stops = marks.map((mark, day) => {
+    const color =
+      mark === 'runs'
+        ? 'var(--color-success)'
+        : mark === 'stopped'
+          ? 'var(--color-error)'
+          : 'transparent';
+    const from = ((day / 7) * 100).toFixed(2);
+    const to = (((day + 1) / 7) * 100).toFixed(2);
+    return `${color} ${from}% ${to}%`;
+  });
+  return `linear-gradient(to right, ${stops.join(', ')})`;
 }
 
 const THREE_YEARS_MS = 3 * 365.25 * 24 * 60 * 60 * 1000;
@@ -384,7 +642,16 @@ export function timelineSpan(data: ServiceDataMap): TimelineSpan | null {
   let maxTs = -Infinity;
   let neverRun = 0;
   for (const [, sd] of data) {
-    const { first, last } = serviceDateBounds(sd);
+    let { first, last } = serviceDateBounds(sd);
+    // Days a service no longer runs on still need a column to be marked in.
+    const stopped = sd.diff?.stopped ?? [];
+    if (stopped.length > 0) {
+      first = stopped[0] < first ? stopped[0] : first;
+      last =
+        last === NO_DATE || stopped[stopped.length - 1] > last
+          ? stopped[stopped.length - 1]
+          : last;
+    }
     const s = parseGTFSDate(first).getTime();
     const e = parseGTFSDate(last).getTime();
     if (first === NO_DATE || !isFinite(s) || !isFinite(e)) {
@@ -516,6 +783,13 @@ export function renderServiceTimelineRows(
       for (const ex of sd.exceptions) {
         excByDate.set(String(ex.date), Number(ex.exception_type));
       }
+      const dayDiff = new Map<string, 'runs' | 'stopped'>();
+      for (const date of sd.diff?.runs ?? []) {
+        dayDiff.set(date, 'runs');
+      }
+      for (const date of sd.diff?.stopped ?? []) {
+        dayDiff.set(date, 'stopped');
+      }
 
       const cells = weeks
         .map((weekStart, weekIndex) => {
@@ -537,8 +811,22 @@ export function renderServiceTimelineRows(
           // trigger under the pointer, so hovering a tick shows the exception
           // date while the rest of the highlighted span shows the service dates.
           const ticks: string[] = [];
+          const marks: Array<'runs' | 'stopped' | null> = [];
+          const diffTips: string[] = [];
           for (let day = 0; day < 7; day++) {
             const dateStr = formatGTFS(new Date(weekStartTs + day * 86400000));
+            const mark = dayDiff.get(dateStr) ?? null;
+            marks.push(mark);
+            if (mark) {
+              diffTips.push(
+                t(
+                  mark === 'runs'
+                    ? 'diff.serviceDates.runsOn'
+                    : 'diff.serviceDates.stoppedOn',
+                  { date: formatGtfsDateWithWeekday(dateStr) }
+                )
+              );
+            }
             const excType = excByDate.get(dateStr);
             if (excType === 1) {
               ticks.push(
@@ -567,17 +855,44 @@ export function renderServiceTimelineRows(
           // whole span reads as one tooltip. A week is not a meaningful unit
           // here (a service can start or end mid-week), so cells outside the
           // range say nothing at all.
-          const tipAttr = isActive
-            ? ` data-tooltip-content="${escapeHtml(formatGtfsDateRange(calStart!, calEnd!))}"`
-            : '';
-          const triggerClass = isActive ? ' field-tooltip-trigger' : '';
+          const tips = [
+            ...(isActive ? [formatGtfsDateRange(calStart!, calEnd!)] : []),
+            ...diffTips,
+          ];
+          // The portal renders the content as HTML: each line is escaped,
+          // then the whole attribute.
+          const tipAttr =
+            tips.length > 0
+              ? ` data-tooltip-content="${escapeHtml(tips.map((tip) => escapeHtml(tip)).join('<br>'))}"`
+              : '';
+          const triggerClass = tips.length > 0 ? ' field-tooltip-trigger' : '';
 
           const styles: string[] = [];
           if (isActive) {
             styles.push(`background-color:${hexToRgba(sd.color, 0.2)}`);
           }
+          const images: Array<{ image: string; size: string; at: string }> = [];
+          if (diffTips.length > 0) {
+            images.push({
+              image: dayStripImage(marks),
+              size: '100% 3px',
+              at: 'bottom',
+            });
+          }
           if (weekIndex === todayWeekIndex) {
-            styles.push(todayLineStyle(((todayDayIndex + 0.5) / 7) * 100));
+            images.push({
+              image: todayLineImage(((todayDayIndex + 0.5) / 7) * 100),
+              size: '100% 100%',
+              at: 'center',
+            });
+          }
+          if (images.length > 0) {
+            styles.push(
+              `background-image:${images.map((i) => i.image).join(',')}`,
+              `background-size:${images.map((i) => i.size).join(',')}`,
+              `background-position:${images.map((i) => i.at).join(',')}`,
+              'background-repeat:no-repeat'
+            );
           }
           return `<td class="w-5 min-w-5 h-7 border-r border-base-300/20 text-center align-middle leading-none${triggerClass}" style="${styles.join(';')}"${tipAttr}>${ticks.join('')}</td>`;
         })
@@ -587,6 +902,7 @@ export function renderServiceTimelineRows(
         <span class="inline-flex items-center gap-1 overflow-hidden max-w-full">
           <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color:${escapeHtml(sd.color)}"></span>
           <span class="truncate field-tooltip-trigger" tabindex="0" data-tooltip-content="${escapeHtml(sid)}">${escapeHtml(sid)}</span>
+          ${options.labelMarks?.get(sid) ?? (sd.diff ? diffDot(sd.diff.kind, sd.diff.formatting) : '')}
         </span>
       </td>`;
 
@@ -681,8 +997,9 @@ export function renderServiceTimelineFrame(
     ? `<th class="w-12 min-w-12 px-1 py-0.5 border-b border-base-300 text-right whitespace-nowrap"><span class="text-base-content/50 text-xs font-medium">${t('timeline.trips')}</span></th>`
     : '';
 
+  // Pages redraw on a diff change only when they hold a slot.
   return `
-    <div>
+    <div data-diff-slot>
       ${hintHtml}
       ${warningHtml}
       <div class="${options.scrollRows ? 'scroll-rows' : 'overflow-x-auto'}">

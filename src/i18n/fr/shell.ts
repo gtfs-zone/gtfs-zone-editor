@@ -94,6 +94,15 @@ export const shell: Translation<typeof en> = {
   'files.firstRows': 'Affichage des {shown} premières lignes sur {total}.',
   'files.noData': 'Aucune donnée disponible',
   'files.tableError': 'Erreur de chargement des données de la table',
+  'files.diffUnchanged': 'Inchangé par rapport à la référence',
+  'files.diffAdded': 'Ajouté : absent de la référence',
+  'files.diffRemoved':
+    'Supprimé : présent dans la référence seulement, affiché en lecture seule',
+  'files.diffChanged': 'Modifié par rapport à la référence',
+  'files.diffReference': 'Texte de référence',
+  'files.diffBinary':
+    "Pas du texte d'un des côtés, aucune version n'est donc affichée",
+  'files.diffCellOld': 'Valeur de référence : {value}',
   'levels.title': 'Niveaux',
   'levels.usedBy': 'Utilisé par',
   'levels.editStops': 'Modifier les arrêts du niveau {id}',

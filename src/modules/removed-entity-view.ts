@@ -62,14 +62,16 @@ export function installRemovedEntityView(newDeps: RemovedEntityDeps): void {
       void newDeps.diff.setEnabled(true);
       return;
     }
-    const link = target?.closest<HTMLAnchorElement>('a[data-removed-live]');
+    const link = target?.closest<HTMLAnchorElement>(
+      'a[data-removed-live], [data-diff-removed-list] a'
+    );
     if (link) {
       // Following the bare href would drop the feed params, `diff=1` with them.
       event.preventDefault();
       const state = getPageStateManager().urlToPageState(
         link.getAttribute('href')!.replace(/^#/, '')
       );
-      console.log(`[RemovedEntityView] opening the live ${state.type} page`);
+      console.log(`[RemovedEntityView] opening the ${state.type} page`);
       if (state.modal?.type === 'timetable') {
         void openModal(state.modal);
       } else {

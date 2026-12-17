@@ -65,6 +65,14 @@ import { googleExtension } from 'gtfs-zone-web-common/gtfs/spec/extensions/googl
 import { t, tHtml } from '../i18n/messages';
 import { formatNumber } from 'gtfs-zone-web-common/i18n/fmt';
 import { fileNameLink } from 'gtfs-zone-web-common/gtfs/field';
+import { onPageDiffChanged, pageDiffSummary } from './page-diff';
+import { diffDot } from '../utils/diff-field';
+import {
+  fileDiffDot,
+  fileDiffKey,
+  referenceOnlyFiles,
+} from '../utils/files-diff';
+import { isDiffFile } from '../feed/diff-files';
 
 /** Row count of a table file, or line count of a non-spec entry. */
 interface FileCounts {
@@ -150,6 +158,8 @@ export class UIController {
   /** Overlay files the user added to the Files list, for one feed generation. */
   /** The file the Files modal is showing, null on the list. */
   private shownFile: string | null = null;
+  /** Files the Files list shows from the diff, being in the reference only. */
+  private referenceOnly = new Set<string>();
   private addedExtensionFiles: { gen: number; files: Set<string> } = {
     gen: -1,
     files: new Set(),
@@ -721,6 +731,15 @@ export class UIController {
       }
     };
     getPageStateManager().addNavigationHandler(onNavigate);
+    const unsubscribeDiff = onPageDiffChanged(() => {
+      console.log('[UI] Files: diff changed, redrawing the list and file');
+      void this.updateFileList();
+      if (this.shownFile) {
+        this.editor!.refreshDiff().catch((err: unknown) =>
+          console.error('[UI] Files: redraw after diff failed:', err)
+        );
+      }
+    });
 
     try {
       await showFilesModal({
@@ -745,6 +764,7 @@ export class UIController {
       });
     } finally {
       getPageStateManager().removeNavigationHandler(onNavigate);
+      unsubscribeDiff();
     }
   }
 
@@ -782,6 +802,10 @@ export class UIController {
 
   /** Whether the Files list shows the file, so a hash may name it. */
   private async isListedFile(fileName: string): Promise<boolean> {
+    const summary = pageDiffSummary();
+    if (summary && fileDiffKey(summary, fileName)) {
+      return true;
+    }
     const files = await categorizeFiles(this.feed!);
     if (overlayFileNames().includes(fileName)) {
       const gen = this.feed!.feedGeneration;
@@ -803,8 +827,12 @@ export class UIController {
     }
     const files = await categorizeFiles(this.feed);
     const { required, optional, extensions, additional } = files;
+    this.addReferenceOnlyFiles(files);
     const lineCounts = new Map<string, number>();
     for (const fileName of additional) {
+      if (this.referenceOnly.has(fileName)) {
+        continue;
+      }
       lineCounts.set(fileName, (await this.feed.fileLines(fileName)) ?? 0);
     }
     const fileList = document.getElementById('file-list');
@@ -868,6 +896,39 @@ export class UIController {
     }
 
     fileList.appendChild(menu);
+  }
+
+  /**
+   * In diff mode, list the files found in the reference only under their
+   * section, so they open to show what was there.
+   */
+  private addReferenceOnlyFiles(files: FileCategories): void {
+    this.referenceOnly.clear();
+    const summary = pageDiffSummary();
+    if (!summary) {
+      return;
+    }
+    const listed = new Set([
+      ...files.required,
+      ...files.optional,
+      ...files.extensions,
+      ...files.additional,
+    ]);
+    const overlay = new Set(overlayFileNames());
+    for (const file of referenceOnlyFiles(summary, listed)) {
+      this.referenceOnly.add(file);
+      if (overlay.has(file)) {
+        files.extensions.push(file);
+      } else if (!ALL_GTFS_FILES.includes(file)) {
+        files.additional.push(file);
+      } else if (
+        GTFS_FILES.some((f) => f.filename === file && f.presence === 'Required')
+      ) {
+        files.required.push(file);
+      } else {
+        files.optional.push(file);
+      }
+    }
   }
 
   /**
@@ -952,6 +1013,16 @@ export class UIController {
       nameSpan.appendChild(tag);
     }
     link.appendChild(nameSpan);
+    if (this.referenceOnly.has(fileName)) {
+      nameSpan.classList.add('line-through', 'opacity-60');
+    }
+    const diff = this.fileDiffHtml(fileName);
+    if (diff) {
+      const diffSpan = document.createElement('span');
+      diffSpan.className = 'ml-auto mr-2 flex items-center gap-1 text-xs';
+      diffSpan.innerHTML = diff;
+      link.appendChild(diffSpan);
+    }
 
     // Passthrough files have no table, so count lines instead of records
     if (counts.lines !== undefined) {
@@ -980,6 +1051,35 @@ export class UIController {
 
     listItem.appendChild(link);
     container.appendChild(listItem);
+  }
+
+  /**
+   * A listed file's diff in diff mode: its dot, and for a table or
+   * `locations.geojson` its counts by state. Null when it does not differ.
+   */
+  private fileDiffHtml(fileName: string): string | null {
+    const summary = pageDiffSummary();
+    const key = summary ? fileDiffKey(summary, fileName) : null;
+    if (!summary || key === null) {
+      return null;
+    }
+    const counts = summary[key];
+    const { state, formatting } = fileDiffDot(counts);
+    if (isDiffFile(key) && key !== GTFS_TABLES.LOCATIONS_GEOJSON) {
+      return diffDot(state, formatting);
+    }
+    const tint = {
+      added: 'text-success',
+      changed: 'text-warning',
+      removed: 'text-error',
+    } as const;
+    const parts = (['added', 'changed', 'removed'] as const)
+      .filter((kind) => counts[kind] > 0)
+      .map(
+        (kind) =>
+          `<span class="${tint[kind]}">${escapeHtml(t(`diff.${kind}`, { count: counts[kind] }))}</span>`
+      );
+    return `${diffDot(state, formatting)}${parts.join('<span class="opacity-50">,</span>')}`;
   }
 
   private async openFile(fileName: string) {
