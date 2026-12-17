@@ -149,6 +149,10 @@ line. A reference id then reads as its live id everywhere: a cell that
 differs only by a rename is equal, so rows that only follow a rename have
 no entry, and a row whose own id was renamed (or a renamed shape) is
 changed, with `renamedFrom` and its own count (`DiffCounts.renamed`).
+A renamed service with no calendar row on either side has no row of its
+own, so it shows as one calendar_dates entry keyed by its live service_id,
+changed in `service_id` only; `diffEntity` gives just that column on each
+side, found again whenever a patch touches calendar or calendar_dates.
 
 **Updates.** While the reference is open, every edit, undo and redo calls
 `update` with the keys its patches touch (`touchedKeys` in

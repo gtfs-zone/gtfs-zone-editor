@@ -80,7 +80,8 @@ vi.mock('gtfs-zone-web-common/gtfs/store/opfs-base', async () => {
 const { feedWorkerApi } = await import('../src/feed/feed-worker-api');
 
 /**
- * Keyed tables (stops, calendar_dates), a keyed table re-paired on canonical
+ * Keyed tables (stops, calendar_dates, with WE a service in calendar_dates
+ * only), a keyed table re-paired on canonical
  * keys (frequencies), an all-fields table (stop_areas), stop_times, shapes.
  */
 const CSVS: Csvs = {
@@ -93,7 +94,7 @@ const CSVS: Csvs = {
   calendar:
     'service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nWD,1,1,1,1,1,0,0,20260101,20261231\n',
   calendar_dates:
-    'service_id,date,exception_type\nWD,20260101,2\nWD,20260102,2\n',
+    'service_id,date,exception_type\nWD,20260101,2\nWD,20260102,2\nWE,20260104,1\nWE,20260105,1\n',
   trips:
     'route_id,service_id,trip_id,shape_id\nR1,WD,T1,SH1\nR1,WD,T2,SH1\nR1,WD,T:3,SH2\n',
   frequencies:
@@ -124,6 +125,7 @@ const AREA_IDS = ['A1', 'A2', 'A3'];
 const DATES = ['20260101', '20260102', '20260103'];
 const TRIP_IDS = ['T1', 'T2', 'T:3', 'T4'];
 const SHAPE_IDS = ['SH1', 'SH2', 'SH3'];
+const SERVICE_IDS = ['WD', 'WE', 'X1', 'X:2'];
 const SEQUENCES = ['1', '2', '3', '4'];
 const TEXTS = ['', 'Main St', 'One', 'a:b'];
 const TIMES = ['06:00:00', '6:00:00', '08:05:00', '25:30:00'];
@@ -138,6 +140,8 @@ const ACTIONS = [
   'route.rename',
   'trip.rekey',
   'shape.rekey',
+  'service.rekey',
+  'calendar.insert',
   'area.insert',
   'area.move',
   'area.delete',
@@ -210,6 +214,8 @@ function opFor(
   const times = s.tripsWithStopTimes().flatMap((t) => s.stopTimesForTrip(t));
   const points = s.shapeIds().flatMap((id) => s.shapeRows(id));
   const routes = rowsOf(s, 'routes');
+  const calendar = rowsOf(s, 'calendar');
+  const services = [...calendar, ...dates].map((r) => r.service_id);
   const trips = rowsOf(s, 'trips');
   const hasStop = (id: string) => stops.some((r) => r.stop_id === id);
   const hasArea = (area: string, stop: string) =>
@@ -314,6 +320,37 @@ function opFor(
             ...rekey('shapes', points, 'shape_id', from, to),
             ...rekey('trips', trips, 'shape_id', from, to),
           ];
+    }
+    case 'service.rekey': {
+      if (!services.length) {
+        return null;
+      }
+      const from = pick(services, i.a);
+      const to = pick(SERVICE_IDS, i.b);
+      return [...services, ...trips.map((r) => r.service_id)].includes(to)
+        ? null
+        : [
+            ...rekey('calendar', calendar, 'service_id', from, to),
+            ...rekey('calendar_dates', dates, 'service_id', from, to),
+            ...rekey('trips', trips, 'service_id', from, to),
+          ];
+    }
+    case 'calendar.insert': {
+      const id = pick(SERVICE_IDS, i.a);
+      return calendar.some((r) => r.service_id === id)
+        ? null
+        : insertOp('calendar', {
+            service_id: id,
+            monday: '0',
+            tuesday: '0',
+            wednesday: '0',
+            thursday: '0',
+            friday: '0',
+            saturday: String(i.b % 2),
+            sunday: '0',
+            start_date: '20260101',
+            end_date: '20261231',
+          });
     }
     case 'area.insert': {
       const area = pick(AREA_IDS, i.a);
