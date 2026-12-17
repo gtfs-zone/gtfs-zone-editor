@@ -44,6 +44,7 @@ import { showTimetableModal } from './modules/timetable-modal';
 import { showTimetableBrowserModal } from './modules/timetable-browser-modal';
 import type { ModalState, PageState } from './types/page-state';
 import { HistoryController } from './modules/history-controller';
+import { DiffController } from './modules/diff-controller';
 import { TabLockController } from './modules/tab-lock';
 import { humanLabel } from './utils/patch-label';
 import { bindExtensionColumns } from './utils/extension-fields';
@@ -167,6 +168,7 @@ export class GTFSEditor {
   public themeController: ThemeController;
   public pageStateManager: PageStateManager;
   public historyController: HistoryController;
+  public diffController: DiffController;
   public navbarCounts: NavbarCounts;
   public tabLock: TabLockController;
   public levelsController: LevelsController;
@@ -210,6 +212,7 @@ export class GTFSEditor {
 
     this.pageStateManager = initializePageStateWithGTFS(this.feed);
     createModalRouter<ModalState>(this.pageStateManager);
+    this.diffController = new DiffController(this.feed, this.pageStateManager);
 
     // A route_color shared by every route renders as no color. Registered
     // before the map's edit listener so its re-render reads the new state.
@@ -332,6 +335,9 @@ export class GTFSEditor {
       feedProgressIndicator.updateProgress('boot', 80, t('boot.buildingMap'));
       this.historyController.initialize(this.feed);
       this.navbarCounts.initialize();
+      // Before the boot feed is adopted, so a boot hash with diff=1 opens the
+      // reference once that feed is in place.
+      this.diffController.initialize();
 
       // Initialize all modules
       await this.mapController.initialize(this.feed, this.routeRefs);

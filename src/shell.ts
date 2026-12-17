@@ -7,7 +7,8 @@ import { mountAppShell } from 'gtfs-zone-web-common/ui/app-shell';
 import { t } from './i18n/messages';
 import { introHtml } from './intro';
 
-// Pointer, add-stop and add-pathway tools, beside the auto-zoom toggle.
+// Pointer, add-stop and add-pathway tools, beside the auto-zoom toggle, then
+// the diff mode toggle (`DiffController` sets its state, title and badge).
 const MAP_TOOLS = `
   <div class="card card-bordered bg-base-100 shadow-lg p-1 flex-shrink-0 pointer-events-auto">
     <div class="join">
@@ -29,6 +30,12 @@ const MAP_TOOLS = `
           </svg>
         </button>
       </div>
+    </div>
+  </div>
+  <div class="card card-bordered bg-base-100 shadow-lg p-1 flex-shrink-0 pointer-events-auto">
+    <div id="diff-btn-wrap" class="indicator" title="${t('diff.buttonTitle')}">
+      <span id="diff-badge" class="indicator-item badge badge-xs font-normal tabular-nums badge-warning hidden"></span>
+      <button id="diff-btn" class="btn btn-sm" aria-pressed="false">${t('diff.button')}</button>
     </div>
   </div>`;
 

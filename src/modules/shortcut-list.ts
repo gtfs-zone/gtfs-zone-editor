@@ -27,6 +27,9 @@ interface ShortcutHost {
     undo: () => Promise<void>;
     redo: () => Promise<void>;
   };
+  diffController?: {
+    toggle: () => Promise<void>;
+  };
 }
 
 export function editorShortcuts(host: ShortcutHost): ShortcutCommand[] {
@@ -73,6 +76,14 @@ export function editorShortcuts(host: ShortcutHost): ShortcutCommand[] {
       allowInInputFields: true,
       handler: () => {
         clearSearches(host);
+      },
+    },
+    {
+      keys: 'd',
+      description: t('shortcut.diff'),
+      handler: (e) => {
+        e?.preventDefault();
+        return host.feed?.isOpen ? host.diffController?.toggle() : undefined;
       },
     },
 

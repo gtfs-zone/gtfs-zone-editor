@@ -1,9 +1,9 @@
 /**
  * Reference store: `openReference()` loads the reference file as a
  * read-only store holding the rows as imported, `closeReference()` drops it,
- * a failed load (full disk, session mode) leaves none, and on an unedited
- * feed key lookups and `where` read the same rows from it as from the live
- * store.
+ * a failed load (full disk, out of memory, session mode) leaves none, and on
+ * an unedited feed key lookups and `where` read the same rows from it as from
+ * the live store.
  * The feed database runs on fake-indexeddb, a fresh one per test. Node has no
  * OPFS, so base files are bytes in memory, written and read by the real
  * base file format.
@@ -20,7 +20,7 @@ import type {
 import type { StoreContext } from 'gtfs-zone-web-common/gtfs/store/store-worker-core';
 import { FeedReference, type ReferenceStore } from '../src/feed/feed-reference';
 import type { Cond } from '../src/feed/feed-worker-api';
-import { QUOTA_MESSAGE } from '../src/feed/quota';
+import { MEMORY_MESSAGE, QUOTA_MESSAGE } from '../src/feed/quota';
 import { importZip, zipCsvs } from './feed-io';
 
 const { files, failNextLoad } = vi.hoisted(() => ({
@@ -217,6 +217,13 @@ describe('reference store', () => {
     // The next try loads it.
     await api.openReference();
     expect(reference.isOpen).toBe(true);
+  });
+
+  it('names an out-of-memory load and keeps nothing', async () => {
+    const { api, reference } = await imported();
+    failNextLoad.error = new RangeError('Array buffer allocation failed');
+    await expect(api.openReference()).rejects.toThrow(MEMORY_MESSAGE);
+    expect(reference.isOpen).toBe(false);
   });
 
   it('fails loudly in session mode', async () => {

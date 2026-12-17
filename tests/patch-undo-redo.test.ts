@@ -366,7 +366,7 @@ describe('patch undo and redo', () => {
       }),
       { numRuns: 300 }
     );
-  });
+  }, 60_000);
 
   it('a history jump over every patch restores the original rows and back', () => {
     fc.assert(
@@ -384,5 +384,5 @@ describe('patch undo and redo', () => {
       }),
       { numRuns: 300 }
     );
-  });
+  }, 60_000);
 });

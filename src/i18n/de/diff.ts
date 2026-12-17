@@ -1,0 +1,28 @@
+import type { Translation } from 'gtfs-zone-web-common/i18n/index';
+import type { diff as en } from '../en/diff';
+
+/** Diff mode: its map button, sidebar banner and load errors, in German. */
+export const diff: Translation<typeof en> = {
+  'diff.button': 'Diff',
+  'diff.buttonTitle': 'Zeigen, was sich seit dem Import geändert hat',
+  'diff.buttonTitleOn': 'Diff-Modus verlassen',
+  'diff.sessionDisabled':
+    'Diese Sitzung speichert nichts, daher gibt es keinen Import zum Vergleichen',
+  'diff.comparingWith': 'Vergleich mit {name}',
+  'diff.referenceImport': 'dem Feed wie importiert',
+  'diff.loading': 'Referenz-Feed wird geladen...',
+  'diff.added_one': '{count} hinzugefügt',
+  'diff.added_other': '{count} hinzugefügt',
+  'diff.changed_one': '{count} geändert',
+  'diff.changed_other': '{count} geändert',
+  'diff.removed_one': '{count} entfernt',
+  'diff.removed_other': '{count} entfernt',
+  'diff.formatting_one': '{count} nur Formatierung',
+  'diff.formatting_other': '{count} nur Formatierung',
+  'diff.noChanges': 'Keine Änderungen',
+  'diff.exit': 'Beenden',
+  'diff.outOfMemory':
+    'Der Referenz-Feed passt nicht in den Speicher des Browsers. Schließen Sie andere Tabs und versuchen Sie es erneut.',
+  'diff.loadFailed': 'Der Referenz-Feed konnte nicht geladen werden: {message}',
+  'shortcut.diff': 'Diff-Modus ein- oder ausschalten',
+};
