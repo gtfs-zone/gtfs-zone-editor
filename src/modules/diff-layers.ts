@@ -6,8 +6,7 @@
  * hollow or dashed; a formatting-only change is drawn faint.
  */
 
-import { Popup, type Map as MapLibreMap } from 'maplibre-gl';
-import type { GeoJSONSource, LngLat } from 'maplibre-gl';
+import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import {
   clearThemeColorCache,
   resolveThemeColor,
@@ -15,7 +14,6 @@ import {
 import type { DiffGeometry, DiffFeatureProps } from '../feed/diff-geometry';
 import type { EditorFeed } from '../feed/editor-feed';
 import type { DiffKind } from '../feed/feed-diff';
-import { t } from '../i18n/messages';
 import {
   CURRENT_GEOMETRY_FILTER,
   DIFF_LINES_CLICK_LAYER,
@@ -66,7 +64,6 @@ export class DiffLayers {
   private fetching = false;
   private fetchAgain = false;
   private on = false;
-  private popup: Popup | null = null;
 
   constructor(
     private map: MapLibreMap,
@@ -295,7 +292,6 @@ export class DiffLayers {
   }
 
   private remove(): void {
-    this.popup?.remove();
     for (const id of [...LAYER_ORDER].reverse()) {
       if (this.map.getLayer(id)) {
         this.map.removeLayer(id);
@@ -328,12 +324,11 @@ export class DiffLayers {
   }
 
   /** Open what a clicked diff feature names. */
-  async open(props: DiffFeatureProps, at: LngLat): Promise<void> {
+  async open(props: DiffFeatureProps): Promise<void> {
     const target = diffClickTarget(props);
     console.log(
       `[DiffLayers] clicked ${props.state} ${props.table} ${props.key}`
     );
-    this.popup?.remove();
     switch (target.kind) {
       case 'page':
         await this.pageStateManager.setPageState(target.state);
@@ -354,12 +349,6 @@ export class DiffLayers {
         );
         return;
       }
-      case 'removed':
-        this.popup = new Popup({ closeButton: false, maxWidth: '240px' })
-          .setLngLat(at)
-          .setText(t(`diff.mapRemoved.${target.table}`, { id: target.key }))
-          .addTo(this.map);
-        return;
     }
   }
 }

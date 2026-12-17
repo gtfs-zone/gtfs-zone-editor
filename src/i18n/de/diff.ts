@@ -24,12 +24,17 @@ export const diff: Translation<typeof en> = {
   'diff.outOfMemory':
     'Der Referenz-Feed passt nicht in den Speicher des Browsers. Schließen Sie andere Tabs und versuchen Sie es erneut.',
   'diff.loadFailed': 'Der Referenz-Feed konnte nicht geladen werden: {message}',
-  'diff.mapRemoved.stops':
-    'Haltestelle {id} wurde entfernt. Sie ist nur im Referenz-Feed vorhanden.',
-  'diff.mapRemoved.shapes':
-    'Linienverlauf {id} wurde entfernt. Er ist nur im Referenz-Feed vorhanden.',
-  'diff.mapRemoved.trips':
-    'Fahrt {id} wurde entfernt. Sie ist nur im Referenz-Feed vorhanden.',
+  'diff.removedPage.note':
+    'Entfernt: Diese Zeile gibt es nur im Referenz-Feed. Ihre Werte aus `{file}` werden so gezeigt, wie sie waren.',
+  'diff.removedPage.diffOff':
+    'Diese Zeile wurde aus `{file}` entfernt. Schalten Sie den Diff-Modus ein, um sie so zu sehen, wie sie im Referenz-Feed war.',
+  'diff.removedPage.turnOn': 'Diff-Modus einschalten',
+  'diff.removedPage.backInLive':
+    'Diese Zeile ist wieder in `{file}`, sie ist also nicht mehr entfernt.',
+  'diff.removedPage.openLive': 'Seite öffnen',
+  'diff.removedPage.rows_one': '{count} Zeile',
+  'diff.removedPage.rows_other': '{count} Zeilen',
+  'diff.removedPage.moreRows': '{shown} von {total} Zeilen angezeigt',
   'diff.fieldChanged': 'Gegenüber der Referenz geändert',
   'diff.fieldFormatting': 'Nur Formatierung: der Wert bedeutet dasselbe',
   'diff.fieldColumnAdded':

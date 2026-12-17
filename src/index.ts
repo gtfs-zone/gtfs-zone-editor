@@ -47,6 +47,7 @@ import { HistoryController } from './modules/history-controller';
 import { DiffController } from './modules/diff-controller';
 import { DiffChangesList } from './modules/diff-changes-list';
 import { installPageDiff, onPageDiffChanged } from './modules/page-diff';
+import { installRemovedEntityView } from './modules/removed-entity-view';
 import { TabLockController } from './modules/tab-lock';
 import { humanLabel } from './utils/patch-label';
 import { bindExtensionColumns } from './utils/extension-fields';
@@ -216,6 +217,7 @@ export class GTFSEditor {
     createModalRouter<ModalState>(this.pageStateManager);
     this.diffController = new DiffController(this.feed, this.pageStateManager);
     installPageDiff({ feed: this.feed, diff: this.diffController });
+    installRemovedEntityView({ feed: this.feed, diff: this.diffController });
 
     // A route_color shared by every route renders as no color. Registered
     // before the map's edit listener so its re-render reads the new state.
