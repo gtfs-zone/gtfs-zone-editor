@@ -267,7 +267,7 @@ export class DatabaseFallbackManager {
 
   /**
    * The stored feeds were written in another format: link to the build that
-   * opens them (an older one to export them, beta or stable for newer data),
+   * opens them (an older one to export them, the latest for newer data),
    * or delete them. Nothing is deleted without the reset confirmation.
    */
   showStoredFormatMismatch(err: StoredFormatError): void {
@@ -277,15 +277,17 @@ export class DatabaseFallbackManager {
       onClick: () => Promise<void>;
     }[] = [];
     let body: string;
-    if (err.kind === 'newer') {
+    if (err.kind === 'newer' && import.meta.env.BASE_URL === '/') {
+      // The latest release is served at the root, so newer data there means
+      // a rollback: no build to link to.
+      body = t('db.formatNewerRootBody');
+    } else if (err.kind === 'newer') {
       body = t('db.formatNewerBody');
-      // Stable at the root links to the beta track, any other build to stable.
-      const onStable = import.meta.env.BASE_URL === '/';
       actions.push({
-        label: t(onStable ? 'db.formatOpenBeta' : 'db.formatOpenLatest'),
+        label: t('db.formatOpenLatest'),
         className: 'btn-primary',
         onClick: async () => {
-          window.location.href = onStable ? '/beta/' : '/';
+          window.location.href = '/';
         },
       });
     } else if (err.writtenBy) {
