@@ -51,7 +51,8 @@ import { simplifyShapeRows } from '../utils/shape-simplify';
 import { formatDistance, formatLength, getUnits } from '../utils/units';
 import { getShapeTolerance } from '../utils/shape-tolerance';
 import { t, tHtml } from '../i18n/messages';
-import { entityDiff, loadDiff, pageDiffOn } from './page-diff';
+import { diffEntries, entityDiff, loadDiff, pageDiffOn } from './page-diff';
+import { renderRemovedEntity } from './removed-entity-view';
 import { diffBadge, diffOldValueHtml } from '../utils/diff-field';
 import { shapeDiffStats, shapeLength } from '../utils/shape-diff';
 import type { DiffGroupEntity } from '../feed/feed-diff';
@@ -67,8 +68,8 @@ async function shapeDiff(shape_id: string): Promise<DiffGroupEntity | null> {
   if (!pageDiffOn()) {
     return null;
   }
-  await loadDiff(GTFS_TABLES.SHAPES, [shape_id]);
-  const entity = entityDiff(GTFS_TABLES.SHAPES, shape_id);
+  await loadDiff('shapes', [shape_id]);
+  const entity = entityDiff('shapes', shape_id);
   return entity && 'pairs' in entity ? entity : null;
 }
 
@@ -237,6 +238,13 @@ export class ShapeViewController {
     ]);
     const tripCount = sequences.reduce((n, seq) => n + seq.trips.length, 0);
     if (rows.length === 0) {
+      const entry = (await diffEntries('shapes'))?.get(shape_id);
+      if (entry?.kind === 'removed') {
+        console.log(
+          `[ShapeViewController] ${shape_id} is removed in the diff, showing its removed page`
+        );
+        return renderRemovedEntity('shapes', shape_id);
+      }
       return `
         <div class="alert alert-error m-4">
           <span>${t('view.shapeNotFound')}</span>
