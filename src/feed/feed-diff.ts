@@ -937,6 +937,15 @@ export class FeedDiff {
     };
   }
 
+  /** The entities of `keys` that differ, in the order asked; unchanged keys are left out. */
+  entities(
+    live: ReferenceStore,
+    table: string,
+    keys: string[]
+  ): (DiffEntity | DiffGroupEntity)[] {
+    return keys.flatMap((key) => this.entity(live, table, key) ?? []);
+  }
+
   /** Map geometry of the stops, shapes and stop lists that differ. */
   geometry(live: ReferenceStore): DiffGeometry {
     const group = (table: 'shapes' | 'stop_times') => {

@@ -617,6 +617,14 @@ export class EditorFeed {
     return this.requireClient().call('diffEntity', table, key);
   }
 
+  /** The differing entities of `keys` in one call; unchanged keys are left out. */
+  diffEntities(
+    table: string,
+    keys: string[]
+  ): Promise<(DiffEntity | DiffGroupEntity)[]> {
+    return this.requireClient().call('diffEntities', table, keys);
+  }
+
   /**
    * GeoJSON of what differs on the map: stops, shapes, and stop lists of
    * trips without a shape. Unchanged elements are left out.
