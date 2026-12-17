@@ -43,7 +43,7 @@ export function renderRemovedList(items: RemovedListItem[]): string {
   }
   const rows = items
     .map(({ label, href }) => {
-      const body = `${diffDot('removed', false)}<div class="min-w-0 flex-1 line-through opacity-60">${label}</div>`;
+      const body = `<div class="min-w-0 flex-1 line-through opacity-60">${label}</div>${diffDot('removed', false)}`;
       const cls = 'flex items-center gap-3 px-3 py-2 rounded-lg';
       return href === null
         ? `<li><div class="${cls}">${body}</div></li>`
