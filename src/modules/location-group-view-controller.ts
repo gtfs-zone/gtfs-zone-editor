@@ -20,6 +20,16 @@ import { deleteOp, insertOp } from '../feed/patch-build';
 import { renderInlineEntityFields } from '../utils/inline-editable-field';
 import { showOptionPickerModal } from './option-picker-modal';
 import { t, tHtml } from '../i18n/messages';
+import { diffBadge, diffDot } from '../utils/diff-field';
+import { diffRowKey, matchDiffKeys } from '../utils/diff-table';
+import { renderRemovedLinkRow } from '../utils/zone-diff';
+import {
+  diffEntries,
+  entityDiff,
+  pageDiffOn,
+  removedEntities,
+} from './page-diff';
+import { renderRemovedEntity } from './removed-entity-view';
 
 const MEMBER_ROW = 'location-group-member-row';
 const MEMBER_REMOVE = 'location-group-member-remove';
@@ -53,6 +63,15 @@ export class LocationGroupViewController {
     try {
       const group = await this.getGroup(location_group_id);
       if (!group) {
+        const entry = pageDiffOn()
+          ? (await diffEntries(GROUPS_STORE))?.get(location_group_id)
+          : undefined;
+        if (entry?.kind === 'removed') {
+          console.log(
+            `[LocationGroupViewController] ${location_group_id} was removed, showing the reference`
+          );
+          return renderRemovedEntity(GROUPS_STORE, location_group_id);
+        }
         return this.renderError(t('view.groupNotFound'));
       }
 
@@ -71,10 +90,18 @@ export class LocationGroupViewController {
         this.renderRoutes(location_group_id),
       ]);
 
+      // The fields above loaded this group's diff.
+      const entity = pageDiffOn()
+        ? entityDiff(GROUPS_STORE, location_group_id)
+        : null;
+
       return `
         <div class="p-4 space-y-4">
           <div>
-            <h2 class="text-lg font-semibold">${escapeHtml(name)}</h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-lg font-semibold">${escapeHtml(name)}</h2>
+              ${entity ? diffBadge(entity) : ''}
+            </div>
             <div class="badge badge-sm badge-outline mt-1">${t('view.locationGroup')}</div>
           </div>
           <div class="card bg-base-100 shadow-lg">
@@ -121,12 +148,37 @@ export class LocationGroupViewController {
 
   private async renderMembers(location_group_id: string): Promise<string> {
     const members = this.getMemberRows(location_group_id);
+    const [diff, removed] = pageDiffOn()
+      ? await Promise.all([
+          diffEntries(MEMBERS_STORE),
+          removedEntities(MEMBERS_STORE),
+        ])
+      : [null, []];
+    const removedHtml = removed
+      .filter(({ row }) => row.location_group_id === location_group_id)
+      .map(({ key, row }) => {
+        const stop_id = String(row.stop_id ?? '');
+        const stop = this.dependencies.feed.byKey('stops', stop_id);
+        const label = stop
+          ? renderCardLabel(getStopDisplay(stop))
+          : `<span class="font-mono">${escapeHtml(stop_id)}</span>`;
+        return renderRemovedLinkRow(MEMBERS_STORE, key, label);
+      })
+      .join('');
     if (members.length === 0) {
-      return `<p class="text-sm opacity-60">${t('view.noMembers')}</p>`;
+      return `<p class="text-sm opacity-60">${t('view.noMembers')}</p>${removedHtml}`;
     }
+    const keys = diff
+      ? matchDiffKeys(
+          members.map((m) => diffRowKey(MEMBERS_STORE, m)),
+          diff
+        )
+      : [];
 
     const rows: string[] = [];
-    for (const member of members) {
+    for (const [i, member] of members.entries()) {
+      const entry = keys[i] ? diff?.get(keys[i]) : undefined;
+      const dot = entry ? diffDot(entry.kind, entry.formatting) : '';
       const stop_id = member.stop_id ?? '';
       const stop = this.dependencies.feed.byKey('stops', stop_id);
       // A member pointing at a missing stop is a feed error: show it as one
@@ -136,12 +188,12 @@ export class LocationGroupViewController {
         : `<span class="font-mono text-error">${tHtml('view.missingStop', { id: stop_id })}</span>`;
       rows.push(`
         <div class="flex items-center gap-3 p-3 rounded-lg hover:bg-base-200 transition-colors ${MEMBER_ROW}" data-stop-id="${escapeHtml(stop_id)}">
-          <div class="flex-1 min-w-0 cursor-pointer">${label}</div>
+          ${dot}<div class="flex-1 min-w-0 cursor-pointer">${label}</div>
           <button class="btn btn-xs btn-ghost ${MEMBER_REMOVE}" data-location-group-id="${escapeHtml(location_group_id)}" data-stop-id="${escapeHtml(stop_id)}" title="${t('view.removeFromGroup')}">x</button>
         </div>
       `);
     }
-    return rows.join('');
+    return rows.join('') + removedHtml;
   }
 
   private async renderRoutes(location_group_id: string): Promise<string> {
@@ -167,15 +219,18 @@ export class LocationGroupViewController {
       counts.set(route_id, (counts.get(route_id) ?? 0) + 1);
     }
 
+    const routeDiff = await diffEntries('routes');
     const rows: string[] = [];
     for (const [route_id, count] of counts) {
+      const entry = routeDiff?.get(route_id);
+      const dot = entry ? diffDot(entry.kind, entry.formatting) : '';
       const route = feed.byKey('routes', route_id);
       const label = route
         ? renderCardLabel(getRouteDisplay(route))
         : `<span class="font-mono">${escapeHtml(route_id)}</span>`;
       rows.push(`
         <div class="flex items-center gap-3 p-3 rounded-lg hover:bg-base-200 cursor-pointer transition-colors ${GROUP_ROUTE_ROW}" data-route-id="${escapeHtml(route_id)}">
-          <div class="flex-1 min-w-0">${label}</div>
+          ${dot}<div class="flex-1 min-w-0">${label}</div>
           <div class="badge badge-outline badge-sm">${t('count.trips', { count })}</div>
         </div>
       `);
