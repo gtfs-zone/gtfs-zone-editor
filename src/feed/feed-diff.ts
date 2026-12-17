@@ -27,7 +27,8 @@
  * a value there differ. A column empty in every row counts as absent.
  *
  * `update` follows a patch, undo or redo: it re-diffs only the keys or
- * groups the patch touched, and the column lists of each touched table.
+ * groups the patch touched, and the column lists of each touched table
+ * (for stop_times and shapes, from live columns kept per group).
  * Tables matched other than by unique key are re-diffed whole, as are
  * tables whose key reads a non-empty rename map. A patch touching a table
  * a rename step reads runs that step and every later one again (later
@@ -50,6 +51,7 @@ import {
   emptyResult,
   groupEntry,
   groupIds,
+  GroupPresence,
   oneSidedColumns,
   type GroupIds,
   type DiffGroupRow,
@@ -61,6 +63,7 @@ import {
   diffShapes,
   presentShapeColumns,
   SHAPE_ID,
+  shapeColumns,
   shapeGroup,
   shapeIdsOf,
 } from './diff-shapes';
@@ -68,6 +71,7 @@ import {
   diffStopTimes,
   presentStopTimeColumns,
   stopTimesTrip,
+  tripColumns,
   tripsOf,
 } from './diff-stop-times';
 import { diffGeometry, type DiffGeometry } from './diff-geometry';
@@ -154,6 +158,11 @@ const GROUP_DIFFS: Record<
     ids: (s: ReferenceStore) => string[];
     /** Columns with a value in any row of one side. */
     present: (s: ReferenceStore) => Set<string>;
+    /** Per group of `ids`, the columns with a value in any of its rows. */
+    columns: (
+      s: ReferenceStore,
+      ids: Iterable<string>
+    ) => Iterable<[string, Set<string>]>;
   }
 > = {
   stop_times: {
@@ -161,6 +170,7 @@ const GROUP_DIFFS: Record<
     one: stopTimesTrip,
     ids: tripsOf,
     present: presentStopTimeColumns,
+    columns: tripColumns,
     idKind: 'trip_id',
     ownCol: null,
   },
@@ -169,6 +179,7 @@ const GROUP_DIFFS: Record<
     one: shapeGroup,
     ids: shapeIdsOf,
     present: presentShapeColumns,
+    columns: shapeColumns,
     idKind: 'shape_id',
     ownCol: SHAPE_ID,
   },
@@ -581,6 +592,13 @@ export class FeedDiff {
     string,
     { present: Set<string>; rows: boolean }
   >();
+  /**
+   * Per grouped table, the live side's columns per group, so an update
+   * reads only the groups it touched. Kept for one live store: a new store
+   * (a fold) builds them again.
+   */
+  private livePresence = new Map<string, GroupPresence>();
+  private presenceStore: ReferenceStore | null = null;
 
   /** Content renames from the reference to the live store. */
   private renames: Renames = {
@@ -624,7 +642,7 @@ export class FeedDiff {
       this.setTable(table, diffTable(ref, live, table, maps));
     }
     for (const [table, { all }] of Object.entries(GROUP_DIFFS)) {
-      this.setGroup(table, all(ref, live, maps));
+      this.setGroup(table, all(ref, live, maps), live);
     }
     this.findServiceRenames(live);
     const s = this.summary();
@@ -665,7 +683,26 @@ export class FeedDiff {
     }
   }
 
-  private setGroup(table: string, result: GroupResult): void {
+  /** Store a group result; its live columns are kept when read from `live`. */
+  private setGroup(
+    table: string,
+    { live: presence, refPresent, ...result }: GroupResult,
+    live?: ReferenceStore
+  ): void {
+    if (refPresent && !this.refPresent.has(table)) {
+      // Every grouped row holds its group id, so no column means no rows.
+      this.refPresent.set(table, {
+        present: refPresent,
+        rows: refPresent.size > 0,
+      });
+    }
+    if (presence && live) {
+      if (this.presenceStore !== live) {
+        this.livePresence.clear();
+        this.presenceStore = live;
+      }
+      this.livePresence.set(table, presence);
+    }
     if (differs(result)) {
       this.groups.set(table, result);
     } else {
@@ -681,6 +718,7 @@ export class FeedDiff {
    */
   update(live: ReferenceStore, touched: TouchedKeys): void {
     const t0 = performance.now();
+    this.touchPresence(live, touched);
     const step = RENAME_STEPS.findIndex((s) =>
       s.tables.some((t) => touched.has(t))
     );
@@ -792,7 +830,7 @@ export class FeedDiff {
   ): void {
     const g = GROUP_DIFFS[table];
     if (ids === 'all') {
-      this.setGroup(table, g.all(this.ref, live, this.maps));
+      this.setGroup(table, g.all(this.ref, live, this.maps), live);
       return;
     }
     const result = this.groups.get(table) ?? emptyResult();
@@ -810,15 +848,58 @@ export class FeedDiff {
       }
     }
     const ref = this.refColumns(table);
+    const presence = this.liveColumns(live, table);
     this.setGroup(table, {
       entries: result.entries,
       ...columnLists(
         columnsOf(this.ref, live, table),
         ref.present,
-        g.present(live),
-        ref.rows && g.ids(live).length > 0
+        presence.present(),
+        ref.rows && presence.hasRows()
       ),
     });
+  }
+
+  /**
+   * Read again the live columns of the groups `touched` names, in the
+   * grouped tables whose columns are kept; a table touched whole drops its
+   * own. Runs before anything else in `update`, so a re-diff that returns
+   * early still leaves them current.
+   */
+  private touchPresence(live: ReferenceStore, touched: TouchedKeys): void {
+    if (this.presenceStore !== live) {
+      this.livePresence.clear();
+      this.presenceStore = live;
+      return;
+    }
+    for (const [table, presence] of this.livePresence) {
+      const ids = touched.get(table);
+      if (ids === 'all') {
+        this.livePresence.delete(table);
+      } else if (ids) {
+        for (const [id, cols] of GROUP_DIFFS[table].columns(live, ids)) {
+          presence.set(id, cols);
+        }
+      }
+    }
+  }
+
+  /** The live columns of grouped `table`, built whole on first use. */
+  private liveColumns(live: ReferenceStore, table: string): GroupPresence {
+    let presence = this.livePresence.get(table);
+    if (!presence) {
+      const t0 = performance.now();
+      const g = GROUP_DIFFS[table];
+      presence = new GroupPresence();
+      for (const [id, cols] of g.columns(live, g.ids(live))) {
+        presence.set(id, cols);
+      }
+      this.livePresence.set(table, presence);
+      console.log(
+        `[FeedDiff] ${table}: read live columns per group in ${Math.round(performance.now() - t0)}ms`
+      );
+    }
+    return presence;
   }
 
   /** Entries of `table` by key, in a stable order. */

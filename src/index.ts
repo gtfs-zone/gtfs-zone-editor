@@ -45,6 +45,7 @@ import { showTimetableBrowserModal } from './modules/timetable-browser-modal';
 import type { ModalState, PageState } from './types/page-state';
 import { HistoryController } from './modules/history-controller';
 import { DiffController } from './modules/diff-controller';
+import { DiffChangesList } from './modules/diff-changes-list';
 import { installPageDiff, onPageDiffChanged } from './modules/page-diff';
 import { TabLockController } from './modules/tab-lock';
 import { humanLabel } from './utils/patch-label';
@@ -340,6 +341,11 @@ export class GTFSEditor {
       // Before the boot feed is adopted, so a boot hash with diff=1 opens the
       // reference once that feed is in place.
       this.diffController.initialize();
+      new DiffChangesList(
+        this.feed,
+        this.diffController,
+        this.pageStateManager
+      ).initialize();
 
       // Initialize all modules
       await this.mapController.initialize(this.feed, this.routeRefs);

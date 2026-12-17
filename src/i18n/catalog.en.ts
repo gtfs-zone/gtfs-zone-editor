@@ -1,6 +1,7 @@
 import { calendar } from './en/calendar';
 import { common } from './en/common';
 import { diff } from './en/diff';
+import { diffChanges } from './en/diff-changes';
 import { fields } from './en/fields';
 import { help } from './en/help';
 import { issues } from './en/issues';
@@ -20,6 +21,7 @@ export const en = {
   ...calendar,
   ...common,
   ...diff,
+  ...diffChanges,
   ...fields,
   ...help,
   ...issues,

@@ -164,7 +164,12 @@ changed, everything is re-diffed (logged). Otherwise a table paired by
 unique raw key re-diffs only the touched keys; a table paired any other way,
 or whose key reads a non-empty rename map, re-diffs whole. Every touched
 table's column lists are computed again from the live side (the
-reference's are cached). A touched group id finds its pair through the trip
+reference's are cached). For stop_times and shapes, `FeedDiff` keeps the
+live columns of each trip and shape (`GroupPresence`) and reads again only
+the groups a patch touched, so a column set on one trip and taken back
+counts nowhere. Shapes' are kept from the full diff, which reads every
+point; trips' are built on the first update, and both again for a new live
+store (a fold). A touched group id finds its pair through the trip
 or shape map and its inverse (`groupIds`). That relies on a renamed id
 existing on one side only in the table it groups: shape ids come from
 shapes itself, and the trip step leaves a trip unrenamed while its id still
@@ -213,10 +218,10 @@ old value and the title badge is in `src/utils/diff-field.ts`.
 vary up to twice between runs. The full diff against its own import takes
 2.7 to 4.9 s with a 140 MB heap peak; against a copy with half of every id
 re-keyed, 17 to 31 s with a 380 MB peak. Per edit against its own import: a
-stop_times edit 220 to 360 ms, a stop, calendar_dates or agency edit 150 to
-250 ms, a frequencies edit under 30 ms, a shape point move 0.8 to 1.5 s
-(the live column list reads every point), and an edit that changes a rename
-map a full re-diff. Against the re-keyed copy, every edit that reaches the
+stop_times, shapes, stop, calendar_dates or agency edit 130 to 280 ms, most
+of it the trip rename step, a frequencies edit under 30 ms, the first
+stop_times edit 400 ms more (it builds the trips' live columns), and an
+edit that changes a rename map a full re-diff. Against the re-keyed copy, every edit that reaches the
 trip step takes over 2.5 s, and a calendar_dates edit that re-pairs a
 service a full re-diff.
 
